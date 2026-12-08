@@ -1,7 +1,8 @@
 """Editable, explicitly uncalibrated pulse and integration timing."""
 from dataclasses import replace
 from PySide6.QtWidgets import (QCheckBox,QDialog,QDialogButtonBox,QDoubleSpinBox,
-                              QFormLayout,QLabel,QMessageBox,QVBoxLayout,QAbstractSpinBox)
+                              QFormLayout,QLabel,QMessageBox,QScrollArea,QVBoxLayout,QAbstractSpinBox,QWidget)
+from nv_lab.core.pulsed import FIXED_DARK_MODES
 
 
 class PulseSettingsDialog(QDialog):
@@ -11,15 +12,24 @@ class PulseSettingsDialog(QDialog):
         self.setWindowTitle("Czasy i okna — wartości robocze, nie kalibracja")
         self.resize(620,650)
         layout=QVBoxLayout(self)
-        note=QLabel("Ze starego kodu: laser 2 ms, trigger 300 ns, guard 500 ns. "
-                    "π i zakres τ pochodziły z brakującego PARAMETERS.txt. "
-                    "Okna poniżej są jawne i wymagają kontroli na przebiegu. "
-                    "τ liczymy od końca π do włączenia lasera odczytu.")
+        fixed_dark = config.mode in FIXED_DARK_MODES
+        note=QLabel("MW liczony od wyłączenia lasera. Odczyt inicjalizuje następny cykl. "
+                    "Okna sygnału odnoszą się do ponownego włączenia lasera." if fixed_dark else
+                    "Okna wymagają kontroli na przebiegu. W T1 τ liczymy od końca π do włączenia lasera odczytu.")
         note.setWordWrap(True);layout.addWidget(note)
-        form=QFormLayout();layout.addLayout(form)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        fields = QWidget()
+        form = QFormLayout(fields)
+        scroll.setWidget(fields)
+        layout.addWidget(scroll, 1)
         self.fields={}
-        for name,label in (("initialization_ns","Inicjalizacja lasera"),("readout_ns","Laser odczytu"),
-            ("guard_ns","Guard I/Q przed/po π"),("trigger_lead_ns","Trigger przed laserem ON"),
+        laser_fields = (("initialization_ns", "Laser ON (inicjalizacja i odczyt)"),
+                        ("dark_ns", "Ciemna przerwa (laser OFF)"),
+                        ("mw_delay_ns", "Początek MW od laser OFF")) if fixed_dark else (
+                        ("initialization_ns", "Inicjalizacja lasera"), ("readout_ns", "Laser odczytu"))
+        for name,label in (*laser_fields, ("guard_ns","Guard I/Q przed/po π"),
+            ("trigger_lead_ns","Trigger przed laserem ON"),
             ("trigger_ns","Szerokość triggera"),("capture_ns","Zakres czasu oscyloskopu"),
             ("baseline_start_ns","Tło: początek od triggera"),("baseline_stop_ns","Tło: koniec od triggera"),
             ("signal_start_ns","Sygnał: początek od laser ON"),("signal_stop_ns","Sygnał: koniec od laser ON"),
@@ -28,7 +38,7 @@ class PulseSettingsDialog(QDialog):
             box.setSuffix(" µs");box.setValue(getattr(config,name)/1000)
             box.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
             self.fields[name]=box;form.addRow(label,box)
-        self.verified=QCheckBox("Sprawdzono impulsy π/π/2, fazy I/Q, opóźnienia, trigger i okna na stanowisku")
+        self.verified=QCheckBox("Czasy i okna sprawdzone")
         self.verified.setToolTip("Potwierdzenie operatora dla bieżącego trybu i mocy. Testy symulatora nie zastępują kalibracji.")
         self.verified.setChecked(config.timings_verified)
         for box in self.fields.values():

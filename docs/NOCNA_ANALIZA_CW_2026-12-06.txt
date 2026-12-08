@@ -1,0 +1,60 @@
+NVLab · Analiza pomiaru CW ODMR z nocy 5/6 grudnia 2026
+
+Pomiar referencyjny c68b72bf
+
+Skan sprzętowy zakończył 101/101 punktów o 00:32:14 czasu warszawskiego.
+Zakres 2820–2920 MHz, krok 1 MHz, nastawa SG386 −30 dBm, jedna para
+RF OFF/ON na punkt. W preambule i metadanych wyniku jest potwierdzone
+16 akwizycji oscyloskopu na odczyt. CH2 pracował z 50 mV/div,
+pełnym zakresem 400 mV, podstawą czasu 20 ms i formatem WORD.
+
+Maksimum 2869 MHz ma kontrast +1,849%, czyli różnicę OFF−ON +0,525 mV.
+Punkty 2866–2875 MHz są kolejno dodatnie. Mediana poza ±10 MHz od
+2870 MHz wynosi −0,040%, a odchylenie standardowe 0,143 punktu procentowego.
+Z liniowej interpolacji najbliższych przecięć połowy wysokości względem
+tej mediany wychodzi około 7,9 MHz. Jest to szerokość cechy w pojedynczym
+skanie, bez dopasowania rezonansu. W surowych danych jest jedna para
+na częstotliwość, więc zerowy SEM zapisany przez program nie oznacza
+zerowej niepewności. AVER ×16 uśrednia akwizycje wewnątrz każdego odczytu.
+Wszystkie 202 zapisane przebiegi mają potwierdzone ×16 i brak obcięcia.
+Po podzieleniu każdego przebiegu na cztery odcinki po 5 ms maksimum
+wypada przy 2869 MHz w każdym odcinku (1,78–1,90%). To kontrola
+stabilności wewnątrz tych samych akwizycji.
+
+Wcześniejszy pełny skan 325f4ac0 przy −10 dBm miał maksimum przy 2870 MHz.
+Powrót cechy w tej okolicy wzmacnia jej interpretację jako ODMR. Skan
+wcześniejszy miał inną moc, podstawę czasu i akwizycję. Zmiany amplitudy
+kontrastu między tymi skanami nie można przypisać wyłącznie mocy.
+
+Zapis pierwotny i kopia z SAVE zawierają ten sam run_id. W raporcie
+liczone są jako jeden pomiar. CH4 ze zrzutu to przebieg czasowy ostatniego
+punktu. W skanie punktowym generator zmienia częstotliwość komendą i w tym
+trybie płaska oś CH4 jest zgodna z wyłączoną rampą SG386.
+
+Komendy PowerShell z katalogu projektu
+
+1. Walidacja odtworzonego profilu bez połączenia z aparaturą.
+
+   .\.venv312\Scripts\python.exe -m nv_lab.measurement --profile-run dist/runs/HW_CW_20261205T233019Z_c68b72bf.json --hardware --wiring-verified --validate-only
+
+2. Szybka próbka z tym samym profilem w symulatorze.
+
+   .\.venv312\Scripts\python.exe -m nv_lab.measurement --profile-run dist/runs/HW_CW_20261205T233019Z_c68b72bf.json --points 3 --samples 100 --output-dir dist/overnight-20261206/simulation
+
+3. Jednorazowy raport z plików pomiaru.
+
+   .\.venv312\Scripts\python.exe -m nv_lab.analyze_runs dist/runs --report dist/overnight-20261206/podsumowanie.txt
+
+Załadowany profil odtwarza m.in. parametry SG386, AVER, zakres oscyloskopu,
+backend VISA oraz mapowanie przewodów. Tryb sprzętowy wymaga flagi
+--hardware i nowego potwierdzenia --wiring-verified. Opcja --deadline
+z datą i przesunięciem UTC ustawia żądanie zatrzymania na granicy
+bieżącej operacji. Po żądaniu zatrzymania silnik korzysta ze zwykłej
+procedury wyłączenia i zapisuje zebrane punkty.
+
+Nocny monitor analizuje nowe kompletne pliki JSON z dist/runs i aktualizuje
+dist/overnight-20261206/raport-rano.txt do 07:00 czasu warszawskiego.
+Raport i wykres bazują na zapisach. Sam monitor nie łączy się z przyrządami.
+Walidacja profilu c68b72bf i próbny skan 3/3 na symulatorze przeszły.
+Próba limitu czasu zatrzymała symulację z kodem 130, zapisała 6/101
+ukończonych punktów i zakończyła procedurę OFF bez błędów.

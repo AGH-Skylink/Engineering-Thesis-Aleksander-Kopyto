@@ -64,9 +64,9 @@ class SettingsDialog(QDialog):
         self.mw = QSpinBox()
         self.mw.setRange(0, 7)
         self.mw.setValue(config.mw_channel)
-        form.addRow("Laser — kanał D", self.laser)
+        form.addRow("AOM TB-3000 — kanał D", self.laser)
         form.addRow("Bramka MW — kanał D", self.mw)
-        self.laser_high = QCheckBox("Laser ON = HIGH (domyślnie ON = LOW)")
+        self.laser_high = QCheckBox("AOM: tor optyczny pomiaru otwarty przy HIGH")
         self.laser_high.setChecked(config.laser_active_high)
         self.mw_high = QCheckBox("Bramka MW ON = HIGH")
         self.mw_high.setChecked(config.mw_active_high)
@@ -78,8 +78,9 @@ class SettingsDialog(QDialog):
         self.verified = QCheckBox("Mapowanie TTL, polaryzacja i skale oscyloskopu sprawdzone na stanowisku")
         self.verified.setChecked(config.wiring_verified)
         form.addRow(self.verified)
-        note = QLabel("Dane ze starego kodu: laser D3 (ON=0), MW D1 (ON=1), "
-                      "sygnał CH2, trigger CH1. CW korzysta z AUTO trigger, bez impulsu D0. "
+        note = QLabel("Okablowanie stanowiska: D3 → AOM, D1 → przełącznik RF, D2 wolne. "
+                      "D0 → CH1 (trigger), fotodioda → CH2, antena → CH3, MODULATION OUT generatora → CH4. "
+                      "CW korzysta z AUTO trigger, bez impulsu D0. "
                       "Nieużywane wyjścia cyfrowe i Q są zerowane. "
                       "Przy STOP laser dostaje poziom OFF, RF jest wyłączane. "
                       "Nie zmieniamy prądu nieustalonego kontrolera lasera.")

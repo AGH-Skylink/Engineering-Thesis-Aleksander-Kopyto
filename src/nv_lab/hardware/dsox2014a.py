@@ -3,10 +3,12 @@
 Keysight 2000 X-Series Programmer's Guide: pp. 177, 737, 744–745, 755.
 """
 import math
+import logging
 import time
 from nv_lab.core.odmr import Waveform
 
 SUPPORTED_MODELS={'DSOX2014A':'DSO-X 2014A','DSOX3034':'DSO-X3034','DSOX3034A':'DSO-X 3034A'}
+logger = logging.getLogger(__name__)
 
 
 def scope_model(identity):
@@ -32,17 +34,22 @@ def decode_waveform(preamble: str, codes, channel=1, word=False, averaged=False)
     # Per manual, 0 is a hole, 1 clipped low, 255 clipped high. Never average holes.
     if 0 in codes:
         raise ValueError("Oscyloskop zwrócił dziury (kod 0). Sprawdź akwizycję i konfigurację czasu.")
+    low, high = (256, 65280) if word else (1, 255)
+    clipped_low, clipped_high = low in codes, high in codes
     trace = Waveform([(v - yr) * dy + y0 for v in codes], dx, x0 - xr * dx,
                      {"preamble": fields, "channel": channel,
-                      "clipped": any(v in ((256,65280) if word else (1,255)) for v in codes),
+                      "clipped": clipped_low or clipped_high,
+                      "clipped_low": clipped_low, "clipped_high": clipped_high,
                       "simulated": False})
     trace.validate()
     return trace
 
 
 class InfiniiVisionScope:
-    def __init__(self, resource, channel=1):
+    def __init__(self, resource, channel=1, *, monitor_channels=()):
         self.resource, self.channel = resource, channel
+        self.monitor_channels = tuple(monitor_channels)
+        self.cw_average_count = 1
         self.identified = False
         self.model = None
         resource.read_termination = "\n"
@@ -55,33 +62,114 @@ class InfiniiVisionScope:
         self.identified = True
         return identity
 
-    def configure(self, points):
+    def set_vertical_scale(self, volts_per_div, offset_v):
+        if not math.isfinite(volts_per_div) or volts_per_div <= 0 or not math.isfinite(offset_v):
+            raise ValueError("Skala musi być dodatnia, a pozycja pionowa skończona.")
         if self.channel not in (1, 2, 3, 4):
             raise ValueError("Oscyloskop: kanał 1…4.")
-        # Operator sets probe/vertical scale/time range before the scan. No autoscale/reset.
-        for command in (f":CHAN{self.channel}:DISP 1", f":CHAN{self.channel}:COUP DC",
-                        ":TIM:MODE MAIN", ":TRIG:SWE AUTO", ":ACQ:TYPE NORM",
-                        f":WAV:SOUR CHAN{self.channel}", ":WAV:FORM BYTE", ":WAV:UNS 1",
-                        ":WAV:POIN:MODE NORM", f":WAV:POIN {points}"):
-            self.resource.write(command)
+        channel = f":CHAN{self.channel}"
+        self.resource.write(f"{channel}:SCAL {volts_per_div:.12g}")
+        self.resource.write(f"{channel}:OFFS {offset_v:.12g}")
         error = self.resource.query(":SYST:ERR?").strip()
         if int(error.split(",")[0]) != 0:
+            raise RuntimeError(f"Oscyloskop zgłasza błąd ustawień pionowych: {error}")
+
+    def configure(self, points, *, vertical=None, average_count=1):
+        if self.channel not in (1, 2, 3, 4):
+            raise ValueError("Oscyloskop: kanał 1…4.")
+        # Preserve probe and time range and use the operator's optional vertical settings.
+        commands = (f":CHAN{self.channel}:DISP 1", f":CHAN{self.channel}:COUP DC",
+                        ":TIM:MODE MAIN", ":TRIG:SWE AUTO", ":ACQ:TYPE NORM",
+                        f":WAV:SOUR CHAN{self.channel}", ":WAV:FORM BYTE", ":WAV:UNS 1",
+                        ":WAV:POIN:MODE NORM", f":WAV:POIN {points}")
+        commands += tuple(f":CHAN{channel}:DISP 1" for channel in self.monitor_channels)
+        if average_count > 1:
+            commands += (":ACQ:TYPE AVER", f":ACQ:COUN {average_count}",
+                         ":WAV:FORM WORD", ":WAV:BYT LSBF", ":TIM:RANG 0.02")
+        for attempt in range(2):
+            for command in commands:
+                self.resource.write(command)
+            error = self.resource.query(":SYST:ERR?").strip()
+            code = int(error.split(",")[0])
+            if code == 0:
+                break
+            if code == -410 and attempt == 0:
+                continue
             raise RuntimeError(f"Oscyloskop zgłasza błąd konfiguracji: {error}")
+        if vertical is not None:
+            self.set_vertical_scale(*vertical)
+        self.cw_average_count = average_count
         self.setup = {key: self.resource.query(command).strip() for key, command in (
             ("probe", f":CHAN{self.channel}:PROB?"), ("range_v", f":CHAN{self.channel}:RANG?"),
             ("offset_v", f":CHAN{self.channel}:OFFS?"), ("time_range_s", ":TIM:RANG?"))}
 
     def capture(self):
-        self.resource.write(f":DIG CHAN{self.channel}")
-        if self.resource.query("*OPC?").strip() != "1":
+        sources = ",".join(f"CHAN{channel}" for channel in (self.channel, *self.monitor_channels))
+        self.resource.write(f":DIG {sources}")
+        if self.cw_average_count > 16:
+            normal_timeout = self.resource.timeout
+            try:
+                self.resource.timeout = self.cw_completion_timeout_ms
+                complete = self.resource.query("*OPC?")
+            finally:
+                self.resource.timeout = normal_timeout
+        else:
+            complete = self.resource.query("*OPC?")
+        if complete.strip() != "1":
             raise RuntimeError("Oscyloskop nie potwierdził zakończenia świeżej akwizycji.")
-        preamble = self.resource.query(":WAV:PRE?")
-        codes = self.resource.query_binary_values(":WAV:DATA?", datatype="B", container=list,
-                                                  expect_termination=True)
-        trace = decode_waveform(preamble, codes, self.channel)
+        trace = self.read_waveform()
+        if self.cw_average_count > 1:
+            count = int(self.resource.query(":WAV:COUN?"))
+            if count < self.cw_average_count:
+                raise RuntimeError(f"Oscyloskop: niepełne uśrednianie CW, {count}/{self.cw_average_count}.")
+            trace.metadata["waveform_count"] = count
         trace.metadata["setup"] = dict(self.setup)
         trace.metadata['scope_model']=self.model
         return trace
+
+    @property
+    def cw_completion_timeout_ms(self):
+        normal_timeout = self.resource.timeout
+        if self.cw_average_count <= 16:
+            return normal_timeout
+        old_count = min(self.cw_average_count, 512)
+        acquisition_ms = 2_000 * float(self.setup["time_range_s"]) * self.cw_average_count
+        return math.ceil(max(normal_timeout * old_count / 16, normal_timeout + acquisition_ms))
+
+    def configure_ramp_preview(self, points, rate_hz):
+        self.resource.write(f":CHAN{self.channel}:IMP ONEM")
+        self.configure(points, vertical=(0.5, 0))
+        for command in (":TRIG:MODE EDGE", f":TRIG:EDGE:SOUR CHAN{self.channel}",
+                        ":TRIG:EDGE:SLOP POS", ":TRIG:EDGE:LEV 0",
+                        ":TIM:REF CENT", ":TIM:DEL 0", f":TIM:RANG {2 / rate_hz:.12g}"):
+            self.resource.write(command)
+        error = self.resource.query(":SYST:ERR?").strip()
+        if int(error.split(",")[0]):
+            raise RuntimeError(f"Oscyloskop: błąd konfiguracji podglądu rampy: {error}")
+
+    def read_waveform(self):
+        preamble = self.resource.query(":WAV:PRE?")
+        averaged = self.cw_average_count > 1
+        codes = self.resource.query_binary_values(":WAV:DATA?", datatype="H" if averaged else "B",
+                                                  is_big_endian=False, container=list, expect_termination=True)
+        return decode_waveform(preamble, codes, self.channel, word=averaged, averaged=averaged)
+
+    def read_monitor(self, channel, *, word=False):
+        """Read the monitor channel from the stopped acquisition."""
+        if channel not in self.monitor_channels:
+            raise ValueError(f"Nie skonfigurowano podglądu CH{channel}.")
+        self.resource.write(f":WAV:SOUR CHAN{channel}")
+        try:
+            preamble = self.resource.query(":WAV:PRE?")
+            averaged = self.pulsed.average_count > 1 if word else self.cw_average_count > 1
+            use_word = word or averaged
+            codes = self.resource.query_binary_values(
+                ":WAV:DATA?", datatype="H" if use_word else "B",
+                is_big_endian=False, container=list, expect_termination=True,
+            )
+        finally:
+            self.resource.write(f":WAV:SOUR CHAN{self.channel}")
+        return decode_waveform(preamble, codes, channel, word=use_word, averaged=averaged)
 
     def close(self):
         try:
@@ -92,22 +180,41 @@ class InfiniiVisionScope:
 
     def configure_pulsed(self, config, station_config):
         self.pulsed=config
-        # Proven legacy acquisition profile: external CH1 trigger, CH2 signal, AVER, WORD/LSBF.
-        for command in (":STOP",f":CHAN{self.channel}:DISP 1",f":CHAN{self.channel}:COUP DC",
+        trigger = station_config.scope_trigger_channel
+        # Clear and report pre-existing errors before attributing one to a command below.
+        for _ in range(32):
+            stale = self.resource.query(":SYST:ERR?").strip()
+            if int(stale.split(",")[0]) == 0:
+                break
+            logger.warning("Oscyloskop: wcześniejszy błąd przed konfiguracją impulsową: %s", stale)
+        else:
+            raise RuntimeError("Oscyloskop: kolejka wcześniejszych błędów nie opróżnia się.")
+        commands = (":STOP",f":CHAN{trigger}:DISP 1", f":CHAN{self.channel}:DISP 1",
+                        f":CHAN{self.channel}:COUP DC",
                         ":TIM:MODE MAIN",":TRIG:MODE EDGE", ":TRIG:SWE NORM",
-                        f":TRIG:EDGE:SOUR CHAN{station_config.scope_trigger_channel}",
-                        ":TRIG:EDGE:SLOP POS",":TRIG:EDGE:LEV 0.25",":TIM:REF LEFT",
+                        f":TRIG:EDGE:SOUR CHAN{trigger}",
+                        ":TRIG:EDGE:SLOP POS",":TIM:REF LEFT",
                         ":TIM:DEL 0",f":TIM:RANG {config.capture_ns*1e-9:.12g}",
                         ":ACQ:TYPE NORM",f":WAV:SOUR CHAN{self.channel}",":WAV:FORM WORD",
-                        ":WAV:BYT LSBF",":WAV:UNS 1",":WAV:POIN:MODE NORM",
-                        f":WAV:POIN {config.waveform_points}"):
-            self.resource.write(command)
+                        ":WAV:BYT LSBF",":WAV:UNS 1",":WAV:POIN:MODE NORM")
         if config.average_count>1:
-            self.resource.write(":ACQ:TYPE AVER")
-            self.resource.write(f":ACQ:COUN {config.average_count}")
-        error=self.resource.query(":SYST:ERR?").strip()
-        if int(error.split(",")[0]):
-            raise RuntimeError(f"Oscyloskop: błąd konfiguracji impulsowej: {error}")
+            commands += (":ACQ:TYPE AVER", f":ACQ:COUN {config.average_count}")
+        commands += tuple(f":CHAN{channel}:DISP 1" for channel in self.monitor_channels if channel != trigger)
+        for command in commands:
+            self.resource.write(command)
+            error = self.resource.query(":SYST:ERR?").strip()
+            if int(error.split(",")[0]):
+                raise RuntimeError(f"Oscyloskop: błąd konfiguracji impulsowej przy {command}: {error}")
+        level_query = f":TRIG:EDGE:LEV? CHAN{trigger}"
+        if not math.isclose(float(self.resource.query(level_query)), 0.25, abs_tol=0.001):
+            command = f":TRIG:EDGE:LEV 2.5E-1,CHAN{trigger}"
+            self.resource.write(command)
+            error = self.resource.query(":SYST:ERR?").strip()
+            if int(error.split(",")[0]):
+                raise RuntimeError(f"Oscyloskop: błąd konfiguracji impulsowej przy {command}: {error}")
+            actual = float(self.resource.query(level_query))
+            if not math.isclose(actual, 0.25, abs_tol=0.001):
+                raise RuntimeError(f"Oscyloskop: trigger CH{trigger} ma {actual:g} V zamiast 0,25 V.")
 
     def arm_pulsed(self, stop, timeout_s):
         self.resource.write(":STOP")
@@ -124,18 +231,34 @@ class InfiniiVisionScope:
             if stop.is_set():
                 from nv_lab.experiments.cw_odmr import Cancelled
                 raise Cancelled()
-            if self.resource.query(":AER?").strip()=="1":
+            if int(self.resource.query(":AER?")) == 1:
                 return
             stop.wait(0.01)
         raise TimeoutError("Oscyloskop nie potwierdził uzbrojenia triggera CH1.")
 
     def read_pulsed(self):
         self.resource.write(":STOP")
-        if self.resource.query(":TER?").strip()!="1":
+        if int(self.resource.query(":TER?")) != 1:
             raise RuntimeError("Brak świeżego triggera — nie używam starego przebiegu.")
         count=int(self.resource.query(":WAV:COUN?").strip())
         if count<self.pulsed.average_count:
             raise RuntimeError(f"Niepełne uśrednianie: {count}/{self.pulsed.average_count}.")
+        requested = self.pulsed.waveform_points
+        # The DSO may still expose the previous record during setup. Only choose
+        # a transfer length after a fresh trigger and a complete acquisition.
+        for points in (1000, 500, 250, 100):
+            if points > requested:
+                continue
+            command = f":WAV:POIN {points}"
+            self.resource.write(command)
+            error = self.resource.query(":SYST:ERR?").strip()
+            code = int(error.split(",")[0])
+            if code == 0:
+                break
+            if code != -222:
+                raise RuntimeError(f"Oscyloskop: błąd transferu impulsowego przy {command}: {error}")
+        else:
+            raise RuntimeError("Oscyloskop: świeży przebieg nie pozwala przesłać nawet 100 próbek.")
         preamble=self.resource.query(":WAV:PRE?")
         codes=self.resource.query_binary_values(":WAV:DATA?",datatype="H",is_big_endian=False,container=list,
                                                expect_termination=True)
@@ -143,7 +266,9 @@ class InfiniiVisionScope:
         if trace.metadata["clipped"]:
             raise ValueError("Obcięty przebieg WORD — popraw skalę/offset oscyloskopu.")
         trace.metadata.update({"profile":"legacy-trigger-WORD-LSBF-preamble","trigger_verified":True,
-                               "waveform_count":count,"scope_model":self.model})
+                               "waveform_count":count,"scope_model":self.model,
+                               "waveform_points_requested":requested,
+                               "waveform_points_transferred":len(trace.samples_v)})
         return trace
 
     def verify_word_ascii(self):

@@ -20,7 +20,8 @@ class Oscilloscope(Protocol):
 
 
 class CWOscilloscope(Protocol):
-    def configure(self, points: int) -> None: ...
+    def configure(self, points: int, *, vertical: tuple[float, float] | None = None,
+                  average_count: int = 1) -> None: ...
     def capture(self) -> Waveform: ...
 
 

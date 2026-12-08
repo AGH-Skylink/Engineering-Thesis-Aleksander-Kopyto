@@ -13,6 +13,13 @@ DIAGNOSTICS = {"sg386", "scope"}
 
 def main():
     args=sys.argv[1:]
+    if args and args[0] == "--measure":
+        if len(args) < 3 or args[1] != "--report":
+            return 2
+        # The windowed executable routes CLI diagnostics to a regular file.
+        with Path(args[2]).open("w", encoding="utf-8") as stream, redirect_stdout(stream), redirect_stderr(stream):
+            from nv_lab.measurement import main as measure
+            return measure(args[3:])
     if args and args[0]=="--diagnostic":
         if len(args)<4 or args[1] not in DIAGNOSTICS or args[2]!="--report":
             return 2
@@ -69,8 +76,8 @@ def smoke_test(directory):
         window=MainWindow();window.show()
         window.acquisition.output_dir=directory/'runs'
         window.cw_points.setValue(3);window.cw_averages.setValue(1);window.cw_settling.setValue(0)
-        window.points.setValue(3);window.pulsed_points.setValue(3);window.echo_points.setValue(3)
-        for mode in range(4):
+        window.points.setValue(3);window.pulsed_points.setValue(3);window.echo_points.setValue(3);window.rabi_points.setValue(3)
+        for mode in range(len(window.MODES)):
             window.set_mode(mode);app.processEvents()
             for spin in window.findChildren(QAbstractSpinBox):
                 if spin.isVisible() and spin.lineEdit().width()<50:
@@ -89,7 +96,7 @@ def smoke_test(directory):
             report['modes'].append({"mode":window.MODES[mode],"state":run.state,"points":len(run.points)})
         window.tabs.setCurrentIndex(0);app.processEvents()
         window.grab().save(str(directory/'window.png'))
-        if len(list((directory/'runs').glob('*.json')))!=4:
+        if len(list((directory/'runs').glob('*.json')))!=len(window.MODES):
             raise RuntimeError('Raw exports missing')
         local_scope=os.environ.get('NV_LAB_SMOKE_SCOPE','')
         if local_scope:

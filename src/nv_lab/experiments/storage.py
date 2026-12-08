@@ -17,11 +17,19 @@ def save_run(run, path):
 def save_csv(run, path):
     with Path(path).open("w", newline="", encoding="utf-8-sig") as stream:
         writer = csv.writer(stream)
-        if run.config.get("mode") in ("T1","T2","PULSED_ODMR"):
-            writer.writerow(["run_id","simulated","state","time_ns" if run.config["mode"]!="PULSED_ODMR" else "sweep_frequency_hz",
-                             "frequency_hz","reference_ratio","signal_ratio","difference"])
+        if run.config.get("mode") in ("T1","T2","PULSED_ODMR","RABI"):
+            axis = {"PULSED_ODMR": "sweep_frequency_hz", "RABI": "mw_pulse_ns"}.get(run.config["mode"], "time_ns")
+            include_area = run.config["mode"] in ("PULSED_ODMR", "RABI")
+            header = ["run_id","simulated","state",axis,
+                      "frequency_hz","reference_ratio","signal_ratio","difference"]
+            if include_area:
+                header += ["reference_signal_area_v_s", "signal_area_v_s"]
+            writer.writerow(header)
             for p in run.points:
-                writer.writerow([run.run_id,run.simulated,run.state,p.x,p.frequency_hz,p.reference_ratio,p.signal_ratio,p.difference])
+                row = [run.run_id,run.simulated,run.state,p.x,p.frequency_hz,p.reference_ratio,p.signal_ratio,p.difference]
+                if include_area:
+                    row += [p.reference_windows.get("signal_area_v_s"), p.signal_windows.get("signal_area_v_s")]
+                writer.writerow(row)
             return
         writer.writerow(["run_id", "simulated", "state", "frequency_hz", "signal_v", "reference_v",
                          "contrast_fraction", "signal_sem_v", "reference_sem_v"])

@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QTabWidget, QVBoxLayout, QWidget, QSizePolicy, QSplitter, QProgressBar, QAbstractSpinBox,
 )
 
+from nv_lab.core.odmr import SCOPE_AVERAGES
 from nv_lab.core.sequences import T1Settings, compile_t1
 from nv_lab.ui.console import DiagnosticsConsole
 from nv_lab.ui.help_panel import HelpPanel
@@ -79,7 +80,8 @@ def section(text: str) -> QLabel:
 class MainWindow(QMainWindow):
     """Operator configuration, sequence preview, raw records and acquisition."""
 
-    MODES = ("CW ODMR", "Pulsed ODMR", "T1", "T2 echo")
+    MODES = ("CW ODMR", "Pulsed ODMR", "T1", "T2 echo", "Rabi")
+    MONITOR_LABELS = {3: "CH3 · Antena", 4: "CH4 · MODULATION OUT"}
 
     def __init__(self, demo_mode: bool = False) -> None:
         super().__init__()
@@ -146,7 +148,28 @@ class MainWindow(QMainWindow):
         self.tabs = QTabWidget()
         self.measurement_plot = self._plot("Brak danych pomiarowych", "Częstotliwość", "MHz")
         self.measurement_plot.setLabel("left", "Sygnał", units="V")
-        self.tabs.addTab(self.measurement_plot, "Pomiar")
+        if demo_mode:
+            self.tabs.addTab(self.measurement_plot, "Pomiar")
+        else:
+            measurement_splitter = QSplitter(Qt.Orientation.Vertical)
+            measurement_splitter.addWidget(self.measurement_plot)
+            self.monitor_splitter = QSplitter(Qt.Orientation.Horizontal)
+            self.monitor_plots = {}
+            self.monitor_curves = {}
+            for channel, color in ((3, "#2468ad"), (4, "#ad4078")):
+                plot = self._plot(self.MONITOR_LABELS[channel], "Czas", "s")
+                plot.setLabel("left", "Napięcie", units="V")
+                plot.getAxis("bottom").enableAutoSIPrefix(True)
+                self.monitor_plots[channel] = plot
+                self.monitor_curves[channel] = plot.plot(pen=pg.mkPen(color, width=2))
+                self.monitor_splitter.addWidget(plot)
+                self.monitor_splitter.setStretchFactor(self.monitor_splitter.count() - 1, 1)
+            self.monitor_splitter.setChildrenCollapsible(False)
+            measurement_splitter.addWidget(self.monitor_splitter)
+            measurement_splitter.setStretchFactor(0, 3)
+            measurement_splitter.setStretchFactor(1, 2)
+            measurement_splitter.setChildrenCollapsible(False)
+            self.tabs.addTab(measurement_splitter, "Pomiar")
         self.sequence_plot = self._plot("Podgląd offline — brak walidacji na sprzęcie", "Czas", "µs")
         self.sequence_plot.setMouseEnabled(x=True, y=False)
         sequence_page=QWidget()
@@ -163,6 +186,60 @@ class MainWindow(QMainWindow):
         self.waveform_plot.getAxis("bottom").enableAutoSIPrefix(True)
         self.waveform_plot.addLegend()
         self.tabs.addTab(self.waveform_plot, "Oscyloskop — surowe dane")
+        if not demo_mode:
+            live_page = QWidget()
+            live_layout = QVBoxLayout(live_page)
+            live_controls = QHBoxLayout()
+            self.live_scope_start = QPushButton("Włącz podgląd")
+            self.live_scope_stop = QPushButton("Zatrzymaj podgląd")
+            self.live_scope_stop.setEnabled(False)
+            live_controls.addWidget(self.live_scope_start)
+            live_controls.addWidget(self.live_scope_stop)
+            live_controls.addStretch()
+            live_layout.addLayout(live_controls)
+            self.live_scope_channel = QComboBox()
+            for channel, label in enumerate(("CH1 · Trigger (4 V/div)", "CH2 · Fotodioda (50 mV/div)",
+                                             "CH3 · Antena (50 mV/div)", "CH4 · MODULATION OUT (200 mV/div)"), 1):
+                self.live_scope_channel.addItem(label, channel)
+            live_controls.insertWidget(0, self.live_scope_channel)
+            self.live_scope_vertical = QWidget()
+            vertical_layout = QFormLayout(self.live_scope_vertical)
+            vertical_layout.setContentsMargins(0, 0, 0, 0)
+            self.live_scope_manual = QCheckBox("Ustaw ręcznie przy włączeniu podglądu")
+            self.live_scope_scale = number(0.001, 1000, 0.050, "V/div", 3)
+            self.live_scope_channel.currentIndexChanged.connect(
+                lambda index: self.live_scope_scale.setValue((4, 0.050, 0.050, 0.200)[index])
+            )
+            self.live_scope_offset = number(-1000, 1000, 0, "V", 3)
+            self.live_scope_offset.setToolTip("Napięcie na środku ekranu oscyloskopu.")
+            vertical_layout.addRow(self.live_scope_manual)
+            for label, field in (("Skala pionowa", self.live_scope_scale),
+                                 ("Środek ekranu", self.live_scope_offset)):
+                vertical_layout.addRow(label, field)
+                field.setEnabled(False)
+                self.live_scope_manual.toggled.connect(field.setEnabled)
+            live_layout.addWidget(self.live_scope_vertical)
+            self.live_scope_ramp_panel = QWidget()
+            ramp_layout = QHBoxLayout(self.live_scope_ramp_panel)
+            ramp_layout.setContentsMargins(0, 0, 0, 0)
+            self.live_scope_ramp = QPushButton("Rampa SG386 na CH4")
+            self.live_scope_ramp_rate = number(1, 120, 5, "Hz", 2)
+            self.live_scope_ramp_rf = QCheckBox("Włącz RF typu N")
+            self.live_scope_ramp_rf.setToolTip("Używa mocy RF ustawionej w panelu pomiaru i kieruje RF na antenę przez D1.")
+            ramp_layout.addWidget(self.live_scope_ramp)
+            ramp_layout.addWidget(self.live_scope_ramp_rate)
+            ramp_layout.addWidget(self.live_scope_ramp_rf)
+            ramp_layout.addStretch()
+            live_layout.addWidget(self.live_scope_ramp_panel)
+            self.live_scope_status = QLabel("Włącz podgląd, aby sprawdzić sygnał i zakres.")
+            self.live_scope_status.setWordWrap(True)
+            live_layout.addWidget(self.live_scope_status)
+            self.live_scope_plot = self._plot("", "Czas", "s")
+            self.live_scope_plot.getAxis("bottom").enableAutoSIPrefix(True)
+            self.live_scope_plot.setLabel("left", "Napięcie", units="V")
+            self.live_scope_curve = self.live_scope_plot.plot(pen=pg.mkPen("#2468d9", width=2))
+            live_layout.addWidget(self.live_scope_plot, 1)
+            self.tabs.addTab(live_page, "Oscyloskop — na żywo")
         self.help_panel=HelpPanel(self)
         self.tabs.addTab(self.help_panel,'Help · sprzęt')
         left.addWidget(self.tabs, 1)
@@ -223,24 +300,38 @@ class MainWindow(QMainWindow):
                 self.cw_points.setValue(101)
                 self.cw_averages = QSpinBox()
                 self.cw_averages.setRange(1, 1000)
-                self.cw_averages.setValue(3)
+                self.cw_averages.setValue(1)
+                self.cw_scope_averages = QComboBox()
+                for count in SCOPE_AVERAGES:
+                    self.cw_scope_averages.addItem(f"{count}×", count)
+                self.cw_scope_averages.setCurrentIndex(self.cw_scope_averages.findData(16))
                 self.cw_settling = number(0, 10000, 20, "ms", 1)
                 self.cw_samples = QSpinBox()
                 self.cw_samples.setRange(100, 1000)
                 self.cw_samples.setValue(1000)
                 form.addRow("Punkty sweepu", self.cw_points)
                 form.addRow("Odczyty na punkt", self.cw_averages)
+                form.addRow("Uśrednianie oscyloskopu", self.cw_scope_averages)
                 form.addRow("Czas ustalania", self.cw_settling)
                 form.addRow("Próbki / przebieg", self.cw_samples)
+                self.cw_scope_manual = QCheckBox("Ustaw zakres oscyloskopu przy START")
+                self.cw_scope_manual.setChecked(True)
+                self.cw_scope_scale = number(0.001, 1000, 0.050, "V/div", 3)
+                self.cw_scope_offset = number(-1000, 1000, 0, "V", 3)
+                form.addRow(self.cw_scope_manual)
+                form.addRow("Skala pionowa", self.cw_scope_scale)
+                form.addRow("Środek ekranu", self.cw_scope_offset)
+                for field in (self.cw_scope_scale, self.cw_scope_offset):
+                    self.cw_scope_manual.toggled.connect(field.setEnabled)
                 self.cw_reference = QCheckBox("Referencja RF OFF / ON")
                 self.cw_reference.setChecked(True)
                 form.addRow(self.cw_reference)
             fields.addLayout(form)
             if index == 1:
                 pulse = QFormLayout()
-                self.pulsed_pi=number(3,1e6,100,"ns",0)
+                self.pulsed_pi=number(3,1e6,1000,"ns",0)
                 self.pulsed_points=QSpinBox();self.pulsed_points.setRange(2,1001);self.pulsed_points.setValue(61)
-                self.pulsed_averages=QSpinBox();self.pulsed_averages.setRange(1,1024);self.pulsed_averages.setValue(16)
+                self.pulsed_averages=QSpinBox();self.pulsed_averages.setRange(1,SCOPE_AVERAGES[-1]);self.pulsed_averages.setValue(16)
                 pulse.addRow("π (do kalibracji)",self.pulsed_pi)
                 pulse.addRow("Punkty",self.pulsed_points)
                 pulse.addRow("AVER: 1,2,4,8…",self.pulsed_averages)
@@ -272,7 +363,7 @@ class MainWindow(QMainWindow):
         self.points.setRange(2, 1001)
         self.points.setValue(50)
         self.averages = QSpinBox()
-        self.averages.setRange(1, 1024)
+        self.averages.setRange(1, SCOPE_AVERAGES[-1])
         self.averages.setValue(16)
         for box in (self.points, self.averages):
             box.setToolTip("Parametr serii pomiarowej; AVER: potęga 2. Nie zmienia podglądu pojedynczego cyklu.")
@@ -321,7 +412,7 @@ class MainWindow(QMainWindow):
         self.echo_start=number(0,1e6,5,"µs")
         self.echo_stop=number(0,1e6,200,"µs")
         self.echo_points=QSpinBox();self.echo_points.setRange(2,1001);self.echo_points.setValue(41)
-        self.echo_averages=QSpinBox();self.echo_averages.setRange(1,1024);self.echo_averages.setValue(16)
+        self.echo_averages=QSpinBox();self.echo_averages.setRange(1,SCOPE_AVERAGES[-1]);self.echo_averages.setValue(16)
         for label,field in (("π (kalibracja)",self.echo_pi),("π/2 (kalibracja)",self.echo_pi2),
             ("Start t = 2τ",self.echo_start),("Stop t = 2τ",self.echo_stop),
             ("Punkty",self.echo_points),("AVER: 1,2,4,8…",self.echo_averages)):
@@ -331,6 +422,27 @@ class MainWindow(QMainWindow):
                         "Referencja zmienia fazę ostatniego π/2 o 180°. Wymaga zewnętrznego I/Q i kalibracji obu impulsów.")
         echo_note.setWordWrap(True);echo_layout.addWidget(echo_note);echo_layout.addStretch()
         self.mode_fields.addWidget(echo_page)
+        rabi_page = QWidget()
+        rabi_form = QFormLayout(rabi_page)
+        self.rabi_start = number(3, 1e6, 8, "ns", 0)
+        self.rabi_stop = number(3, 1e6, 3000, "ns", 0)
+        self.rabi_points = QSpinBox()
+        self.rabi_points.setRange(2, 1001)
+        self.rabi_points.setValue(51)
+        self.rabi_averages = QSpinBox()
+        self.rabi_averages.setRange(1, SCOPE_AVERAGES[-1])
+        self.rabi_averages.setValue(16)
+        for label, field in (("Impuls MW od", self.rabi_start), ("Impuls MW do", self.rabi_stop),
+                             ("Punkty", self.rabi_points), ("AVER oscyloskopu", self.rabi_averages)):
+            rabi_form.addRow(label, field)
+        self.mode_fields.addWidget(rabi_page)
+        if not demo_mode:
+            self.scan_menu = self.menuBar().addMenu("Skanowanie")
+            for index, label in enumerate(("Częstotliwość · CW ODMR", "Częstotliwość · Pulsed ODMR",
+                                           "Czas relaksacji τ · T1", "Czas 2τ · echo Hahna",
+                                           "Szerokość impulsu MW · Rabi")):
+                action = self.scan_menu.addAction(label)
+                action.triggered.connect(lambda checked=False, i=index: self.set_mode(i))
 
         self.preview_button = QPushButton("PODGLĄD SEKWENCJI")
         self.preview_button.setObjectName("preview")
@@ -360,6 +472,13 @@ class MainWindow(QMainWindow):
         sidebar.addWidget(self.preview_button)
         self.pulse_settings_button=QPushButton("Czasy / okna / kalibracja π")
         sidebar.addWidget(self.pulse_settings_button)
+        self.pulse_verified = QCheckBox("Czasy i okna sprawdzone")
+        self.pulse_verified.setToolTip("Zaznacz po sprawdzeniu kalibracji impulsów, triggera i okien na stanowisku.")
+        sidebar.addWidget(self.pulse_verified)
+        if not demo_mode:
+            self.monitor_enabled = QCheckBox("Pokaż CH3 i CH4 w pomiarze")
+            self.monitor_enabled.setChecked(True)
+            sidebar.addWidget(self.monitor_enabled)
         sidebar.addWidget(self.feedback)
         sidebar.addLayout(actions)
         body.addLayout(sidebar, 1)
@@ -379,7 +498,9 @@ class MainWindow(QMainWindow):
             self.demo = DemoController(self)
             self.environment.setEnabled(False)
             self.pulse_settings_button.hide()
+            self.pulse_verified.hide()
             self.mode_buttons[3].hide()
+            self.mode_buttons[4].hide()
         else:
             from nv_lab.ui.acquisition import CWController
             self.acquisition = CWController(self)
@@ -438,6 +559,7 @@ class MainWindow(QMainWindow):
         self.preview_button.setEnabled(pulsed)
         self.preview_button.setVisible(pulsed)
         self.pulse_settings_button.setVisible(index>=1 and self.demo is None)
+        self.pulse_verified.setVisible(index >= 1 and self.demo is None)
         if index != 2:
             self.tabs.setCurrentIndex(0)
         self.tabs.setTabEnabled(1, pulsed)

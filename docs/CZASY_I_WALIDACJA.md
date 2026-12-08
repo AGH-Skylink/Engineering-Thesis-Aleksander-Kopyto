@@ -34,7 +34,13 @@ slot, ale nie podaje π; laser i trigger mają identyczne czasy w obu fazach.
 To jawna definicja nowej implementacji, nie identyczna oś dawnego programu:
 tam `dark_time` obejmowało cały odcinek laser OFF i impuls MW.
 
-Impulsowe ODMR zmienia częstotliwość przy stałym π i przerwie przed odczytem.
+Pulsed ODMR i Rabi używają ustawień stanowiska z 8 grudnia 2026 r.
+Laser jest włączony przez 3 ms, po czym następują 3 ms ciemności. Początek MW
+ustawiono roboczo 3 µs po wyłączeniu lasera. Kolejne włączenie lasera zaczyna
+odczyt i zarazem przygotowuje stan przed następną ciemną przerwą.
+Pulsed ODMR zmienia częstotliwość przy stałym π, roboczo 1000 ns. Rabi zmienia
+szerokość impulsu przy stałej częstotliwości. Pole sygnału po odjęciu tła jest
+zapisywane w V·s. Domyślne okno tych dwóch trybów obejmuje 0–1200 ns od laser ON.
 I/Q przygotowuje I=0,5 V przed bramką MW, Q=0 V; końcowe czasy analogowe
 leżą na siatce 8 ns, cykl jest dopełniony stanem OFF do wielokrotności 8 ns.
 Ograniczenia te sprawdzono w [API Pulse Streamera](https://www.swabianinstruments.com/static/documentation/PulseStreamer/sections/api-doc.html).
@@ -77,7 +83,7 @@ ma usunąć poprzednie uśrednianie; niezależność faz trzeba potwierdzić do�
    wyprzedzenie triggera i rzeczywisty moment narastania światła. Wykres sekwencji
    pokazuje żądane poziomy, nie oscyloskopowy pomiar opóźnień.
 5. **Kalibracja fizyczna:** znajdź rezonans CW; π wyznacz z pomiaru oscylacji Rabi
-   przy tej samej mocy. Obecna aplikacja nie wykonuje pomiaru Rabi automatycznie.
+   przy tej samej mocy. Aplikacja zapisuje skan Rabi do dalszej analizy.
    Zweryfikuj inicjalizację, tło i okna na rzeczywistym przebiegu. Dopiero po tym
    zaznacz potwierdzenie w **CZASY / OKNA**. Zmiana czasów usuwa potwierdzenie.
 6. **Krótki T1 / Pulsed ODMR:** 3–5 punktów, sprawdź surowe pary i uśrednienia.

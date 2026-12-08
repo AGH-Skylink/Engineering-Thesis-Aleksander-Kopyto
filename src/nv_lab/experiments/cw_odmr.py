@@ -24,6 +24,21 @@ def _mean_and_sem(values):
     return fmean(values), stdev(values) / len(values) ** 0.5 if len(values) > 1 else 0.0
 
 
+def _validate_trace(trace, phase):
+    trace.validate()
+    metadata = trace.metadata
+    if not metadata.get("clipped"):
+        return
+    edges = [edge for key, edge in (("clipped_low", "dolna"), ("clipped_high", "górna"))
+             if metadata.get(key)]
+    setup = metadata.get("setup")
+    message = f"Przebieg RF {phase} jest obcięty."
+    if setup:
+        message += (f" CH{metadata['channel']}, zakres pionowy {setup['range_v']} V,"
+                    f" środek {setup['offset_v']} V, krawędź: {' i '.join(edges)}.")
+    raise ValueError(f"{message} Zwiększ V/div lub przesuń środek zakresu.")
+
+
 def run_cw(station: CWStation, config: CWConfig, stop: Event | None = None,
            on_point=None, on_status=None, on_start=None, on_devices=None) -> ODMRRun:
     """Always attempts all output-off/close actions, including partial-open failures."""
@@ -55,10 +70,18 @@ def run_cw(station: CWStation, config: CWConfig, stop: Event | None = None,
             on_devices(result.identities)
         station.rf.disable_output()
         station.pulse.constant(False, False)
-        station.scope.configure(config.waveform_points)
+        scope_options = {}
+        if not station.simulated:
+            if config.scope_scale_v_div is not None:
+                scope_options["vertical"] = (config.scope_scale_v_div, config.scope_offset_v)
+            if config.scope_average_count > 1:
+                scope_options["average_count"] = config.scope_average_count
+        station.scope.configure(config.waveform_points, **scope_options)
         station.rf.configure(config.start_hz, config.power_dbm)
         checkpoint()
-        status("CW ODMR: laser ciągły, parowane odczyty RF OFF/ON.")
+        phases = "parowane odczyty RF OFF/ON" if config.reference else "odczyty RF ON"
+        average = f", AVER oscyloskopu {config.scope_average_count}×" if not station.simulated else ""
+        status(f"CW ODMR: laser ciągły, {phases}{average}.")
         station.pulse.constant(True, False)
         for index, frequency in enumerate(config.frequencies()):
             checkpoint()
@@ -71,18 +94,14 @@ def run_cw(station: CWStation, config: CWConfig, stop: Event | None = None,
                     station.pulse.constant(True, False)
                     checkpoint(config.settling_s)
                     trace = station.scope.capture()
-                    trace.validate()
-                    if trace.metadata.get("clipped"):
-                        raise ValueError("Przebieg RF OFF jest obcięty. Popraw skalę oscyloskopu.")
+                    _validate_trace(trace, "OFF")
                     off.append(trace)
                 checkpoint()
                 station.pulse.constant(True, True)
                 station.rf.set_output(True)
                 checkpoint(config.settling_s)
                 trace = station.scope.capture()
-                trace.validate()
-                if trace.metadata.get("clipped"):
-                    raise ValueError("Przebieg RF ON jest obcięty. Popraw skalę oscyloskopu.")
+                _validate_trace(trace, "ON")
                 on.append(trace)
             station.rf.disable_output()
             signal, signal_sem = _mean_and_sem([fmean(t.samples_v) for t in on])

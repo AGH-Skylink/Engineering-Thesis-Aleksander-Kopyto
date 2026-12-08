@@ -8,6 +8,7 @@ from nv_lab.core.pulsed import compile_pulsed, window_means, PulsedPoint, Pulsed
 from nv_lab.experiments.cw_odmr import Cancelled, utc_now
 
 logger=logging.getLogger(__name__)
+MAX_PHASE_DURATION_S = 30
 
 
 def run_pulsed(station,config,stop=None,on_point=None,on_status=None,on_start=None,on_devices=None):
@@ -18,8 +19,9 @@ def run_pulsed(station,config,stop=None,on_point=None,on_status=None,on_start=No
     if not station.simulated and not config.timings_verified:
         raise ValueError("Najpierw potwierdź kalibrację π, opóźnień i okien pomiarowych na stanowisku.")
     max_sequence=compile_pulsed(config,config.stop,True,station.config.laser_active_high)
-    if (config.average_count+2)*max_sequence.duration_ns*1e-9>station.config.timeout_s:
-        raise ValueError("Seria impulsów przekracza timeout. Zmniejsz uśrednienia/τ lub zwiększ timeout.")
+    repeats = config.average_count + 2
+    if max_sequence.duration_for_repeats_ns(repeats) * 1e-9 > MAX_PHASE_DURATION_S:
+        raise ValueError(f"Seria impulsów przekracza {MAX_PHASE_DURATION_S} s na fazę. Zmniejsz uśrednienia lub τ.")
     stop=stop or Event()
     result=PulsedRun(str(uuid4()),station.simulated,asdict(config),asdict(station.config),utc_now())
     def check(delay=0):
@@ -34,7 +36,9 @@ def run_pulsed(station,config,stop=None,on_point=None,on_status=None,on_start=No
         if on_devices:on_devices(result.identities)
         station.rf.disable_output();station.pulse.constant(False,False)
         station.scope.configure_pulsed(config,station.config)
-        pair="fazy końcowego π/2: 180° / 0°" if config.mode=="T2" else "pary bez π / z π"
+        pair = {"T2": "fazy końcowego π/2: 180° / 0°", "RABI": "pary bez impulsu / z impulsem MW"}.get(
+            config.mode, "pary bez π / z π"
+        )
         status(f"{config.mode}: zewnętrzny trigger, {pair}, WORD/LSBF.")
         for index,x in enumerate(config.axis()):
             check()
@@ -48,15 +52,19 @@ def run_pulsed(station,config,stop=None,on_point=None,on_status=None,on_start=No
                 station.pulse.constant(False,False)
                 station.scope.arm_pulsed(stop,station.config.timeout_s)
                 station.rf.set_output(True)
-                station.pulse.stream_pulsed(sequence,config.average_count+2)
-                deadline=time.monotonic()+station.config.timeout_s
+                station.pulse.stream_pulsed(sequence,repeats)
+                duration_s = sequence.duration_for_repeats_ns(repeats) * 1e-9
+                deadline=time.monotonic()+duration_s+station.config.timeout_s
                 while not station.pulse.has_finished():
                     check(0.005)
                     if time.monotonic()>deadline:raise TimeoutError("Pulse Streamer nie zakończył sekwencji.")
                 check()
                 trace=station.scope.read_pulsed()
                 traces.append(trace);windows.append(window_means(trace,config))
-                key=("phase_0" if with_pi else "phase_180") if config.mode=="T2" else ("pi" if with_pi else "reference")
+                if config.mode == "T2":
+                    key = "phase_0" if with_pi else "phase_180"
+                else:
+                    key = ("mw_pulse" if config.mode == "RABI" else "pi") if with_pi else "reference"
                 sequences[key]=asdict(sequence)
                 station.rf.disable_output();station.pulse.constant(False,False)
             point=PulsedPoint(index,x,frequency,windows[0]["ratio"],windows[1]["ratio"],

@@ -1,5 +1,40 @@
 # ODMR, T1 i T2 — uruchomienie i test stanowiskowy
 
+## Potwierdzony skan CW z 7 grudnia 2026
+
+Zapis sprzętowy `dist/256usr.json` zawiera 201 punktów od 2820 do 2920 MHz
+co 0,5 MHz. SG386 ustawiono na −10 dBm z zewnętrznym I/Q. DSO-X 3034A
+rejestrował CH2 w skali 50 mV/div ze środkiem 0 V, zakresem czasu 20 ms,
+1000 próbek WORD/LSBF i uśrednianiem sprzętowym ×256. NVLab wykonał dwie
+pary RF OFF/ON na punkt z czasem ustalania 20 ms. D1 HIGH wybierał antenę
+z mostkiem SWR, a LOW terminację 50 Ω. D3 w tym zapisie był aktywny w LOW.
+
+Wszystkie 804 przebiegi miały potwierdzone ×256 i brak obcięcia. Maksimum
+kontrastu według wzoru NVLab wyniosło +7,162% przy 2869 MHz. W katalogu
+`dist` są PDF `NVLab_dokumentacja_ODMR.pdf` i CSV `CW_ODMR_wyniki_256.csv`.
+
+Menu **Skanowanie** wybiera oś pomiaru. CW i Pulsed ODMR skanują
+częstotliwość, Rabi szerokość MW przy stałej częstotliwości, T1 czas
+relaksacji τ, a echo Hahna czas 2τ. Ramsey mierzy T₂* i wymaga osobnego
+protokołu dwóch impulsów π/2.
+
+Przykład symulowanego skanu Rabi z katalogu projektu. Sprzęt wymaga
+`--hardware`, `--wiring-verified` i `--timings-verified` oraz adresów VISA
+lub `--station-config dist/local_config.json`. Opcja `--profile-run` wczytuje
+również parametry pomiaru z JSON odpowiedniego trybu. `--validate-only`
+sprawdza konfigurację bez połączenia. GUI i CLI nie mogą równolegle
+sterować tym samym stanowiskiem.
+
+```powershell
+.\.venv312\Scripts\python.exe -m nv_lab.measurement --mode RABI --frequency-mhz 2869 --start-ns 20 --stop-ns 500 --points 25
+```
+
+Wersja EXE obsługuje te same opcje po `--measure --report ścieżka-do-logu.txt`.
+
+```powershell
+Start-Process -Wait -FilePath .\dist\NVLab-Skanowanie.exe -ArgumentList '--measure --report dist/rabi-cli.log --mode RABI --frequency-mhz 2869 --start-ns 20 --stop-ns 500 --points 25' -WindowStyle Hidden
+```
+
 Stan implementacji: 2026-11-16. Program jest przygotowany do testów stanowiskowych,
 ale nie został w tej sesji sprawdzony na fizycznej aparaturze.
 
@@ -73,13 +108,19 @@ niezależny czterokanałowy symulator zasilacza HMP4040, poza pętlą CW.
 `--demo` uruchamia wcześniejszą ilustrację T1/Pulsed ODMR. Do sprawdzania nowego
 silnika CW używaj normalnego uruchomienia i środowiska **Symulator urządzeń**.
 
-### T1 / Pulsed ODMR / T2 echo
+### Pulsed ODMR / Rabi / T1 / T2 echo
 
 W normalnym uruchomieniu wybierz odpowiedni przycisk trybu. START prowadzi
 rzeczywisty przepływ silnika na symulowanych urządzeniach, zapisując surowe pary.
 W T1 ustaw zakres τ; w T2 ustaw całkowity czas ewolucji `t=2τ`, π i π/2.
-W Pulsed ODMR ustaw zakres częstotliwości i π. Uśrednienia impulsowe są liczbą
-AVER oscyloskopu: 1, 2, 4, 8, 16…; silnik wysyła serię `AVER+2` cykli.
+W Pulsed ODMR ustaw zakres częstotliwości i stałą szerokość π (roboczo 1000 ns).
+W Rabi ustaw stałą częstotliwość i zakres szerokości impulsu MW.
+Oba tryby rozpoczynają się od 3 ms światła i 3 ms ciemności. Roboczo MW zaczyna
+się 3 µs po wyłączeniu lasera, a trigger oscyloskopu wyprzedza ponowne włączenie
+lasera o 500 ns. W serii 3 ms odczytu staje się inicjalizacją następnego cyklu.
+Pole sygnału po odjęciu tła jest liczone od laser ON w oknie 0–1,2 µs.
+CSV zawiera pole w V·s, a JSON zachowuje cały przebieg CH2 i metadane.
+Uśrednianie oscyloskopu AVER można ustawić do 4096. Silnik wysyła `AVER+2` cykli.
 **Podgląd sekwencji** używa dokładnie kompilatora wysyłanego do sprzętu.
 **Czasy / okna / kalibracja π** otwiera konfigurację okien tła, sygnału i referencji.
 Na zakładce oscyloskopu okna są zaznaczone szarym, niebieskim i zielonym pasmem.
@@ -201,8 +242,8 @@ Ctrl+C prosi o STOP i pozwala wykonać cleanup oraz zapisać dane częściowe.
 
 ## Granice obecnej wersji
 
-- CW ODMR, Pulsed ODMR, T1 i T2 echo mają silniki, GUI i symulatory; adaptery
-  fizyczne wymagają testu na stanowisku. Rabi i dopasowanie krzywych nie są zaimplementowane.
+- CW ODMR, Pulsed ODMR, Rabi, T1 i T2 echo mają silniki, GUI i symulatory.
+  Parametry i dopasowania fizyczne wymagają własnej kalibracji oraz analizy danych.
 - Sterujemy bramką lasera przez Pulse Streamer, nie prądem ani mocą kontrolera.
   Dokładny aktualny model źródła/sterownika laserowego nadal nie jest ustalony.
 - HMP4040 nie jest automatycznie załączany. Jest symulator oraz osobny monitor

@@ -6,7 +6,9 @@ from dataclasses import asdict, dataclass, field
 import math
 from statistics import fmean
 from nv_lab.core.sequences import CompiledSequence, _pattern_from_intervals
-from nv_lab.core.odmr import Waveform
+from nv_lab.core.odmr import SCOPE_AVERAGES, Waveform
+
+FIXED_DARK_MODES = ("PULSED_ODMR", "RABI")
 
 
 @dataclass(frozen=True)
@@ -17,9 +19,9 @@ class PulsedConfig:
     points: int = 31
     frequency_hz: float = 2.87e9
     power_dbm: float = -30
-    pi_ns: int = 100
+    pi_ns: int | None = None
     pi2_ns: int = 50
-    initialization_ns: int = 2_000_000
+    initialization_ns: int | None = None
     readout_ns: int = 2_000_000
     guard_ns: int = 500
     trigger_lead_ns: int = 500
@@ -29,17 +31,29 @@ class PulsedConfig:
     capture_ns: int = 20_000
     baseline_start_ns: int = 0
     baseline_stop_ns: int = 200
-    signal_start_ns: int = 200  # relative to laser readout ON, not trigger
+    signal_start_ns: int | None = None  # relative to laser readout ON, not trigger
     signal_stop_ns: int = 1200
     reference_start_ns: int = 5000
     reference_stop_ns: int = 15000
     settling_s: float = 0.02
     timings_verified: bool = False
+    dark_ns: int = 3_000_000
+    mw_delay_ns: int = 3_000
+
+    def __post_init__(self):
+        fixed_dark = self.mode in FIXED_DARK_MODES
+        for name, value in (("pi_ns", 1000 if self.mode == "PULSED_ODMR" else 100),
+                            ("initialization_ns", 3_000_000 if fixed_dark else 2_000_000),
+                            ("signal_start_ns", 0 if fixed_dark else 200)):
+            if getattr(self, name) is None:
+                object.__setattr__(self, name, value)
+        if fixed_dark:
+            object.__setattr__(self, "readout_ns", self.initialization_ns)
 
     def validate(self):
         if any(type(getattr(self,key)) is not int for key in ('points','average_count','waveform_points')):
             raise ValueError("Punkty, uśrednienia i liczba próbek muszą być całkowite.")
-        if self.mode not in ("T1", "T2", "PULSED_ODMR"):
+        if self.mode not in ("T1", "T2", "PULSED_ODMR", "RABI"):
             raise ValueError("Nieznany tryb impulsowy.")
         if any(not math.isfinite(v) for v in (self.start, self.stop, self.frequency_hz, self.power_dbm,self.settling_s)):
             raise ValueError("Parametry muszą być skończonymi liczbami.")
@@ -49,6 +63,8 @@ class PulsedConfig:
             raise ValueError("Start musi być mniejszy od Stop; wymagane 2…1001 punktów.")
         if self.mode == "PULSED_ODMR" and not 2e9 <= self.start < self.stop <= 3e9:
             raise ValueError("Zakres Pulsed ODMR: 2000…3000 MHz.")
+        if self.mode == "RABI" and not 3 <= self.start < self.stop <= 1_000_000:
+            raise ValueError("Szerokość impulsu Rabi musi rosnąć w zakresie 3…1000000 ns.")
         if self.mode in ("T1","T2") and self.start < max(self.guard_ns,self.trigger_lead_ns):
             raise ValueError("τ musi być co najmniej tak duże jak czas ochronny/wyprzedzenie triggera.")
         if self.mode=="T2" and (self.start<4*self.guard_ns+32 or self.guard_ns<self.trigger_lead_ns):
@@ -61,8 +77,17 @@ class PulsedConfig:
             raise ValueError("π/trigger ≥3 ns, ochrona I/Q ≥100 ns; wymagana weryfikacja na sprzęcie.")
         if self.trigger_ns > self.trigger_lead_ns+self.readout_ns:
             raise ValueError("Trigger nie mieści się w cyklu odczytu.")
-        if not 1 <= self.average_count <= 1024 or self.average_count & (self.average_count-1):
-            raise ValueError("Uśrednienia muszą być potęgą 2, z zakresu 1…1024.")
+        if self.mode in FIXED_DARK_MODES:
+            if any(type(value) is not int or value <= 0 for value in (self.dark_ns, self.mw_delay_ns)):
+                raise ValueError("Ciemna przerwa i opóźnienie MW muszą być dodatnimi całkowitymi ns.")
+            if self.initialization_ns % 8 or self.dark_ns % 8:
+                raise ValueError("Czasy lasera ON i ciemnej przerwy muszą być wielokrotnością 8 ns.")
+            longest_pulse = round(self.stop) if self.mode == "RABI" else self.pi_ns
+            if (self.mw_delay_ns < self.guard_ns or self.mw_delay_ns + longest_pulse +
+                    max(self.guard_ns, self.trigger_lead_ns) > self.dark_ns):
+                raise ValueError("Impuls MW z odstępem ochronnym musi mieścić się przed triggerem w ciemnej przerwie.")
+        if self.average_count not in SCOPE_AVERAGES:
+            raise ValueError(f"Uśrednienia muszą być potęgą 2, z zakresu 1…{SCOPE_AVERAGES[-1]}.")
         if not 100 <= self.waveform_points <= 1000 or not 0 <= self.settling_s <= 10:
             raise ValueError("Niepoprawna liczba próbek/czas ustalania.")
         if not 0 <= self.baseline_start_ns < self.baseline_stop_ns < self.trigger_lead_ns:
@@ -73,7 +98,7 @@ class PulsedConfig:
             raise ValueError("Okna integracji nie mieszczą się w odczycie/przebiegu.")
         if self.points*self.waveform_points*2 > 10_000_000:
             raise ValueError("Za dużo surowych próbek.")
-        if self.mode in ('T1','T2') and self.stop-self.start < (self.points-1)*(2 if self.mode=='T2' else 1):
+        if self.mode in ('T1','T2','RABI') and self.stop-self.start < (self.points-1)*(2 if self.mode=='T2' else 1):
             raise ValueError("Za gęsty sweep dla rozdzielczości ns — punkty powtarzałyby się.")
 
     def axis(self):
@@ -81,19 +106,23 @@ class PulsedConfig:
         values=[self.start+(self.stop-self.start)*i/(self.points-1) for i in range(self.points)]
         if self.mode=="T2":
             return [round(v/2)*2 for v in values]
-        return [round(v) for v in values] if self.mode=="T1" else values
+        return [round(v) for v in values] if self.mode in ("T1", "RABI") else values
 
 
 def compile_pulsed(config, x, with_pi, laser_active_high=False):
     config.validate()
     if config.mode=="T2":
         return compile_echo(config,x,with_pi,laser_active_high)
-    tau = int(x) if config.mode == "T1" else config.guard_ns
-    if tau < max(config.guard_ns,config.trigger_lead_ns):
-        raise ValueError("Za krótkie τ/przerwa przed odczytem.")
-    pi_start=config.initialization_ns+config.guard_ns
-    pi_end=pi_start+config.pi_ns
-    readout_start=pi_end+tau
+    fixed_dark = config.mode in FIXED_DARK_MODES
+    pi_start = config.initialization_ns + (config.mw_delay_ns if fixed_dark else config.guard_ns)
+    mw_duration = round(x) if config.mode == "RABI" else config.pi_ns
+    pi_end=pi_start+mw_duration
+    if fixed_dark:
+        readout_start = config.initialization_ns + config.dark_ns
+    else:
+        if int(x) < max(config.guard_ns, config.trigger_lead_ns):
+            raise ValueError("Za krótkie τ/przerwa przed odczytem.")
+        readout_start = pi_end + int(x)
     trigger_start=readout_start-config.trigger_lead_ns
     # Explicitly pad with safe OFF levels to the hardware's 8 ns cycle boundary.
     unpadded=readout_start+config.readout_ns
@@ -105,15 +134,18 @@ def compile_pulsed(config, x, with_pi, laser_active_high=False):
         "scope_trigger":_pattern_from_intervals(duration,[(trigger_start,trigger_start+config.trigger_ns)],0,1),
     }
     # I/Q guard copied in intent from legacy: prepare analog I before the digital MW gate.
-    i_start=(config.initialization_ns//8)*8
+    i_start=((pi_start-config.guard_ns)//8)*8
     i_end=min(((pi_end+config.guard_ns+7)//8)*8,(readout_start//8)*8)
     analog=_pattern_from_intervals(duration,[(i_start,i_end)] if with_pi else [],0,1)
     channels["iq_i"]=[(dt,0.5*level) for dt,level in analog]
     channels["iq_q"]=[(duration,0.0)]
     return CompiledSequence(duration,channels,{"mode":config.mode,"x":x,"with_pi":with_pi,
-        "tau_ns":tau,"pi_start_ns":pi_start,"pi_end_ns":pi_end,"readout_start_ns":readout_start,
+        "tau_ns":readout_start-pi_end,"pi_start_ns":pi_start,"pi_end_ns":pi_end,"readout_start_ns":readout_start,
         "trigger_start_ns":trigger_start,"padding_ns":duration-unpadded,
-        "laser_active_high":laser_active_high,"timing_origin":"explicit init → guard → π slot → τ → readout"})
+        "laser_active_high":laser_active_high,
+        "dark_ns":readout_start-config.initialization_ns,
+        "timing_origin":"fixed laser-off interval" if fixed_dark else "explicit init → guard → π slot → τ → readout"},
+        initial_prefix_ns=config.initialization_ns if fixed_dark else 0)
 
 
 def compile_echo(config,x,signal_phase,laser_active_high=False):
@@ -168,6 +200,7 @@ def window_means(trace: Waveform, config):
     if abs(reference-baseline)<1e-9:
         raise ValueError("Referencja po odjęciu tła jest bliska zeru.")
     return {"baseline_v":baseline,"signal_v":signal,"reference_v":reference,
+            "signal_area_v_s":(signal-baseline)*(config.signal_stop_ns-config.signal_start_ns)*1e-9,
             "ratio":(signal-baseline)/(reference-baseline)}
 
 

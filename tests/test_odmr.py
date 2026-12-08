@@ -183,7 +183,9 @@ class HardwareContractTests(unittest.TestCase):
         self.assertIn(":DIG CHAN2",commands)
         self.assertNotIn("*RST",commands)
         self.assertAlmostEqual(trace.samples_v[0],0.002)
-        resource.query_binary_values.assert_called_once_with(":WAV:DATA?",datatype="B",container=list,expect_termination=True)
+        resource.query_binary_values.assert_called_once_with(
+            ":WAV:DATA?", datatype="B", is_big_endian=False, container=list, expect_termination=True
+        )
 
     def test_active_low_gate_and_iq_safe_state(self):
         device=Mock()

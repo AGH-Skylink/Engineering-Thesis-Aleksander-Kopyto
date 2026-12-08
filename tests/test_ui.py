@@ -82,7 +82,7 @@ class OfflineWindowTests(unittest.TestCase):
         with patch("nv_lab.hardware.station.RealStation.open") as hardware_open:
             self.window.start_button.click()
             hardware_open.assert_not_called()
-        self.assertIn("Czasy niezweryfikowane",self.window.feedback.text())
+        self.assertIn("Czasy i okna sprawdzone", self.window.feedback.text())
         for button in (self.window.stop_button, self.window.save_button):
             self.assertFalse(button.isEnabled())
         self.assertEqual(self.window.measurement_plot.listDataItems(), [])
@@ -213,6 +213,35 @@ class OfflineWindowTests(unittest.TestCase):
         self.assertEqual(events[1]["event"], "devices")
         self.assertIn("sg386",events[1]["data"])
         self.assertTrue(self.window.save_button.isEnabled())
+
+    def test_pulsed_confirmation_next_to_start_tracks_current_parameters(self):
+        w = self.window
+        self.assertFalse(w.pulse_verified.isHidden())
+        w.pulse_verified.setChecked(True)
+        self.assertTrue(w.acquisition.config().timings_verified)
+        w.pi_duration.setValue(90)
+        self.assertFalse(w.pulse_verified.isChecked())
+        self.assertFalse(w.acquisition.config().timings_verified)
+        w.set_mode(1)
+        w.pulse_verified.setChecked(True)
+        w.odmr_ranges[1][0].setValue(2810)
+        self.assertFalse(w.pulse_verified.isChecked())
+        w.set_mode(0)
+        self.assertTrue(w.pulse_verified.isHidden())
+
+    def test_measurement_places_antenna_and_modulation_in_columns(self):
+        from PySide6.QtCore import Qt
+        from nv_lab.core.odmr import Waveform
+
+        w = self.window
+        self.assertEqual(w.monitor_splitter.orientation(), Qt.Orientation.Horizontal)
+        self.assertIs(w.monitor_splitter.widget(0), w.monitor_plots[3])
+        self.assertIs(w.monitor_splitter.widget(1), w.monitor_plots[4])
+        self.assertEqual(w.acquisition.monitor_channels(), (3, 4))
+        w.acquisition._scope_frame(4, Waveform([0.0, 0.1], 1e-6, metadata={"clipped": False}), "Punkt 1")
+        self.assertEqual(list(w.monitor_curves[4].getData()[1]), [0.0, 0.1])
+        w.monitor_enabled.setChecked(False)
+        self.assertTrue(w.monitor_splitter.isHidden())
 
     def test_t1_and_pulsed_gui_acquire_raw_export_and_reset_calibration(self):
         from dataclasses import replace

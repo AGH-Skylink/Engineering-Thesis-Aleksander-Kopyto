@@ -5,6 +5,8 @@ AI-assisted implementation; provenance and verification: docs/ETYKA_AI.md.
 from dataclasses import asdict, dataclass, field
 import math
 
+SCOPE_AVERAGES = tuple(2**power for power in range(13))
+
 
 @dataclass(frozen=True)
 class CWConfig:
@@ -16,20 +18,29 @@ class CWConfig:
     settling_s: float = 0.02
     waveform_points: int = 1000
     reference: bool = True
+    scope_scale_v_div: float | None = None
+    scope_offset_v: float = 0.0
+    scope_average_count: int = 1
 
     def validate(self):
-        for name in ("start_hz", "stop_hz", "power_dbm", "settling_s"):
+        for name in ("start_hz", "stop_hz", "power_dbm", "settling_s", "scope_offset_v",
+                     "scope_scale_v_div"):
             value = getattr(self, name)
+            if name == "scope_scale_v_div" and value is None:
+                continue
             if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value):
                 raise ValueError(f"{name}: wymagana skończona liczba.")
         if type(self.reference) is not bool:
             raise ValueError("reference musi być wartością logiczną.")
+        if self.scope_scale_v_div is not None and self.scope_scale_v_div <= 0:
+            raise ValueError("Skala pionowa oscyloskopu musi być dodatnia.")
         if not 2e9 <= self.start_hz < self.stop_hz <= 3e9:
             raise ValueError("Zakres częstotliwości musi rosnąć i mieścić się w 2000–3000 MHz.")
         if not -50 <= self.power_dbm <= -10:
             raise ValueError("Moc toru musi mieścić się w -50…-10 dBm.")
         for name, low, high in (("points", 2, 10001), ("averages", 1, 1000),
-                                ("waveform_points", 100, 1000)):
+                                ("waveform_points", 100, 1000),
+                                ("scope_average_count", 1, SCOPE_AVERAGES[-1])):
             value = getattr(self, name)
             if type(value) is not int or not low <= value <= high:
                 raise ValueError(f"{name}: wymagana liczba całkowita {low}…{high}.")

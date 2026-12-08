@@ -2,7 +2,7 @@
 from dataclasses import replace
 from threading import Event
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 from nv_lab.core.odmr import StationConfig
 from nv_lab.core.pulsed import PulsedConfig, compile_pulsed, window_means
@@ -68,10 +68,19 @@ class PulseTests(unittest.TestCase):
         self.assertFalse(station.pulse.laser_on)
 
     def test_pulsed_odmr_resonance_and_fault_partial_save(self):
-        cfg=replace(PulsedConfig(),mode='PULSED_ODMR',start=2.85e9,stop=2.878e9,points=15,settling_s=0)
+        cfg=PulsedConfig(mode='PULSED_ODMR',start=2.85e9,stop=2.878e9,points=15,settling_s=0)
         result=run_pulsed(SimStation(StationConfig(simulation_noise_v=0)),cfg)
         self.assertEqual(result.state,'COMPLETED',result.error)
         self.assertGreater(result.points[7].difference,5*result.points[0].difference)
+        self.assertEqual({point.frequency_hz for point in result.points}, set(cfg.axis()))
+        for point in result.points:
+            sequence = point.sequences['pi']
+            self.assertEqual(sequence['metadata']['readout_start_ns'], 6_000_000)
+            self.assertEqual(sequence['metadata']['pi_start_ns'], 3_003_000)
+            self.assertEqual(sequence['metadata']['pi_end_ns'], 3_004_000)
+            self.assertEqual(sequence['metadata']['trigger_start_ns'], 5_999_500)
+            area = point.signal_windows['signal_area_v_s']
+            self.assertAlmostEqual(area, (point.signal_windows['signal_v'] - point.signal_windows['baseline_v']) * 1.2e-6)
         station=SimStation(StationConfig(simulation_fail_after=4))
         result=run_pulsed(station,cfg)
         self.assertEqual(result.state,'ERROR')
@@ -102,6 +111,41 @@ class PulseTests(unittest.TestCase):
 
 
 class ScopePulseTests(unittest.TestCase):
+    def test_pulsed_setup_attributes_range_error_to_the_rejected_command(self):
+        scope, resource = self.make_scope()
+        resource.query.side_effect = lambda _: (
+            '-222,"Data out of range"' if resource.write.call_args == call(":TIM:RANG 2e-05")
+            else '0,"OK"'
+        )
+        with self.assertRaisesRegex(RuntimeError, r":TIM:RANG 2e-05.*-222"):
+            scope.configure_pulsed(PulsedConfig(), StationConfig())
+        self.assertIn(call(":CHAN1:DISP 1"), resource.write.call_args_list)
+        self.assertNotIn(call(":RUN"), resource.write.call_args_list)
+
+    def test_rabi_scans_pulse_width_with_matching_readout_timing(self):
+        config = PulsedConfig(mode="RABI", start=20, stop=220, points=5, settling_s=0)
+        run = run_pulsed(SimStation(StationConfig(simulation_noise_v=0)), config)
+        self.assertEqual(run.state, "COMPLETED", run.error)
+        self.assertEqual([point.x for point in run.points], [20, 70, 120, 170, 220])
+        self.assertEqual({point.frequency_hz for point in run.points}, {config.frequency_hz})
+        self.assertEqual(config.signal_start_ns, 0)
+        for point in run.points:
+            signal = point.sequences["mw_pulse"]
+            ref = point.sequences["reference"]
+            self.assertEqual(sum(dt for dt, level in signal["channels"]["mw_gate"] if level), point.x)
+            self.assertFalse(any(level for _, level in ref["channels"]["mw_gate"]))
+            self.assertEqual(signal["channels"]["scope_trigger"], ref["channels"]["scope_trigger"])
+            self.assertEqual(signal['metadata']['readout_start_ns'], 6_000_000)
+            self.assertEqual(signal['metadata']['pi_start_ns'], 3_003_000)
+
+    def test_matching_trigger_level_is_read_without_rewriting(self):
+        scope, resource = self.make_scope()
+        resource.query.side_effect = lambda command: (
+            '+2.50000E-01' if command == ':TRIG:EDGE:LEV? CHAN1' else '0,"OK"')
+        scope.configure_pulsed(PulsedConfig(), StationConfig())
+        resource.query.assert_any_call(':TRIG:EDGE:LEV? CHAN1')
+        self.assertFalse(any(args[0].startswith(':TRIG:EDGE:LEV ') for args, _ in resource.write.call_args_list))
+
     def make_scope(self):
         resource=Mock()
         resource.query.side_effect=lambda cmd:{':TER?':'1',':AER?':'1',':WAV:COUN?':'16',
@@ -118,6 +162,22 @@ class ScopePulseTests(unittest.TestCase):
         self.assertTrue(trace.metadata['trigger_verified'])
         self.assertEqual(resource.query_binary_values.call_args.kwargs['datatype'],'H')
         self.assertFalse(resource.query_binary_values.call_args.kwargs['is_big_endian'])
+
+    def test_pulse_transfer_reduces_points_only_for_scope_range_error(self):
+        scope, resource = self.make_scope()
+
+        def response(command):
+            if command == ":SYST:ERR?":
+                return '-222,"Data out of range"' if resource.write.call_args == call(":WAV:POIN 1000") else '0,"OK"'
+            return {":TER?": "+1", ":WAV:COUN?": "+16",
+                    ":WAV:PRE?": "1,2,4,16,2e-8,0,0,0.00001,0,32768"}[command]
+
+        resource.query.side_effect = response
+        trace = scope.read_pulsed()
+        self.assertEqual(resource.write.call_args_list, [call(":STOP"), call(":WAV:POIN 1000"),
+                                                         call(":WAV:POIN 500")])
+        self.assertEqual(trace.metadata["waveform_points_requested"], 1000)
+        self.assertEqual(trace.metadata["waveform_points_transferred"], 4)
 
     def test_stale_trigger_and_incomplete_average_rejected(self):
         scope,resource=self.make_scope()

@@ -1,5 +1,4 @@
 """Real CW station; lazy dependencies, no hardware access at module import."""
-from uuid import uuid4
 from nv_lab.hardware.dsox2014a import InfiniiVisionScope
 
 
@@ -22,20 +21,33 @@ class PulseStreamerGate:
     def stream_pulsed(self, sequence, repeats):
         from pulsestreamer import TriggerStart, TriggerRearm
         seq=self.device.createSequence()
+        prefix = sequence.initial_prefix_ns
+
+        def phase_pattern(pattern):
+            if not prefix or repeats == 1:
+                return pattern
+            first_duration, first_level = pattern[0]
+            # The first laser ON prepares the first shot. Every subsequent shot
+            # uses the previous readout as its preparation.
+            remaining = first_duration - prefix
+            body = ([(remaining, first_level)] if remaining else []) + pattern[1:]
+            return [(prefix, first_level)] + body * repeats
+
         mapping={"laser":self.config.laser_channel,"mw_gate":self.config.mw_channel,
                  "scope_trigger":self.config.trigger_channel}
         for name,channel in mapping.items():
             pattern=sequence.channels[name]
             if name=="mw_gate" and not self.config.mw_active_high:
                 pattern=[(dt,1-level) for dt,level in pattern]
-            seq.setDigital(channel,pattern)
+            seq.setDigital(channel,phase_pattern(pattern))
         for channel,name in ((0,"iq_i"),(1,"iq_q")):
-            seq.setAnalog(channel,sequence.channels[name] if self.config.sg_iq else [(sequence.duration_ns,0)])
+            pattern = sequence.channels[name] if self.config.sg_iq else [(sequence.duration_ns, 0)]
+            seq.setAnalog(channel,phase_pattern(pattern))
         self.device.setTrigger(TriggerStart.IMMEDIATE,TriggerRearm.MANUAL)
         final_high=[]
         if not self.config.laser_active_high:final_high.append(self.config.laser_channel)
         if not self.config.mw_active_high:final_high.append(self.config.mw_channel)
-        self.device.stream(seq,repeats,final=(final_high,0,0))
+        self.device.stream(seq,1 if prefix else repeats,final=(final_high,0,0))
 
     def has_finished(self):
         return self.device.hasFinished()
@@ -44,8 +56,9 @@ class PulseStreamerGate:
 class RealStation:
     simulated = False
 
-    def __init__(self, config):
+    def __init__(self, config, *, monitor_channels=()):
         self.config = config
+        self.monitor_channels = monitor_channels
         self.manager = self.rf = self.scope = self.pulse = None
         self.identities = {}
         self.open_attempted = False
@@ -55,24 +68,10 @@ class RealStation:
         self.open_attempted = True
         import pyvisa
         from pulsestreamer import PulseStreamer
-        from nv_lab.hardware.sg386 import SG386
+        from nv_lab.hardware.sg386 import open_sg386
         timeout_ms = round(self.config.timeout_s * 1000)
         self.manager = pyvisa.ResourceManager(self.config.backend)
-        address = self.config.sg_address.strip()
-        if "::" not in address:
-            address = f"TCPIP0::{address}::5025::SOCKET"
-        resource = self.manager.open_resource(address, open_timeout=timeout_ms)
-        try:
-            resource.read_termination = resource.write_termination = "\n"
-            resource.timeout = timeout_ms
-            identity = resource.query("*IDN?").strip()
-            if len(identity.split(",")) < 2 or identity.split(",")[1].strip().upper() != "SG386":
-                raise ValueError(f"To nie jest SG386: {identity}")
-            self.rf = SG386(f"sg386_{uuid4().hex}", resource=resource,
-                            timeout=self.config.timeout_s, device_clear=False)
-        except Exception:
-            resource.close()
-            raise
+        self.rf, identity = open_sg386(self.manager, self.config.sg_address, self.config.timeout_s)
         self.identities["sg386"] = identity
         self.rf.cw_iq_mode = self.config.sg_iq
         self.rf.disable_output()
@@ -86,7 +85,8 @@ class RealStation:
             "serial": device.getSerial(), "firmware": device.getFirmwareVersion()}
         resource = self.manager.open_resource(self.config.scope_address.strip(), open_timeout=timeout_ms)
         resource.timeout = timeout_ms
-        self.scope = InfiniiVisionScope(resource, self.config.scope_channel)
+        self.scope = InfiniiVisionScope(resource, self.config.scope_channel,
+                                       monitor_channels=self.monitor_channels)
         self.identities["scope"] = self.scope.identify()
         self.identities["laser"] = "External TTL gate; model not identified, no laser-current API"
 

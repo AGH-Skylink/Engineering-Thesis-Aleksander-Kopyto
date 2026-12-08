@@ -1,0 +1,71 @@
+TRIGGERY STANOWISKA NVLab
+Zapis odczytu sprzętu oraz konfiguracji używanej przez program.
+Odczyt wykonano bez zmiany ustawień urządzeń.
+
+DSO-X 3034A — aktualny stan
+
+Typ triggera: EDGE
+Źródło: CH4, sygnał MODULATION OUT z SG386
+Zbocze: opadające (NEG)
+Tryb oczekiwania: AUTO
+Sprzężenie: DC
+Filtr LF/HF: OFF
+Redukcja szumu: OFF
+Holdoff: 40 ns
+
+Zapamiętane progi EDGE:
+  CH1 (trigger z Pulse Streamera D0): +250 mV
+  CH2 (fotodioda):                   +26,425 mV
+  CH3 (antena):                        0 V
+  CH4 (MODULATION OUT):              −918,75 mV (aktywny próg)
+  EXT TRIG IN:                         0 V
+
+Podstawa czasu: MAIN, 20 ms/div, 200 ms na cały ekran.
+Punkt odniesienia: środek (CENT). Opóźnienie: +95 ms.
+
+DSO-X 3034A — dostępne opcje
+
+Typy: Edge, Glitch, Pattern, TV, Delay, Edge Burst, OR, Runt, Setup/Hold,
+Transition i wyzwalanie magistralowe. Dostępność części trybów zależy od
+zainstalowanych opcji.
+Źródła w trybie EDGE: CH1–CH4, tylne EXT TRIG IN, LINE lub WGEN, jeśli dostępny.
+Zbocza: narastające, opadające, dowolne albo naprzemienne.
+Poziom: regulowany osobno dla każdego wejścia.
+Tryb oczekiwania: AUTO albo NORMAL. SINGLE uruchamia pojedynczą akwizycję.
+Sprzężenie i filtry: DC, AC, odrzucanie LF/HF, redukcja szumu.
+Zakres holdoff: od 40 ns do 10 s.
+
+PULSE STREAMER 8/2
+
+Odczytany start: IMMEDIATE. Odczytane ponowne uzbrajanie: AUTO.
+Dostępny start: natychmiast po przesłaniu sekwencji, komendą z programu
+lub przez wejście zewnętrzne na zboczu narastającym, opadającym albo obu.
+Ponowne uzbrajanie: AUTO albo MANUAL.
+D0 → CH1 jest osobnym wyjściem triggera z Pulse Streamera do oscyloskopu.
+
+SG386
+
+Odczytany tryb modulacji: wewnętrzny SWEEP / RAMP, 5,151 Hz.
+MODULATION OUT jest podłączone do CH4 i dostarcza rampę do wyzwalania DSO-X.
+Źródła w trybie SWEEP: generator wewnętrzny (rampa, trójkąt lub sinus)
+albo zewnętrzne wejście modulacji.
+
+USTAWIENIA WYMUSZANE PRZEZ NVLab
+
+CW ODMR ustawia oscyloskop na AUTO i korzysta z aktualnego źródła,
+zbocza i progu. Przycisk Rampa SG386 ustawia EDGE, CH4, zbocze narastające
+i próg 0 V. Tryby impulsowe ustawiają EDGE / NORMAL, domyślnie CH1,
+zbocze narastające i próg +250 mV.
+
+ŹRÓDŁA
+
+Keysight InfiniiVision 3000 X-Series Programmer's Guide
+https://www.mouser.com/pdfDocs/3000_series_prog_guide.pdf#page=146
+
+Swabian Instruments Pulse Streamer 8/2 API, Configuring trigger settings
+https://www.swabianinstruments.com/static/documentation/PulseStreamer/sections/api-doc.html
+
+Stanford Research Systems SG380 Series RF Signal Generators, Sweep
+https://www.thinksrs.com/downloads/pdfs/manuals/SG380m.pdf#page=62
+
+Kod NVLab: src/nv_lab/hardware/dsox2014a.py i src/nv_lab/hardware/station.py

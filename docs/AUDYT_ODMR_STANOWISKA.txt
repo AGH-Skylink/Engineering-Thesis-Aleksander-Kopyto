@@ -1,0 +1,226 @@
+AUDYT URUCHOMIENIA ODMR · NVLab
+1 grudnia 2026 r.
+
+Audyt obejmuje zachowane przebiegi, odczytane wcześniej ustawienia
+stanowiska, kod NVLab i dokumentację producentów. W trakcie audytu nie
+uruchamiano pomiaru na sprzęcie ani nie zmieniano kodu pomiarowego,
+konfiguracji stanowiska czy okablowania.
+
+WNIOSEK
+
+Stanowisko ukończyło pełny skan CW. Najnowszy zapis, wykonany przy nastawie
+−10 dBm, zawiera cechę obejmującą kilka sąsiednich punktów w pobliżu
+2870 MHz. To najlepszy dotychczas kandydat na rezonans. Kolejny krok to
+powtórka przy tej samej konfiguracji, w obu kierunkach skanu, razem z kontrolą
+RF i tła optycznego. Sygnał CH4 służy do synchronizacji skanu rampowego,
+a kontrast optyczny oceniamy na CH2.
+
+Próby impulsowe mają osobny problem. Obie zatrzymały się przed uruchomieniem
+sekwencji Pulse Streamera, podczas oczekiwania na gotowość oscyloskopu.
+
+DANE Z TRZECH UKOŃCZONYCH SKANÓW
+
+Każdy skan obejmuje 101 punktów, 2820–2920 MHz, krok 1 MHz. Tabela stosuje
+definicję kontrastu NVLab, 100 × (V_OFF − V_ON) / V_OFF. Rozrzut mierzono
+odchyleniem standardowym różnicy V_OFF − V_ON w całym skanie.
+
+Zapis      Data lokalna    Moc SG    Skala CH2  Krok BYTE   Rozrzut ΔV  C przy 2870
+e933c523   30.11, 00:53    −30 dBm   1 V/div    40,201 mV   0,599 mV    −1,68%
+e3b20f40   30.11, 18:52    −32 dBm   1 V/div    40,201 mV   0,477 mV    −0,49%
+325f4ac0   01.12, 10:51    −10 dBm   50 mV/div   2,010 mV   1,570 mV   +12,88%
+
+W zapisie 325f4ac0 przy 2870 MHz średnie wynoszą V_OFF = 28,838 mV
+i V_ON = 25,125 mV. Różnica to +3,713 mV. Wszystkie trzy odczyty RF ON
+w tym punkcie są poniżej wszystkich trzech odczytów RF OFF. Punkty
+2870–2875 MHz mają dodatnią różnicę w każdym z sześciu punktów, ze średnią
++2,777 mV. To obserwacja z jednego skanu. Szerokość i środek cechy wymagają
+powtórzenia przy tych samych warunkach i znajomości tła detektora.
+
+Dwa wcześniejsze skany miały szerszą skalę, inną podstawę czasu, niższą
+nastawę RF i ujemny średni poziom CH2. W ich obrębie odczyty ON i OFF były
+skorelowane (r = 0,81 i 0,98), co wskazuje na silną składową wspólną,
+której źródła same dane nie ustalają. W żadnym z trzech pełnych plików
+konfiguracja nie zapisuje AVER ×16 w oscyloskopie. W najnowszym skanie
+zapisano trzy osobne pary przebiegów BYTE na punkt i podstawę czasu 20 µs.
+
+Wykres w images/audyt-cw-odmr.png pokazuje różnicę OFF − ON po lewej,
+a średnie napięcia CH2 po prawej. Dane są bez wygładzania. Pionowa linia
+odnosi się do 2870 MHz.
+
+JAK ROZDZIELIĆ TRZY TORY SYGNAŁOWE
+
+CH2 · Fotodioda
+Tu mierzymy optyczną odpowiedź próbki. W CW wynikiem jest zależność CH2
+od ustawionej częstotliwości SG386, w postaci par OFF/ON. Zmiana
+fluorescencji na rezonansie może mieć dowolny znak napięciowy, zależnie
+od toru elektronicznego. Jeśli tło detektora jest istotne, po jego pomiarze
+można liczyć kontrast jako (V_OFF − V_ON) / (V_OFF − V_dark). Zbyt mały
+mianownik czyni kontrast niestabilnym. Do diagnostyki zachować równolegle
+różnicę w mV.
+
+CH3 · Antena / mostek SWR
+Potwierdzić, z jakiego portu mostka pochodzi przewód i czy po drodze jest
+detektor obwiedni. DSO-X 3034A ma pasmo 350 MHz, podczas gdy nośna jest
+w okolicy 2,87 GHz. Przy bezpośrednim podaniu takiej nośnej kształt śladu
+DSO-X nie pozwala wiarygodnie ocenić częstotliwości ani mocy RF. Sygnał
+detektora mostka może dawać powtarzalne maksima podczas rampy, zależne od
+dopasowania, kierunku pomiaru, pasma toru i charakterystyki detektora.
+Takie maksima trzeba porównywać z CH2 i kontrolą optyczną. Do potwierdzenia
+samej mocy nośnej stosować odpowiedni detektor, analizator lub miernik RF.
+
+CH4 · MODULATION OUT
+Poprzedni odczyt SG386 wskazał SWEEP / RAMP, 5,151 Hz, FREQ = 2870 MHz,
+SDEV = 100 MHz i ENBR = 1. SDEV w trybie SWEEP oznacza odchylenie szczytowe.
+Nominalny zakres częstotliwości to zatem 2770–2970 MHz, a okres rampy
+wynosi około 194,14 ms. Jest to zakres nominalny na podstawie nastawy.
+Do osi MHz wyznaczyć zależność V_CH4 → f z ustawień i pomiaru rampy,
+uwzględnić jej rzeczywisty zakres oraz zweryfikować punkty odniesienia
+niezależnym pomiarem częstotliwości. Analizować monotoniczny odcinek rampy,
+pomijając powrót i margines przy końcach. Trigger CH4, zbocze opadające,
+−918,75 mV z odczytu stanowiska może wyzwalać na powrocie rampy, jeśli
+rzeczywisty sygnał przecina ten próg. Poziom potwierdzić na przebiegu.
+
+I/Q I BRAMKI STANOWISKA
+
+Przy ręcznym SWEEP / RAMP oscyloskop może odtwarzać widok ze zdjęcia
+z wyzwalaniem na CH4. W skanowaniu punktowym NVLab ustawia częstotliwość
+dla każdego punktu osobno. Przy aktywnej opcji I/Q ustawia SG386 TYPE 6 /
+QFNC 5, a Pulse Streamer w fazie RF ON podaje A0 (I) nominalnie +0,5 V
+i A1 (Q) 0 V. SG386 określa pełną skalę I/Q przez sqrt(I² + Q²) = 0,5 V
+przy wejściu 50 Ω. Rampa na I zmieniałaby amplitudę. ENBR=1 potwierdza
+włączenie wyjścia typu N. Potwierdzenie poziomu I i sygnału za D1 usuwa
+dwie dalsze niewiadome dotyczące mikrofal przy próbce.
+
+D1 ma ustaloną mapę HIGH → port 2 (antena + mostek SWR) oraz LOW → port 1
+(terminacja 50 Ω). Najnowszy ukończony skan i bieżący plik stanowiska mają
+mw_active_high=true. Kilka wcześniejszych prób z 1 grudnia zapisano
+z odwrotną mapą, więc ich faza programowa RF ON mogła kierować sygnał
+do terminacji. Nie używać ich jako kontroli skuteczności anteny.
+
+D3 steruje AOM. Aktualny plik i najnowszy ukończony skan mają
+laser_active_high=false. W dwóch nieudanych próbach impulsowych było true.
+Sam znak fotonapięcia lub obserwacja światła na przesłonie nie ustala
+polaryzacji toru optycznego. W typowym AOM światło bez wysterowania RF
+przechodzi w zerowym rzędzie, a wysterowanie kieruje część mocy w pierwszy
+rząd. Fizycznie potwierdzić, który poziom D3 daje maksimum światła
+w punkcie próbki, który je wygasza i jaki jest poziom tła fotodiody.
+Nie wnioskować o polaryzacji konkretnego sterownika wyłącznie z opisu
+ogólnego działania AOM.
+
+DLACZEGO USTAWIENIA Z PANELU NADPISUJE PROGRAM
+
+Obecna zakładka Oscyloskop — na żywo konfiguruje DSO-X i wysyła RUN.
+Przycisk rampy ustawia dodatkowo CH4 na 1 MΩ, 0,5 V/div, próg 0 V,
+zbocze narastające i widok o długości dwóch okresów. Wyjście z podglądu
+odtwarza konfigurację modulacji SG386 i wyłącza jego RF. Ustawienia
+triggera i czasu oscyloskopu po rampie pozostają zmienione.
+
+CW ODMR ustawia oscyloskop na AUTO i nie wybiera własnego źródła EDGE,
+zbocza ani progu. Może więc odziedziczyć CH4 po rampie, choć SG386 został
+już przełączony na zewnętrzne I/Q. Dla AVER >1 kod ustawia też zakres czasu
+20 ms niezależnie od wartości używanej ręcznie. AUTO może dostarczyć
+niezsynchronizowane akwizycje, gdy brak użytecznego zbocza. Zarówno
+wyzwalanie, jak i czas kolejnych akwizycji wpływają na czas ukończenia
+AVER ×16. Stan NORMAL wymaga źródła dającego powtarzalne zbocza.
+
+W przyszłej zmianie programu rozdzielić odczyt i sterowanie jawnie. Tryb
+odczytu powinien zapisać ustawienia i pobrać przebieg wskazany przez
+aktualne :WAV:SOUR?, bez zmiany kanału, RUN/STOP, triggera lub SG386.
+Równoległy podgląd kilku kanałów wymaga jawnego przełączania źródła
+transferu :WAV:SOUR w tej samej sesji. Tryb sterowania może używać
+dedykowanego profilu CW, impulsowego albo rampowego z widoczną listą
+ustawień i przywracaniem zmienionych ustawień oscyloskopu po podglądzie.
+W pomiarach zapisywać odczytane wartości AVER, zakresu i podstawy czasu
+oraz tryb SG386 i konfigurację D1/D3 razem z danymi.
+
+DIAGNOZA TRYBU IMPULSOWEGO
+
+Pliki 6e740ff1 i 53a6ff25 zakończyły się po 0/61 punktów z komunikatem
+o braku potwierdzenia uzbrojenia na CH1. Z zapisu konfiguracji wynika
+AVER ×16, rejestracja 20 µs, okno lasera odczytu po 1 µs od D0 i impuls
+D0 300 ns. Sekwencja Pulsed ODMR trwa około 4,003 ms, a 18 cykli około
+72,1 ms. Timeout 5 s nastąpił przed startem tych cykli, podczas oczekiwania
+po :RUN na :AER? = 1. W tych próbach nie zarejestrowano fizycznego sygnału
+D0 ani przebiegu z fotodiody. Nie można z nich wyprowadzić wniosku
+o czasie π, skali sygnału lub przyczynie elektrycznej.
+
+W kontrolowanym teście z wyłączonym RF i zamkniętym torem optycznym najpierw
+potwierdzić rejestrację na CH1 z niezależnym znacznikiem D0. Odczytać
+rzeczywisty tryb triggera, źródło, zbocze, próg i stan RUN/WAIT TRIG.
+Do monitorowania stanu w osobnej diagnostyce nadaje się :OPER:COND?
+(bit 3 RUN, bit 5 WAIT TRIG według instrukcji). :AER? i :TER? kasują flagi
+zdarzeń przy odczycie, więc nie odpytywać ich z drugiej sesji w trakcie
+pomiaru. Dopiero po potwierdzeniu gotowości i świeżego przebiegu sprawdzić
+AVER ×16, położenie impulsu optycznego i okna CH2. Nie obchodzić timeoutu
+ani wymogu świeżego triggera. Pulse Streamer może uruchamiać się przez
+IMMEDIATE, podczas gdy to jego wyjście D0 wyzwala osobne urządzenie DSO-X.
+
+KOLEJNOŚĆ URUCHOMIENIA NA STANOWISKU
+
+1. Zachować konfigurację, która dała użyteczny przebieg ręczny, i wykonać
+   odczyt ustawień. Zanotować, czy CH3 pochodzi z detektora, jak podłączono
+   mostek i gdzie jest port terminowany. Potwierdzić D1 oraz polaryzację D3
+   bez zmieniania geometrii całego toru. Używać jednej sesji sterującej.
+2. Sprawdzić CH2 przy stałym oświetleniu i przy zamkniętym torze optycznym.
+   Oddzielnie sprawdzić poziom tła detektora i czy przełączanie RF bez sygnału
+   optycznego nie daje pozornego kontrastu. Ustawić V/div i środek na podstawie
+   surowych próbek w obu fazach. W skanie 325f4ac0 próbki mieściły się
+   w zakresie 0–60,3 mV. Odczytane ustawienie ręczne 1 mV/div ze środkiem
+   +32,425 mV daje na ekranie około 28,4–36,4 mV i dla tamtych przebiegów
+   byłoby zbyt wąskie. Zawężać skalę po zmierzeniu rzeczywistego rozrzutu,
+   zachowując zapas na szpilki i dryf.
+3. Powtórzyć warunki ostatniego użytecznego CW. Najpierw porównać kilka
+   częstotliwości w obrębie cechy i poza nią, potem zrobić pełny skan
+   w obu kierunkach lub przeplatać bliskie i odległe częstotliwości.
+   Zachować pary OFF/ON. Do oceny użyć ΔV oraz kontrastu po uwzględnieniu
+   tła. Weryfikacja AVER ×16 to osobna zmiana względem potwierdzonego
+   skanu. Porównać ją dopiero po odtworzeniu wyniku.
+4. Uznać cechę za potwierdzoną, gdy powraca w niezależnych skanach przy tej
+   samej częstotliwości, zależy od obecności mikrofal oraz światła z próbki
+   i jest większa od rozrzutu pomiarów poza rezonansem. Zgodność CH3 z rampą
+   potwierdza działanie toru pomocniczego. Kontrolę rezonansu wykonać na CH2.
+5. Osobno wrócić do impulsowego ODMR po potwierdzeniu gotowości DSO-X
+   i sygnału D0. Następnie ustalić czasy odczytu, skalibrować π z Rabiego
+   i przejść do T1. Nie zmieniać kilku etapów kalibracji jednocześnie.
+
+ŹRÓDŁA I MATERIAŁY
+
+Keysight InfiniiVision 3000 X-Series Programmer's Guide (DSO-X 3034A, 350 MHz)
+https://www.keysight.com/cm/en/assets/9018-06894/programming-guides/9018-06894.pdf#page=3
+
+Keysight InfiniiVision 3000 X-Series Programmer's Guide (AER i :DIGitize)
+https://www.mouser.com/pdfDocs/3000_series_prog_guide.pdf#page=198
+
+Keysight InfiniiVision 3000 X-Series Programmer's Guide (status RUN/WAIT TRIG)
+https://www.batronix.com/files/Keysight/Oszilloskope/3000XT/3000XT-Programming.pdf#page=213
+
+SRS SG380 Series RF Signal Generators (definicja dewiacji, SWEEP i I/Q)
+https://www.thinksrs.com/downloads/pdfs/manuals/SG380m.pdf#page=49
+https://www.thinksrs.com/downloads/pdfs/manuals/SG380m.pdf#page=62
+https://www.thinksrs.com/downloads/pdfs/manuals/SG380m.pdf#page=64
+
+Swabian Instruments, Pulse Streamer 8/2 (wyjścia i trigger)
+https://www.swabianinstruments.com/static/documentation/PulseStreamer/sections/hardware.html
+https://www.swabianinstruments.com/static/documentation/PulseStreamer/sections/api-doc.html
+
+Isomet, Acousto-Optic Modulation (rząd zerowy i pierwszy)
+https://isomet.com/App-Manual_pdf/AO%20Modulation.pdf#page=3
+
+Przykład pomiaru optycznej odpowiedzi CW ODMR zespołu centrów NV
+https://www.mdpi.com/1424-8220/23/3/1119
+
+Materiały lokalne
+docs/TRIGGERY_STANOWISKA.txt
+oscyloskopODMRCW.jpg
+stanowiskoStol.jpg
+dist/runs/HW_CW_20261129T235350Z_e933c523.json
+dist/runs/HW_CW_20261130T175210Z_e3b20f40.json
+dist/runs/HW_CW_20261201T095138Z_325f4ac0.json
+dist/runs/HW_PULSED_ODMR_20261201T093016Z_6e740ff1.json
+dist/runs/HW_PULSED_ODMR_20261201T093030Z_53a6ff25.json
+src/nv_lab/hardware/dsox2014a.py
+src/nv_lab/hardware/station.py
+src/nv_lab/hardware/sg386.py
+src/nv_lab/ui/live_scope.py
+src/nv_lab/experiments/cw_odmr.py
+src/nv_lab/experiments/pulsed.py

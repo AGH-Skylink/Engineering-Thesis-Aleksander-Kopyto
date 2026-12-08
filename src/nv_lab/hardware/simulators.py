@@ -129,7 +129,7 @@ class SimInfiniiVisionScope:
         self.connected = True
         return "SIMULATED Agilent,DSO-X 3034A,SIM3034,1.0"
 
-    def configure(self, points):
+    def configure(self, points, *, vertical=None, average_count=1):
         self.points = points
 
     def capture(self):
@@ -170,6 +170,7 @@ class SimInfiniiVisionScope:
         sequence=self.pulse.last_sequence
         dt=cfg.capture_ns*1e-9/self.points
         dip=0
+        model_pi_ns = 1000 if cfg.mode in ("RABI", "PULSED_ODMR") else 100
         if cfg.mode=="T2" and self.rf.enabled:
             coherence=.08*math.exp(-(sequence.metadata['tau_ns']/80000)**1.4)
             coherence*=math.sin(math.pi*cfg.pi2_ns/100)**2*math.sin(math.pi*cfg.pi_ns/200)**2
@@ -178,7 +179,8 @@ class SimInfiniiVisionScope:
             if cfg.mode=="T1":dip=0.12*math.exp(-sequence.metadata["tau_ns"]/350_000)
             else:
                 dip=sum(0.1/(1+((self.rf.frequency_hz-center)/2e6)**2) for center in (2.864e9,2.876e9))
-            dip*=math.sin(math.pi*cfg.pi_ns/(2*100))**2
+            pulse_ns = sequence.metadata["pi_end_ns"] - sequence.metadata["pi_start_ns"]
+            dip*=math.sin(math.pi*pulse_ns/(2*model_pi_ns))**2
         values=[]
         for i in range(self.points):
             after=i*dt-cfg.trigger_lead_ns*1e-9
@@ -186,7 +188,7 @@ class SimInfiniiVisionScope:
             values.append(level+self.random.gauss(0,self.config.simulation_noise_v/math.sqrt(cfg.average_count)))
         return Waveform(values,dt,metadata={"simulated":True,"trigger_verified":True,
             "waveform_count":cfg.average_count,"profile":"simulated-legacy-trigger-WORD",
-            "model_t1_ns":350000,"model_pi_ns":100,"model_t2_ns":80000})
+            "model_t1_ns":350000,"model_pi_ns":model_pi_ns,"model_t2_ns":80000})
 
 
 SimDSOX2014A=SimInfiniiVisionScope

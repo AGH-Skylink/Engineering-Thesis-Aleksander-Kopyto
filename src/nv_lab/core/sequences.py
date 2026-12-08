@@ -35,6 +35,10 @@ class CompiledSequence:
     duration_ns: int
     channels: Dict[str, Pattern]
     metadata: Dict[str, object]
+    initial_prefix_ns: int = 0
+
+    def duration_for_repeats_ns(self, repeats: int) -> int:
+        return self.initial_prefix_ns + repeats * (self.duration_ns - self.initial_prefix_ns)
 
 
 def _pattern_from_intervals(duration: int, intervals: List[Tuple[int, int]], idle: int, active: int) -> Pattern:
