@@ -30,7 +30,10 @@ def main(argv=None):
     parser.add_argument("--capture-ns", type=int)
     parser.add_argument("--laser-on-ns", type=int, help="Laser ON duration for Pulsed ODMR or Rabi")
     parser.add_argument("--dark-ns", type=int, help="Total laser OFF duration for Pulsed ODMR or Rabi")
-    parser.add_argument("--mw-delay-ns", type=int, help="Delay from laser OFF to MW for Pulsed ODMR or Rabi")
+    parser.add_argument("--mw-delay-ns", type=int, help="Delay from laser OFF to the first microwave pulse")
+    parser.add_argument("--mw-near-readout", action="store_true", help="Place the fixed π pulse before the dark baseline (Pulsed ODMR)")
+    parser.add_argument("--signal-start-ns", type=int, help="Start of the signal window relative to laser readout ON")
+    parser.add_argument("--signal-stop-ns", type=int, help="End of the signal window relative to laser readout ON")
     parser.add_argument("--timings-verified", action="store_true")
     parser.add_argument("--validate-only", action="store_true", help="Check settings without connecting")
     parser.add_argument("--deadline", help="Stop acquisition at an ISO timestamp with UTC offset")
@@ -84,37 +87,42 @@ def main(argv=None):
         if mode == "CW":
             if any(value is not None for value in (args.start_ns, args.stop_ns, args.frequency_mhz,
                     args.pi_ns, args.pi2_ns, args.capture_ns, args.laser_on_ns, args.dark_ns,
-                    args.mw_delay_ns)) or args.timings_verified:
+                    args.mw_delay_ns, args.signal_start_ns, args.signal_stop_ns)) or args.timings_verified or args.mw_near_readout:
                 raise ValueError("Pulse timing options require a pulsed mode.")
             config = replace(CWConfig(**profile_config),
                              **{key: value for key, value in overrides.items() if value is not None})
             if args.no_reference:
                 config = replace(config, reference=False)
         else:
-            if args.no_reference or any(value is not None for value in
-                    (args.scope_scale_v_div, args.scope_offset_v, args.averages)):
-                raise ValueError("Use the CW mode for software averages, manual scale and unpaired acquisition.")
+            if args.no_reference or args.averages is not None:
+                raise ValueError("Use the CW mode for software averages and unpaired acquisition.")
+            if args.mw_near_readout and args.mw_delay_ns is not None:
+                raise ValueError("Choose either explicit MW delay or --mw-near-readout.")
             if mode == "PULSED_ODMR" and (args.start_ns is not None or args.stop_ns is not None):
                 raise ValueError("Pulsed ODMR scans frequency. Use --start-mhz/--stop-mhz.")
             if mode != "PULSED_ODMR" and (args.start_mhz is not None or args.stop_mhz is not None):
                 raise ValueError("This mode scans time. Use --start-ns/--stop-ns, with --frequency-mhz for RF.")
             if mode not in FIXED_DARK_MODES and any(value is not None for value in
-                    (args.laser_on_ns, args.dark_ns, args.mw_delay_ns)):
+                    (args.laser_on_ns, args.dark_ns)):
                 raise ValueError("Fixed dark timing options require Pulsed ODMR or Rabi.")
             start, end = {"PULSED_ODMR": (2.82e9, 2.92e9), "RABI": (8, 3000),
                           "T1": (100_000, 1_000_000), "T2": (5_000, 200_000)}[mode]
-            config = (PulsedConfig(**profile_config) if profile_config else
-                      PulsedConfig(mode=mode, start=start, stop=end))
             pulse_options = {"start": overrides["start_hz"] if mode == "PULSED_ODMR" else args.start_ns,
                              "stop": overrides["stop_hz"] if mode == "PULSED_ODMR" else args.stop_ns,
                              "frequency_hz": args.frequency_mhz * 1e6 if args.frequency_mhz is not None else None,
                              "pi_ns": args.pi_ns, "pi2_ns": args.pi2_ns, "capture_ns": args.capture_ns,
                              "initialization_ns": args.laser_on_ns, "dark_ns": args.dark_ns,
-                             "mw_delay_ns": args.mw_delay_ns,
+                             "mw_delay_ns": args.mw_delay_ns, "signal_start_ns": args.signal_start_ns,
+                             "signal_stop_ns": args.signal_stop_ns,
+                             "scope_scale_v_div": args.scope_scale_v_div, "scope_offset_v": args.scope_offset_v,
                              "points": args.points, "power_dbm": args.power_dbm, "average_count": args.scope_averages,
                              "settling_s": overrides["settling_s"], "waveform_points": args.samples}
-            config = replace(config, timings_verified=args.timings_verified,
-                             **{key: value for key, value in pulse_options.items() if value is not None})
+            values = dict(profile_config or {"mode": mode, "start": start, "stop": end})
+            values.update({key: value for key, value in pulse_options.items() if value is not None})
+            values["timings_verified"] = args.timings_verified
+            config = PulsedConfig(**values)
+            if args.mw_near_readout:
+                config = config.with_mw_near_readout()
             if args.hardware and not config.timings_verified:
                 raise ValueError("Confirm pulsed timing on the station with --timings-verified.")
             if mode == "T2" and (args.direct_rf or not station_config.sg_iq):

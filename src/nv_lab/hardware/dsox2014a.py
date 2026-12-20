@@ -4,8 +4,8 @@ Keysight 2000 X-Series Programmer's Guide: pp. 177, 737, 744–745, 755.
 """
 import math
 import logging
-import time
 from nv_lab.core.odmr import Waveform
+from nv_lab.core.ports import PulsedAcquisitionIncomplete
 
 SUPPORTED_MODELS={'DSOX2014A':'DSO-X 2014A','DSOX3034':'DSO-X3034','DSOX3034A':'DSO-X 3034A'}
 logger = logging.getLogger(__name__)
@@ -50,6 +50,7 @@ class InfiniiVisionScope:
         self.resource, self.channel = resource, channel
         self.monitor_channels = tuple(monitor_channels)
         self.cw_average_count = 1
+        self.setup = {}
         self.identified = False
         self.model = None
         resource.read_termination = "\n"
@@ -99,9 +100,13 @@ class InfiniiVisionScope:
         if vertical is not None:
             self.set_vertical_scale(*vertical)
         self.cw_average_count = average_count
+        self._read_setup()
+
+    def _read_setup(self):
         self.setup = {key: self.resource.query(command).strip() for key, command in (
             ("probe", f":CHAN{self.channel}:PROB?"), ("range_v", f":CHAN{self.channel}:RANG?"),
-            ("offset_v", f":CHAN{self.channel}:OFFS?"), ("time_range_s", ":TIM:RANG?"))}
+            ("scale_v_div", f":CHAN{self.channel}:SCAL?"), ("offset_v", f":CHAN{self.channel}:OFFS?"),
+            ("time_range_s", ":TIM:RANG?"))}
 
     def capture(self):
         sources = ",".join(f"CHAN{channel}" for channel in (self.channel, *self.monitor_channels))
@@ -215,8 +220,15 @@ class InfiniiVisionScope:
             actual = float(self.resource.query(level_query))
             if not math.isclose(actual, 0.25, abs_tol=0.001):
                 raise RuntimeError(f"Oscyloskop: trigger CH{trigger} ma {actual:g} V zamiast 0,25 V.")
+        if config.scope_scale_v_div is not None:
+            self.set_vertical_scale(config.scope_scale_v_div, config.scope_offset_v)
+        self._read_setup()
 
     def arm_pulsed(self, stop, timeout_s):
+        from nv_lab.experiments.cw_odmr import Cancelled
+
+        if stop.is_set():
+            raise Cancelled()
         self.resource.write(":STOP")
         # Switching acquisition type discards the previous average before every phase.
         self.resource.write(":ACQ:TYPE NORM")
@@ -224,25 +236,23 @@ class InfiniiVisionScope:
             self.resource.write(":ACQ:TYPE AVER")
             self.resource.write(f":ACQ:COUN {self.pulsed.average_count}")
         self.resource.query(":TER?")
-        self.resource.query(":AER?")
         self.resource.write(":RUN")
-        deadline=time.monotonic()+timeout_s
-        while time.monotonic()<deadline:
-            if stop.is_set():
-                from nv_lab.experiments.cw_odmr import Cancelled
-                raise Cancelled()
-            if int(self.resource.query(":AER?")) == 1:
-                return
-            stop.wait(0.01)
-        raise TimeoutError("Oscyloskop nie potwierdził uzbrojenia triggera CH1.")
+        # AER is a read-to-clear event, and the 3034A may report zero while
+        # waiting for D0. Start the sequence after RUN and a short settling
+        # interval; read_pulsed verifies the actual fresh trigger and average.
+        error = self.resource.query(":SYST:ERR?").strip()
+        if int(error.split(",")[0]):
+            raise RuntimeError(f"Oscyloskop: błąd rozpoczęcia akwizycji: {error}")
+        if stop.wait(min(0.02, timeout_s)):
+            raise Cancelled()
 
     def read_pulsed(self):
         self.resource.write(":STOP")
         if int(self.resource.query(":TER?")) != 1:
-            raise RuntimeError("Brak świeżego triggera — nie używam starego przebiegu.")
+            raise PulsedAcquisitionIncomplete("Brak świeżego triggera — nie używam starego przebiegu.")
         count=int(self.resource.query(":WAV:COUN?").strip())
         if count<self.pulsed.average_count:
-            raise RuntimeError(f"Niepełne uśrednianie: {count}/{self.pulsed.average_count}.")
+            raise PulsedAcquisitionIncomplete(f"Niepełne uśrednianie: {count}/{self.pulsed.average_count}.")
         requested = self.pulsed.waveform_points
         # The DSO may still expose the previous record during setup. Only choose
         # a transfer length after a fresh trigger and a complete acquisition.
@@ -264,11 +274,12 @@ class InfiniiVisionScope:
                                                expect_termination=True)
         trace=decode_waveform(preamble,codes,self.channel,word=True,averaged=self.pulsed.average_count>1)
         if trace.metadata["clipped"]:
-            raise ValueError("Obcięty przebieg WORD — popraw skalę/offset oscyloskopu.")
+            raise ValueError(f"CH{self.channel}: obcięty przebieg WORD — zwiększ skalę V/div "
+                             f"w panelu pomiaru lub popraw pozycję pionową.")
         trace.metadata.update({"profile":"legacy-trigger-WORD-LSBF-preamble","trigger_verified":True,
                                "waveform_count":count,"scope_model":self.model,
                                "waveform_points_requested":requested,
-                               "waveform_points_transferred":len(trace.samples_v)})
+                               "waveform_points_transferred":len(trace.samples_v), "setup":dict(self.setup)})
         return trace
 
     def verify_word_ascii(self):

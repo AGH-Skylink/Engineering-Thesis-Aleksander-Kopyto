@@ -13,7 +13,7 @@ class CWConfig:
     start_hz: float = 2.82e9
     stop_hz: float = 2.92e9
     points: int = 101
-    power_dbm: float = -30.0
+    power_dbm: float = -10.0
     averages: int = 3
     settling_s: float = 0.02
     waveform_points: int = 1000
@@ -74,12 +74,13 @@ class StationConfig:
     simulation_seed: int = 386
     simulation_noise_v: float = 0.0003
     simulation_fail_after: int = 0
+    photodiode_inverted: bool = False
 
     def validate(self, simulated=True):
         for name in ("backend", "sg_address", "scope_address", "pulse_address"):
             if not isinstance(getattr(self, name), str):
                 raise ValueError(f"{name}: wymagana wartość tekstowa.")
-        for name in ("laser_active_high", "mw_active_high", "sg_iq", "wiring_verified"):
+        for name in ("laser_active_high", "mw_active_high", "sg_iq", "wiring_verified", "photodiode_inverted"):
             if type(getattr(self, name)) is not bool:
                 raise ValueError(f"{name}: wymagana wartość logiczna.")
         if type(self.scope_channel) is not int or self.scope_channel not in (1, 2, 3, 4):
@@ -148,6 +149,7 @@ class ODMRRun:
     cleanup_errors: list[str] = field(default_factory=list)
     storage_errors: list[str] = field(default_factory=list)
     points: list[ODMRPoint] = field(default_factory=list)
+    coil_snapshot: dict | None = None
 
     def document(self):
         return {"schema": "nv-lab.cw-odmr.v1", "units": {

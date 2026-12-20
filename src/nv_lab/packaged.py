@@ -74,6 +74,43 @@ def smoke_test(directory):
         if not QFontDatabase.families() and os.name=="nt":
             QFontDatabase.addApplicationFont(str(Path(os.environ['WINDIR'])/'Fonts'/'segoeui.ttf'))
         window=MainWindow();window.show()
+        if window.windowIcon().isNull():
+            raise RuntimeError('Application icon could not load')
+        report['application_icon']=True
+        import numpy as np
+        from nv_lab.core.fitting import MeasurementSeries, fit_curve
+        frequencies = np.linspace(2.85e9, 2.89e9, 31)
+        contrast = 2 / (1 + ((frequencies - 2.87e9) / 3e6) ** 2)
+        fit = fit_curve(MeasurementSeries('CW_ODMR', frequencies, contrast, '%'))
+        if fit.r_squared < .99:
+            raise RuntimeError('Bundled curve fitting failed')
+        report['curve_fitting']=True
+        from nv_lab.core.magnetics import GAMMA_MHZ_PER_MT
+        report['workspaces'] = [window.workspace_tabs.tabText(i) for i in range(window.workspace_tabs.count())]
+        if report['workspaces'] != ['Pomiary', 'Magnetyka', 'Ustawienia']:
+            raise RuntimeError('Magnetic workspace navigation failed')
+        window.workspace_tabs.setCurrentIndex(1)
+        magnetic = window.magnetics.spectrum
+        x = np.linspace(2.84e9, 2.9e9, 121)
+        delta = GAMMA_MHZ_PER_MT*.4e6
+        y = sum(3/(1+((x-center)/2e6)**2) for center in (2.87e9-delta, 2.87e9+delta))
+        magnetic.set_series(MeasurementSeries('CW_ODMR', x, y, '%'), 'SMOKE SIMULATION', True)
+        deadline = time.monotonic()+20
+        while magnetic.worker is not None and time.monotonic()<deadline:
+            app.processEvents();time.sleep(.01)
+        if magnetic.estimate is None or abs(magnetic.estimate.projections_mt[0]-.4)>.001:
+            raise RuntimeError('Bundled Zeeman fitting failed')
+        report['field_fit_mt'] = magnetic.estimate.projections_mt[0]
+        coils = window.magnetics.coils
+        coils.connect_button.click()
+        deadline = time.monotonic()+20
+        while coils.busy and time.monotonic()<deadline:
+            app.processEvents();time.sleep(.01)
+        if not coils.connected or len(coils.readings) != 3:
+            raise RuntimeError('Bundled HMP4040 simulation failed')
+        report['hmp4040_simulation'] = True
+        window.grab().save(str(directory/'magnetics.png'))
+        window.workspace_tabs.setCurrentIndex(0)
         window.acquisition.output_dir=directory/'runs'
         window.cw_points.setValue(3);window.cw_averages.setValue(1);window.cw_settling.setValue(0)
         window.points.setValue(3);window.pulsed_points.setValue(3);window.echo_points.setValue(3);window.rabi_points.setValue(3)
@@ -120,6 +157,8 @@ def smoke_test(directory):
                 window.acquisition.stop()
                 while window.acquisition.worker is not None:
                     app.processEvents();time.sleep(.01)
+            while window.magnetics.busy or window.magnetics.spectrum.worker is not None:
+                app.processEvents();time.sleep(.01)
             window.close();app.processEvents()
         (directory/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
     return 0 if report['ok'] else 1

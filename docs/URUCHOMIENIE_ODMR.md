@@ -32,7 +32,7 @@ sterować tym samym stanowiskiem.
 Wersja EXE obsługuje te same opcje po `--measure --report ścieżka-do-logu.txt`.
 
 ```powershell
-Start-Process -Wait -FilePath .\dist\NVLab-Skanowanie.exe -ArgumentList '--measure --report dist/rabi-cli.log --mode RABI --frequency-mhz 2869 --start-ns 20 --stop-ns 500 --points 25' -WindowStyle Hidden
+Start-Process -Wait -FilePath .\dist\NVLab.exe -ArgumentList '--measure --report dist/rabi-cli.log --mode RABI --frequency-mhz 2869 --start-ns 20 --stop-ns 500 --points 25' -WindowStyle Hidden
 ```
 
 Stan implementacji: 2026-11-16. Program jest przygotowany do testów stanowiskowych,
@@ -88,7 +88,7 @@ globalne ustawienia systemu. Lista głównych wersji bibliotek ze sprawdzonego
 ## Dziś: pełny przepływ na symulatorach
 
 1. Zostaw środowisko **Symulator urządzeń**. Domyślny tryb to **CW ODMR**.
-2. Ustaw zakres (np. 2820–2920 MHz), 101 punktów, 3 odczyty na punkt, -30 dBm,
+2. Ustaw zakres (np. 2820–2920 MHz), 101 punktów, 3 odczyty na punkt, −10 dBm,
    20 ms ustalania i 1000 próbek na przebieg. Referencja RF OFF/ON jest domyślnie włączona.
 3. Naciśnij START. Widmo, procent postępu i konsola aktualizują się w trakcie.
 4. Zakładka **Oscyloskop — surowe dane** pokazuje ostatnie przebiegi RF ON/OFF.
@@ -112,23 +112,39 @@ silnika CW używaj normalnego uruchomienia i środowiska **Symulator urządzeń*
 
 W normalnym uruchomieniu wybierz odpowiedni przycisk trybu. START prowadzi
 rzeczywisty przepływ silnika na symulowanych urządzeniach, zapisując surowe pary.
-W T1 ustaw zakres τ; w T2 ustaw całkowity czas ewolucji `t=2τ`, π i π/2.
-W Pulsed ODMR ustaw zakres częstotliwości i stałą szerokość π (roboczo 1000 ns).
-W Rabi ustaw stałą częstotliwość i zakres szerokości impulsu MW.
-Oba tryby rozpoczynają się od 3 ms światła i 3 ms ciemności. Roboczo MW zaczyna
-się 3 µs po wyłączeniu lasera, a trigger oscyloskopu wyprzedza ponowne włączenie
-lasera o 500 ns. W serii 3 ms odczytu staje się inicjalizacją następnego cyklu.
-Pole sygnału po odjęciu tła jest liczone od laser ON w oknie 0–1,2 µs.
+W T1 ustaw zakres τ. W T2 ustaw całkowity czas ewolucji `t=2τ`, π i π/2.
+Pulsed ODMR skanuje częstotliwość przy stałym π. Rabi skanuje szerokość MW przy
+stałej częstotliwości. Oba tryby zaczynają się od 3 ms pompowania. Przerwa ciemna
+trwa domyślnie 3 µs w Pulsed ODMR i 5 µs w Rabi. Trigger wypada 400 ns przed
+wyłączeniem AOM. MW zaczyna się 1 µs po wyłączeniu AOM. W serii odczyt przez
+3 ms równocześnie przygotowuje następny cykl.
+Sygnał jest liczony po odjęciu tła w oknie 0,70–1,05 µs od włączenia AOM.
+Profil stanowiska Pulsed ODMR z 20.12.2026 używa okna 0,70–2,00 µs i
+automatycznego położenia π przed oknem tła. Przy ciemnej przerwie 3 µs i π = 150 ns
+między końcem MW a odczytem pozostaje 0,90 µs.
+Referencja Pulsed ODMR i Rabi przypada na ostatnią część pompowania, 1,4–0,6 µs
+przed wyłączeniem AOM. T1 i echo używają wspólnej skali z późnych okien pary.
 CSV zawiera pole w V·s, a JSON zachowuje cały przebieg CH2 i metadane.
-Uśrednianie oscyloskopu AVER można ustawić do 4096. Silnik wysyła `AVER+2` cykli.
+Uśrednianie oscyloskopu AVER można ustawić strzałkami do 4096. Silnik wysyła `AVER+2` cykli.
+Po `:RUN` i krótkim czasie ustalenia rozpoczyna sekwencję D0; `:TER?` oraz
+`:WAV:COUN?` weryfikują świeży odczyt. Po niepełnym uśrednieniu ponawia tę samą
+fazę raz z nowym wyzwoleniem.
 **Podgląd sekwencji** używa dokładnie kompilatora wysyłanego do sprzętu.
 **Czasy / okna / kalibracja π** otwiera konfigurację okien tła, sygnału i referencji.
 Na zakładce oscyloskopu okna są zaznaczone szarym, niebieskim i zielonym pasmem.
+Skalę CH2 i offset ustawia się we wspólnym rozwijanym panelu wszystkich trybów. Zakres osi Y
+surowego wykresu jest dostępny na zakładce surowych danych. Menu **Analiza**
+dopasowuje ostatni pomiar lub pomiar zapisany w JSON. Wyniki Pulsed ODMR i Rabi
+mają skalę procentową, a prawa oś głównego wykresu pokazuje normalizację 0–1.
 
 T2 używa końcowego π/2 o fazie 0°/180° przez dodatnie/ujemne I i wymaga I/Q.
-To echo Hahna, nie pomiar T2* metodą Ramseya. Brak automatycznego fitu T1/T2.
-Przed startem sprzętowym konieczna jest kalibracja i potwierdzenie bieżącego trybu;
-zmiana czasów, trybu, częstotliwości lub mocy unieważnia potwierdzenie.
+Pomiar realizuje echo Hahna. Menu Analiza wyznacza czas zaniku wykładniczego T1 lub T2.
+START w GUI uruchamia pomiar bez dodatkowych pól potwierdzenia po sprawdzeniu
+adresów, mapowania kanałów i dopuszczalnych wartości parametrów.
+Plik `kalibracja_impulsowa.json` obok EXE wczytuje dla tego stanowiska
+2870 MHz, −10 dBm i π = 150 ns z prób Rabi. π/2 = 75 ns jest wartością roboczą.
+W ustawieniach tego stanowiska AOM na D3 działa w LOW, przełącznik anteny
+na D1 w HIGH, a napięcie CH2 rośnie przy oświetleniu.
 Instrukcja i źródła czasów: [CZASY_I_WALIDACJA.md](CZASY_I_WALIDACJA.md).
 
 ## Jutro: rzeczywiste CW ODMR
@@ -176,7 +192,6 @@ systemowego backendu VISA. Nie zmieniamy automatycznie sterowników USB.
 - Domyślnie włączono zewnętrzne I/Q jak w starym kodzie: SG386 `TYPE 6`, `QFNC 5`,
   I=A0=0,5 V przy MW ON, Q=A1=0 V. Wyłącz tę opcję tylko dla rzeczywiście
   przebudowanego toru bez I/Q. SG386 musi mieć odpowiednią opcję sprzętową.
-- Po sprawdzeniu na stanowisku zaznacz odpowiednie potwierdzenie w ustawieniach.
   Nie jest przywracane automatycznie po restarcie aplikacji.
 
 ### Krótki pomiar kontrolny
@@ -196,8 +211,9 @@ systemowego backendu VISA. Nie zmieniamy automatycznie sterowników USB.
 CW nie używa obecnie sekwencji impulsów ani zewnętrznego triggera. Laser pozostaje
 włączony w trakcie sweepu, bramka MW i RF są przełączane dla każdej pary OFF/ON.
 Oscyloskop używa AUTO trigger i świeżej akwizycji `:DIGitize` zakończonej przez
-`*OPC?`, z konfiguracją NORM. Liczba odczytów w GUI oznacza powtórzenia programowe,
-nie tryb AVER oscyloskopu. Skalowanie BYTE jest obliczane z pełnej preambuły.
+`*OPC?`, z konfiguracją NORM albo AVER. Odczyty na punkt określają powtórzenia
+programowe. AVER określa uśrednianie sprzętowe. Skalowanie BYTE lub WORD jest
+obliczane z pełnej preambuły.
 
 STOP jest obsługiwany pomiędzy operacjami. Bieżąca operacja VISA może czekać do
 ustawionego timeoutu; komunikacja Pulse Streamera ma timeouty klienta producenta
@@ -246,7 +262,8 @@ Ctrl+C prosi o STOP i pozwala wykonać cleanup oraz zapisać dane częściowe.
   Parametry i dopasowania fizyczne wymagają własnej kalibracji oraz analizy danych.
 - Sterujemy bramką lasera przez Pulse Streamer, nie prądem ani mocą kontrolera.
   Dokładny aktualny model źródła/sterownika laserowego nadal nie jest ustalony.
-- HMP4040 nie jest automatycznie załączany. Jest symulator oraz osobny monitor
-  odczytujący napięcie/prąd, ale zasilacz nie należy do pętli CW.
+- W zakładce **Magnetyka** są obliczenia pola z widma, trzy kanały HMP4040,
+  jawne nastawy i odczyty prądów oraz opcjonalna macierz kalibracji mT/A.
+  Instrukcja: [MAGNETYKA.md](MAGNETYKA.md).
 - Nie przenosimy nastaw fizycznych z doktoratu na obecne stanowisko bez sprawdzenia.
 - Rejestr pochodzenia kodu i zakres pomocy AI: [ETYKA_AI.md](ETYKA_AI.md).

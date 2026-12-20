@@ -58,7 +58,7 @@ class DemoController(QObject):
         self.stop()
         self.rows = []
         self.metadata = {}
-        self.window.measurement_plot.clear()
+        self.window.clear_measurement()
         self.window.measurement_plot.setTitle("DEMO — brak próbek; naciśnij START", color="#876000")
         self.window.save_button.setEnabled(False)
         self.update_status("GOTOWY")
@@ -103,7 +103,8 @@ class DemoController(QObject):
         self.mode = mode
         self.axis = [low + (high - low) * i / (count - 1) for i in range(count)]
         self.reference = mode == 2 and w.reference.isChecked()
-        self.noise = 0.001 / math.sqrt(w.averages.value())
+        averages = w.scope_averages_by_mode[mode].value()
+        self.noise = 0.001 / math.sqrt(averages)
         self.center = w.frequency.value()
         self.rows = []
         self.random.seed(386)
@@ -113,7 +114,7 @@ class DemoController(QObject):
             "mode": w.MODES[mode],
             "created_utc": datetime.now(timezone.utc).isoformat(),
             "x_label": self.x_label, "x_unit": self.x_unit, "y_unit": "V",
-            "requested_points": count, "averages": w.averages.value(),
+            "requested_points": count, "averages": averages,
             "sweep_start": low, "sweep_stop": high, "demo_interval_ms": 100,
             "frequency_mhz": self.center, "power_dbm": w.power.value(),
             "reference_subtraction": self.reference,
@@ -125,13 +126,12 @@ class DemoController(QObject):
             self.metadata["sequence"] = dict(w.last_sequences[0].metadata)
             self.metadata["sequence_duration_ns"] = w.last_sequences[0].duration_ns
         plot = w.measurement_plot
-        plot.clear()
+        w.clear_measurement()
         plot.setTitle(f"DEMO — {w.MODES[mode]} · DANE SYNTETYCZNE", color="#876000")
         plot.setLabel("bottom", self.x_label, units=self.x_unit)
         plot.getAxis("bottom").enableAutoSIPrefix(False)
         plot.setLabel("left", "A − B (symulacja)" if self.reference else "Sygnał (symulacja)", units="V")
         plot.setXRange(low, high, padding=0.03)
-        plot.enableAutoRange(axis="y", enable=True)
         self.curve = plot.plot([], [], pen=pg.mkPen("#267ac2", width=2),
                                symbol="o", symbolSize=5, symbolBrush="#267ac2")
         w.tabs.setCurrentIndex(0)
@@ -160,7 +160,7 @@ class DemoController(QObject):
             b = 0.070 - dip + self.random.gauss(0, self.noise)
             y = b
         self.rows.append({"x": x, "a_v": a, "b_v": b, "y_v": y})
-        self.curve.setData([row["x"] for row in self.rows], [row["y_v"] for row in self.rows])
+        self.window.set_measurement_data(self.curve, [row["x"] for row in self.rows], [row["y_v"] for row in self.rows])
         progress = round(100 * len(self.rows) / len(self.axis))
         self.update_status(f"POMIAR SYMULOWANY {progress}%")
         self.window.feedback.setText(

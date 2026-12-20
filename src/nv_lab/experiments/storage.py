@@ -23,12 +23,12 @@ def save_csv(run, path):
             header = ["run_id","simulated","state",axis,
                       "frequency_hz","reference_ratio","signal_ratio","difference"]
             if include_area:
-                header += ["reference_signal_area_v_s", "signal_area_v_s"]
+                header += ["reference_signal_area_v_s", "signal_area_v_s", "contrast_fraction"]
             writer.writerow(header)
             for p in run.points:
                 row = [run.run_id,run.simulated,run.state,p.x,p.frequency_hz,p.reference_ratio,p.signal_ratio,p.difference]
                 if include_area:
-                    row += [p.reference_windows.get("signal_area_v_s"), p.signal_windows.get("signal_area_v_s")]
+                    row += [p.reference_windows.get("signal_area_v_s"), p.signal_windows.get("signal_area_v_s"), p.contrast]
                 writer.writerow(row)
             return
         writer.writerow(["run_id", "simulated", "state", "frequency_hz", "signal_v", "reference_v",

@@ -22,16 +22,23 @@ class PulseStreamerGate:
         from pulsestreamer import TriggerStart, TriggerRearm
         seq=self.device.createSequence()
         prefix = sequence.initial_prefix_ns
+        period = sequence.repeat_period_ns
 
         def phase_pattern(pattern):
-            if not prefix or repeats == 1:
+            if period is None or repeats == 1:
                 return pattern
-            first_duration, first_level = pattern[0]
-            # The first laser ON prepares the first shot. Every subsequent shot
-            # uses the previous readout as its preparation.
-            remaining = first_duration - prefix
-            body = ([(remaining, first_level)] if remaining else []) + pattern[1:]
-            return [(prefix, first_level)] + body * repeats
+            head, body, tail = [], [], []
+            boundaries = ((0, prefix, head), (prefix, prefix + period, body),
+                          (prefix + period, sequence.duration_ns, tail))
+            cursor = 0
+            for duration, level in pattern:
+                end = cursor + duration
+                for start, stop, segment in boundaries:
+                    overlap = min(end, stop) - max(cursor, start)
+                    if overlap > 0:
+                        segment.append((overlap, level))
+                cursor = end
+            return head + body * repeats + tail
 
         mapping={"laser":self.config.laser_channel,"mw_gate":self.config.mw_channel,
                  "scope_trigger":self.config.trigger_channel}
@@ -47,7 +54,7 @@ class PulseStreamerGate:
         final_high=[]
         if not self.config.laser_active_high:final_high.append(self.config.laser_channel)
         if not self.config.mw_active_high:final_high.append(self.config.mw_channel)
-        self.device.stream(seq,1 if prefix else repeats,final=(final_high,0,0))
+        self.device.stream(seq,1 if period is not None else repeats,final=(final_high,0,0))
 
     def has_finished(self):
         return self.device.hasFinished()

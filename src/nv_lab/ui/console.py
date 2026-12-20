@@ -36,7 +36,8 @@ class DiagnosticsConsole(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setMinimumHeight(200)
+        self.setMinimumHeight(165)
+        self.setStyleSheet("QPushButton { padding: 6px 10px; }")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 0, 28, 0)
         heading = QHBoxLayout()
@@ -74,6 +75,7 @@ class DiagnosticsConsole(QWidget):
         addresses.setColumnStretch(1, 1)
         layout.addLayout(addresses)
         self.output = QPlainTextEdit()
+        self.output.setMinimumHeight(42)
         self.output.setReadOnly(True)
         self.output.setMaximumBlockCount(1500)
         self.output.setStyleSheet(
@@ -254,7 +256,7 @@ class DiagnosticsConsole(QWidget):
 
     def _demo_finished(self):
         replies = {
-            "sg386": "SG386-DEMO: IDN symulowany; FREQ = 2870000000 Hz; AMPR = -30 dBm.",
+            "sg386": "SG386-DEMO: IDN symulowany; FREQ = 2870000000 Hz; AMPR = -10 dBm.",
             "scope": "DSO-X 3034A-DEMO: identyfikacja symulowana; generator próbek gotowy.",
             "scope-scale": "SYMULACJA: brak prawdziwego porównania WORD/ASCII. Wykonaj test na oscyloskopie.",
             "list": "Zasoby symulowane: DEMO::SG386, DEMO::DSOX3034A, DEMO::PULSESTREAMER.",

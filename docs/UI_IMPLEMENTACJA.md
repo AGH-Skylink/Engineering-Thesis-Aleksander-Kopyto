@@ -79,8 +79,8 @@ przesunięciami kanałów dla czytelności. Przy laserze aktywnym stanem niskim 
 oznacza proponowany stan ON. Polaryzacja i czasy wymagają potwierdzenia na stanowisku.
 Krótki impuls π może być widoczny jako pionowa kreska; wykres można przybliżyć.
 
-Silniki T1/Pulsed ODMR/T2 echo działają z symulatorami i adapterami sprzętu;
-fizyczna walidacja pozostaje otwarta. Okna tła, sygnału i referencji są edytowalne
+Silniki CW, T1, Pulsed ODMR, Rabi i T2 echo przeszły pomiary na stanowisku.
+Okna tła, sygnału i referencji są edytowalne
 w **Czasy / okna / kalibracja π** i widoczne na surowych przebiegach. Dane obu
 faz, sekwencje i nastawy trafiają do JSON. Starszy `--demo` pozostaje oddzielną ilustracją.
 Pochodzenie czasów: [CZASY_I_WALIDACJA.md](CZASY_I_WALIDACJA.md).
@@ -90,9 +90,9 @@ Pochodzenie czasów: [CZASY_I_WALIDACJA.md](CZASY_I_WALIDACJA.md).
 Przycisk **Autoscale** na zakładce sekwencji przywraca cały zakres czasu i wszystkie
 kanały po przybliżeniu. Jest aktywny po poprawnym skompilowaniu sekwencji.
 
-Zakładka **Help · sprzęt** zawiera schemat połączeń PC, Pulse Streamera, SG386,
-lasera, toru MW, próbki NV, fotodetektora i oscyloskopu. HMP4040 pokazano jako
-urządzenie poza bieżącą pętlą. Numery kanałów wynikają z bieżącej konfiguracji.
+Zakładka **Sprzęt** zawiera schemat połączeń PC, Pulse Streamera, SG386,
+lasera, toru MW, próbki NV, fotodetektora i oscyloskopu. HMP4040 obsługuje
+widok **Magnetyka** z trzema cewkami i obliczaniem pola. Numery kanałów wynikają z bieżącej konfiguracji.
 Schemat można otworzyć w dużym oknie, przybliżyć kółkiem myszy i przesuwać.
 
 Kontrolki oznaczają **ostatni wynik**, bez ciągłego monitoringu: zielony —

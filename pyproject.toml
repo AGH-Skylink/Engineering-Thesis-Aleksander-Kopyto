@@ -11,7 +11,7 @@ dependencies = []
 
 [project.optional-dependencies]
 hardware = ["qcodes", "pyvisa", "pyvisa-py>=0.8.1", "pyusb>=1.2,<2", "libusb-package>=1.0.26; sys_platform == 'win32'", "pulsestreamer>=2,<3"]
-gui = ["PySide6>=6.8,<7", "pyqtgraph>=0.13.7,<0.15"]
+gui = ["PySide6>=6.8,<7", "pyqtgraph>=0.13.7,<0.15", "numpy>=1.25", "scipy>=1.13"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

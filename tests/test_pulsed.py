@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import Mock, call
 
 from nv_lab.core.odmr import StationConfig
+from nv_lab.core.ports import PulsedAcquisitionIncomplete
 from nv_lab.core.pulsed import PulsedConfig, compile_pulsed, window_means
 from nv_lab.experiments.pulsed import run_pulsed
 from nv_lab.hardware.simulators import SimStation
@@ -75,18 +76,35 @@ class PulseTests(unittest.TestCase):
         self.assertEqual({point.frequency_hz for point in result.points}, set(cfg.axis()))
         for point in result.points:
             sequence = point.sequences['pi']
-            self.assertEqual(sequence['metadata']['readout_start_ns'], 6_000_000)
-            self.assertEqual(sequence['metadata']['pi_start_ns'], 3_003_000)
-            self.assertEqual(sequence['metadata']['pi_end_ns'], 3_004_000)
-            self.assertEqual(sequence['metadata']['trigger_start_ns'], 5_999_500)
+            self.assertEqual(sequence['metadata']['readout_start_ns'], 3_003_000)
+            self.assertEqual(sequence['metadata']['pi_start_ns'], 3_001_000)
+            self.assertEqual(sequence['metadata']['pi_end_ns'], 3_002_000)
+            self.assertEqual(sequence['metadata']['trigger_start_ns'], 2_999_600)
             area = point.signal_windows['signal_area_v_s']
-            self.assertAlmostEqual(area, (point.signal_windows['signal_v'] - point.signal_windows['baseline_v']) * 1.2e-6)
+            self.assertAlmostEqual(area, (point.signal_windows['signal_v'] - point.signal_windows['baseline_v']) * 350e-9)
         station=SimStation(StationConfig(simulation_fail_after=4))
         result=run_pulsed(station,cfg)
         self.assertEqual(result.state,'ERROR')
         self.assertEqual(len(result.points),1)
         self.assertFalse(station.rf.enabled)
         self.assertFalse(station.pulse.laser_on)
+
+    def test_late_pi_preserves_dark_baseline_and_guard_for_short_and_long_dark(self):
+        for dark in (3000, 3_000_000):
+            cfg = PulsedConfig(mode="PULSED_ODMR", start=2.86e9, stop=2.89e9, pi_ns=150, dark_ns=dark)
+            near = cfg.with_mw_near_readout()
+            signal = compile_pulsed(near, 2.87e9, True)
+            reference = compile_pulsed(near, 2.87e9, False)
+            baseline = signal.metadata["trigger_start_ns"] + near.baseline_start_ns
+            cursor = 0
+            end_of_iq = 0
+            for duration, level in signal.channels["iq_i"]:
+                cursor += duration
+                if level:
+                    end_of_iq = cursor
+            self.assertLessEqual(end_of_iq, baseline)
+            self.assertLess(signal.metadata["tau_ns"], 1000)
+            self.assertEqual(signal.channels["laser"], reference.channels["laser"])
 
     def test_stop_and_unverified_hardware_never_opens(self):
         stop=Event()
@@ -101,6 +119,40 @@ class PulseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'kalibrację'):
             run_pulsed(station,PulsedConfig())
         station.open.assert_not_called()
+
+    def test_incomplete_triggered_average_retries_only_the_failed_phase(self):
+        station = SimStation(StationConfig(simulation_noise_v=0))
+        acquire = station.scope.read_pulsed
+        notifications = Mock()
+        def capture():
+            notifications()
+            if notifications.call_count == 1:
+                raise PulsedAcquisitionIncomplete('1/16')
+            return acquire()
+        station.scope.read_pulsed = capture
+        messages = []
+        cfg = replace(PulsedConfig(), points=2, settling_s=0)
+        run = run_pulsed(station, cfg, on_status=messages.append)
+        self.assertEqual(run.state, 'COMPLETED', run.error)
+        self.assertEqual(len(run.points), 2)
+        self.assertEqual(notifications.call_count, 5)
+        self.assertEqual(sum('Ponawiam' in message for message in messages), 1)
+        self.assertFalse(station.rf.enabled)
+
+    def test_inverted_optical_step_requires_matching_detector_polarity(self):
+        station = SimStation(StationConfig(simulation_noise_v=0))
+        acquire = station.scope.read_pulsed
+        def inverted():
+            trace = acquire()
+            return replace(trace, samples_v=[-v for v in trace.samples_v])
+        station.scope.read_pulsed = inverted
+        cfg = replace(PulsedConfig(), points=2, settling_s=0)
+        bad = run_pulsed(station, cfg)
+        self.assertEqual(bad.state, 'ERROR')
+        self.assertIn('polaryzację AOM na D3', bad.error)
+        self.assertEqual(bad.points, [])
+        good = run_pulsed(SimStation(StationConfig(photodiode_inverted=True)), cfg)
+        self.assertEqual(good.state, 'COMPLETED', good.error)
 
     def test_windows_reject_missing_baseline_and_zero_reference(self):
         from nv_lab.core.odmr import Waveform
@@ -128,15 +180,15 @@ class ScopePulseTests(unittest.TestCase):
         self.assertEqual(run.state, "COMPLETED", run.error)
         self.assertEqual([point.x for point in run.points], [20, 70, 120, 170, 220])
         self.assertEqual({point.frequency_hz for point in run.points}, {config.frequency_hz})
-        self.assertEqual(config.signal_start_ns, 0)
+        self.assertEqual(config.signal_start_ns, 700)
         for point in run.points:
             signal = point.sequences["mw_pulse"]
             ref = point.sequences["reference"]
             self.assertEqual(sum(dt for dt, level in signal["channels"]["mw_gate"] if level), point.x)
             self.assertFalse(any(level for _, level in ref["channels"]["mw_gate"]))
             self.assertEqual(signal["channels"]["scope_trigger"], ref["channels"]["scope_trigger"])
-            self.assertEqual(signal['metadata']['readout_start_ns'], 6_000_000)
-            self.assertEqual(signal['metadata']['pi_start_ns'], 3_003_000)
+            self.assertEqual(signal['metadata']['readout_start_ns'], 3_005_000)
+            self.assertEqual(signal['metadata']['pi_start_ns'], 3_001_000)
 
     def test_matching_trigger_level_is_read_without_rewriting(self):
         scope, resource = self.make_scope()
@@ -148,7 +200,7 @@ class ScopePulseTests(unittest.TestCase):
 
     def make_scope(self):
         resource=Mock()
-        resource.query.side_effect=lambda cmd:{':TER?':'1',':AER?':'1',':WAV:COUN?':'16',
+        resource.query.side_effect=lambda cmd:{':TER?':'1',':AER?':'0',':WAV:COUN?':'16',
             ':WAV:PRE?':'1,2,4,16,2e-8,0,0,0.00001,0.001,32768',':SYST:ERR?':'0,"OK"'}[cmd]
         resource.query_binary_values.return_value=[32768,33768,39768,40768]
         scope=DSOX2014A(resource,2)
@@ -205,11 +257,12 @@ class ScopePulseTests(unittest.TestCase):
         trace=decode_waveform(preamble,[32768,65280,33768],word=True,averaged=True)
         self.assertTrue(trace.metadata['clipped'])
 
-    def test_arm_waits_until_scope_reports_ready_and_can_stop(self):
+    def test_arm_starts_run_without_an_aer_event_and_can_stop(self):
         scope,resource=self.make_scope()
         scope.arm_pulsed(Event(),.1)
         writes=[c.args[0] for c in resource.write.call_args_list]
         self.assertLess(writes.index(':ACQ:TYPE NORM'),writes.index(':RUN'))
+        self.assertNotIn(call(':AER?'), resource.query.call_args_list)
         stop=Event();stop.set()
         from nv_lab.experiments.cw_odmr import Cancelled
         with self.assertRaises(Cancelled):scope.arm_pulsed(stop,.1)

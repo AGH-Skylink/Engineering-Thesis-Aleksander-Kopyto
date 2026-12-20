@@ -1,9 +1,11 @@
 """Paired π/no-π T1 and pulsed ODMR using an externally triggered scope."""
 from dataclasses import asdict
 import logging
+from statistics import fmean
 import time
 from threading import Event
 from uuid import uuid4
+from nv_lab.core.ports import PulsedAcquisitionIncomplete
 from nv_lab.core.pulsed import compile_pulsed, window_means, PulsedPoint, PulsedRun
 from nv_lab.experiments.cw_odmr import Cancelled, utc_now
 
@@ -29,6 +31,29 @@ def run_pulsed(station,config,stop=None,on_point=None,on_status=None,on_start=No
     def status(message):
         logger.info("%s | %s", "SIM" if station.simulated else "HW",message)
         if on_status:on_status(message)
+
+    def acquire_phase(sequence, index):
+        for attempt in range(2):
+            check()
+            station.scope.arm_pulsed(stop,station.config.timeout_s)
+            try:
+                station.rf.set_output(True)
+                station.pulse.stream_pulsed(sequence,repeats)
+                duration_s = sequence.duration_for_repeats_ns(repeats) * 1e-9
+                deadline=time.monotonic()+duration_s+station.config.timeout_s
+                while not station.pulse.has_finished():
+                    check(0.005)
+                    if time.monotonic()>deadline:
+                        raise TimeoutError("Pulse Streamer nie zakończył sekwencji.")
+                check()
+                return station.scope.read_pulsed()
+            except PulsedAcquisitionIncomplete as exc:
+                if attempt:
+                    raise
+                status(f"Punkt {index+1}: {exc} Ponawiam tę samą fazę.")
+            finally:
+                station.rf.disable_output()
+                station.pulse.constant(False,False)
     try:
         if on_start:on_start(result)
         check();station.open()
@@ -47,26 +72,27 @@ def run_pulsed(station,config,stop=None,on_point=None,on_status=None,on_start=No
             check(config.settling_s)
             traces=[];windows=[];sequences={}
             for with_pi in (False,True):
-                check()
                 sequence=compile_pulsed(config,x,with_pi,station.config.laser_active_high)
-                station.pulse.constant(False,False)
-                station.scope.arm_pulsed(stop,station.config.timeout_s)
-                station.rf.set_output(True)
-                station.pulse.stream_pulsed(sequence,repeats)
-                duration_s = sequence.duration_for_repeats_ns(repeats) * 1e-9
-                deadline=time.monotonic()+duration_s+station.config.timeout_s
-                while not station.pulse.has_finished():
-                    check(0.005)
-                    if time.monotonic()>deadline:raise TimeoutError("Pulse Streamer nie zakończył sekwencji.")
-                check()
-                trace=station.scope.read_pulsed()
-                traces.append(trace);windows.append(window_means(trace,config))
+                trace=acquire_phase(sequence,index)
+                means=window_means(trace,config)
+                optical_step=means['reference_v']-means['baseline_v']
+                if (optical_step < 0) != station.config.photodiode_inverted:
+                    raise ValueError(f"CH{station.config.scope_channel}: napięcie przy odczycie zmienia się "
+                                     f"o {optical_step*1000:+.2f} mV, w kierunku przeciwnym do ustawienia fotodiody. "
+                                     f"Sprawdź polaryzację AOM na D{station.config.laser_channel} i wejście fotodiody.")
+                traces.append(trace);windows.append(means)
                 if config.mode == "T2":
                     key = "phase_0" if with_pi else "phase_180"
                 else:
                     key = ("mw_pulse" if config.mode == "RABI" else "pi") if with_pi else "reference"
                 sequences[key]=asdict(sequence)
-                station.rf.disable_output();station.pulse.constant(False,False)
+            if config.reference_origin == "readout" and config.mode in ("T1", "T2"):
+                # Optical spin contrast can persist into the late window. Use a
+                # common scale so the late difference cannot divide it away.
+                shared = fmean(w['reference_v']-w['baseline_v'] for w in windows)
+                for w in windows:
+                    w['ratio'] = (w['signal_v']-w['baseline_v'])/shared
+                    w['normalization_v'] = shared
             point=PulsedPoint(index,x,frequency,windows[0]["ratio"],windows[1]["ratio"],
                 windows[0]["ratio"]-windows[1]["ratio"],windows[0],windows[1],traces[0],traces[1],sequences)
             result.points.append(point)

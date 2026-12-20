@@ -59,8 +59,7 @@ class OfflineWindowTests(unittest.TestCase):
     def setUp(self):
         from nv_lab.ui.main_window import MainWindow
         self.window = MainWindow()
-        # These legacy preview/diagnostic checks explicitly select hardware diagnostics
-        # and the unverified T1 page; no test contacts real equipment.
+        # Exercise hardware input validation with a missing scope address.
         self.window.environment.setCurrentIndex(1)
         self.window.set_mode(2)
         self.window.console.scope_address.clear()
@@ -82,7 +81,7 @@ class OfflineWindowTests(unittest.TestCase):
         with patch("nv_lab.hardware.station.RealStation.open") as hardware_open:
             self.window.start_button.click()
             hardware_open.assert_not_called()
-        self.assertIn("Czasy i okna sprawdzone", self.window.feedback.text())
+        self.assertIn("Uzupełnij adresy", self.window.feedback.text())
         for button in (self.window.stop_button, self.window.save_button):
             self.assertFalse(button.isEnabled())
         self.assertEqual(self.window.measurement_plot.listDataItems(), [])
@@ -172,6 +171,61 @@ class OfflineWindowTests(unittest.TestCase):
             QTest.qWait(10)
         self.assertTrue(condition(), "Asynchronous diagnostic did not finish in time")
 
+    def test_magnetic_workspace_connects_simulated_coils_and_calculates_field(self):
+        import numpy as np
+        from nv_lab.core.fitting import MeasurementSeries
+        from nv_lab.core.magnetics import GAMMA_MHZ_PER_MT
+        w = self.window
+        self.assertEqual([w.workspace_tabs.tabText(i) for i in range(w.workspace_tabs.count())],
+                         ["Pomiary", "Magnetyka", "Ustawienia"])
+        self.assertEqual(w.power.value(), -10.)
+        w.environment.setCurrentIndex(0)
+        w.workspace_tabs.setCurrentIndex(1)
+        w.show()
+        self.app.processEvents()
+        coils = w.magnetics.coils
+        coils.connect_button.click()
+        self.wait_until(lambda: not coils.busy)
+        self.assertTrue(coils.connected)
+        coils.current_fields[1].setValue(.02)
+        coils.voltage_fields[1].setValue(5.)
+        coils.output_buttons[1].click()
+        self.wait_until(lambda: not coils.busy)
+        self.assertTrue(coils.readings[1].enabled)
+        self.assertAlmostEqual(coils.snapshot()["channels"][1]["current_a"], .02)
+        coils.all_off_button.click()
+        self.wait_until(lambda: not coils.busy)
+        self.assertFalse(any(state.enabled for state in coils.readings))
+        x = np.linspace(2840., 2900., 121)
+        split = GAMMA_MHZ_PER_MT*.4
+        y = sum(3/(1+((x-center)/2)**2) for center in (2870-split, 2870+split))
+        spectrum = w.magnetics.spectrum
+        spectrum.set_series(MeasurementSeries("CW_ODMR", x*1e6, y, "%"), "simulation", True)
+        self.wait_until(lambda: spectrum.worker is None)
+        self.assertAlmostEqual(spectrum.estimate.projections_mt[0], .4, places=4)
+        self.assertTrue(spectrum.save_button.isEnabled())
+        spectrum.strain.setValue(20.)
+        self.assertFalse(spectrum.save_button.isEnabled())
+
+    def test_coil_mapping_and_calibration_saved_in_station_settings(self):
+        w = self.window
+        panel = w.settings_panel
+        with tempfile.TemporaryDirectory() as folder:
+            previous = Path.cwd()
+            os.chdir(folder)
+            try:
+                panel.hmp_address.setText("192.168.0.21")
+                panel.coil_channels[2].setValue(4)
+                panel.use_coil_calibration.setChecked(True)
+                panel.coil_matrix[1][1].setValue(2.5)
+                panel.save_button.click()
+                saved = json.loads(Path("local_config.json").read_text(encoding="utf-8"))
+                self.assertEqual(saved["magnetics"]["channels"], [1, 2, 4])
+                self.assertEqual(saved["magnetics"]["calibration_mt_per_a"][1][1], 2.5)
+                self.assertEqual(w.magnetics.coils.settings.address, "192.168.0.21")
+            finally:
+                os.chdir(previous)
+
     def make_demo(self):
         self.dispose_window()
         from nv_lab.ui.main_window import MainWindow
@@ -203,6 +257,8 @@ class OfflineWindowTests(unittest.TestCase):
         self.assertEqual(len(controller.last_run.points), 9)
         self.assertEqual(self.window.progress.value(), 9)
         self.assertEqual(len(self.window.waveform_plot.listDataItems()), 2)
+        self.assertEqual(list(self.window.photodiode_curve.getData()[1]),
+                         controller.last_run.points[-1].rf_on[-1].samples_v)
         files = list(controller.output_dir.glob("SIM_*.json"))
         self.assertEqual(len(files), 1)
         doc = json.loads(files[0].read_text(encoding="utf-8"))
@@ -214,36 +270,132 @@ class OfflineWindowTests(unittest.TestCase):
         self.assertIn("sg386",events[1]["data"])
         self.assertTrue(self.window.save_button.isEnabled())
 
-    def test_pulsed_confirmation_next_to_start_tracks_current_parameters(self):
+    def test_pulsed_start_uses_station_settings_without_confirmation(self):
         w = self.window
-        self.assertFalse(w.pulse_verified.isHidden())
-        w.pulse_verified.setChecked(True)
-        self.assertTrue(w.acquisition.config().timings_verified)
-        w.pi_duration.setValue(90)
-        self.assertFalse(w.pulse_verified.isChecked())
-        self.assertFalse(w.acquisition.config().timings_verified)
+        controller = w.acquisition
+        w.environment.setCurrentIndex(1)
         w.set_mode(1)
-        w.pulse_verified.setChecked(True)
-        w.odmr_ranges[1][0].setValue(2810)
-        self.assertFalse(w.pulse_verified.isChecked())
-        w.set_mode(0)
-        self.assertTrue(w.pulse_verified.isHidden())
+        w.console.scope_address.setText(controller.station_config.scope_address)
+        self.assertFalse(hasattr(w, 'pulse_verified'))
+        with patch('nv_lab.ui.acquisition.AcquisitionWorker') as worker:
+            try:
+                w.start_button.click()
+                worker.return_value.start.assert_called_once()
+                config, station, simulated, *_ = worker.call_args.args
+                self.assertFalse(simulated)
+                self.assertTrue(config.timings_verified)
+                self.assertTrue(station.wiring_verified)
+                self.assertEqual((config.signal_start_ns, config.signal_stop_ns), (700, 1050))
+            finally:
+                controller.worker = None
+                controller._lock(False)
 
-    def test_measurement_places_antenna_and_modulation_in_columns(self):
+    def test_sequence_zoom_reveals_i_and_scope_trigger(self):
+        w = self.window
+        w.set_mode(1)
+        w.show_preview()
+        w.sequence_mw_button.click()
+        start, stop = w.sequence_plot.viewRange()[0]
+        self.assertLess(start, 3000.496)
+        self.assertGreater(stop, 3002.504)
+        self.assertLess(stop - start, 10)
+        w.sequence_readout_button.click()
+        start, stop = w.sequence_plot.viewRange()[0]
+        self.assertLess(start, 2999.6)
+        self.assertGreater(stop, 3003)
+        self.assertLess(stop - start, 10)
+
+    def test_measurement_places_three_scope_channels_in_one_row(self):
         from PySide6.QtCore import Qt
         from nv_lab.core.odmr import Waveform
 
         w = self.window
         self.assertEqual(w.monitor_splitter.orientation(), Qt.Orientation.Horizontal)
-        self.assertIs(w.monitor_splitter.widget(0), w.monitor_plots[3])
-        self.assertIs(w.monitor_splitter.widget(1), w.monitor_plots[4])
+        self.assertEqual(w.monitor_splitter.count(), 3)
+        self.assertIs(w.monitor_splitter.widget(0), w.photodiode_plot.parentWidget())
+        self.assertIs(w.monitor_splitter.widget(1), w.monitor_plots[3].parentWidget())
+        self.assertIs(w.monitor_splitter.widget(2), w.monitor_plots[4].parentWidget())
+        self.assertFalse(any(w.monitor_splitter.widget(i).isHidden() for i in range(3)))
         self.assertEqual(w.acquisition.monitor_channels(), (3, 4))
         w.acquisition._scope_frame(4, Waveform([0.0, 0.1], 1e-6, metadata={"clipped": False}), "Punkt 1")
         self.assertEqual(list(w.monitor_curves[4].getData()[1]), [0.0, 0.1])
         w.monitor_enabled.setChecked(False)
         self.assertTrue(w.monitor_splitter.isHidden())
 
-    def test_t1_and_pulsed_gui_acquire_raw_export_and_reset_calibration(self):
+    def test_scope_average_arrows_select_hardware_counts_across_modes_and_channels(self):
+        from PySide6.QtWidgets import QAbstractSpinBox
+
+        w = self.window
+        w.cw_scope_scale.setValue(.05)
+        w.cw_scope_offset.setValue(.01)
+        for mode, field in enumerate(w.scope_averages_by_mode):
+            with self.subTest(mode=w.MODES[mode]):
+                w.set_mode(mode)
+                field.setValue(2048)
+                self.assertEqual([box.value() for box in w.monitor_averages], [2048] * 3)
+                arrow_box = w.monitor_averages[mode % 3]
+                self.assertEqual(arrow_box.buttonSymbols(), QAbstractSpinBox.ButtonSymbols.UpDownArrows)
+                arrow_box.stepUp()
+                arrow_box.stepUp()
+                self.assertEqual([box.value() for box in w.monitor_averages], [4096] * 3)
+                config = w.acquisition.config()
+                self.assertEqual(config.average_count if mode else config.scope_average_count, 4096)
+                self.assertEqual(config.scope_scale_v_div, .05)
+                self.assertEqual(config.scope_offset_v, .01)
+                arrow_box.stepDown()
+                self.assertEqual(field.value(), 2048)
+        w.set_mode(0)
+        w.cw_scope_averages.lineEdit().setText("61×")
+        w.cw_scope_averages.interpretText()
+        self.assertEqual(w.cw_scope_averages.value(), 2048)
+
+    def test_analysis_dialog_fits_measurements_and_window_icon_is_available(self):
+        import numpy as np
+        from nv_lab.core.fitting import MeasurementSeries
+        from nv_lab.ui.fit_dialog import FitDialog
+
+        self.assertFalse(self.window.windowIcon().isNull())
+        x = np.linspace(2.85e9, 2.89e9, 31)
+        y = 2 / (1 + ((x - 2.87e9) / 3e6) ** 2)
+        dialog = FitDialog(MeasurementSeries("CW_ODMR", x, y, "%"), "Test", self.window)
+        self.assertIsNotNone(dialog.fit)
+        self.assertGreater(dialog.fit.r_squared, .99)
+        dialog.close()
+
+    def test_secondary_y_axis_tracks_current_peak_and_signed_values(self):
+        w = self.window
+        curve = w.measurement_plot.plot()
+
+        def normalized(value):
+            low, high = w.measurement_plot.viewRange()[1]
+            start, end = w.normalized_axis.range
+            return start + (value - low) * (end - start) / (high - low)
+
+        w.set_measurement_data(curve, [1, 2], [0.02, 0.04])
+        self.assertAlmostEqual(normalized(0.02), 0.5)
+        self.assertAlmostEqual(normalized(0.04), 1.0)
+        w.set_measurement_data(curve, [1, 2, 3], [0.02, 0.04, 0.08])
+        self.assertAlmostEqual(normalized(0.04), 0.5)
+        self.assertAlmostEqual(normalized(0.08), 1.0)
+
+        signed = [-0.03, 0.01, 0.05]
+        w.set_measurement_data(curve, [1, 2, 3], signed)
+        self.assertEqual(list(curve.getData()[1]), signed)
+        self.assertAlmostEqual(normalized(-0.03), 0.0)
+        self.assertAlmostEqual(normalized(0.05), 1.0)
+        w.measurement_plot.setYRange(-0.03, 0.01, padding=0)
+        self.assertAlmostEqual(w.normalized_axis.range[1], 0.5)
+        w.set_measurement_data(curve, [1, 2, 3, 4], [*signed, 0.09])
+        self.assertAlmostEqual(w.measurement_plot.viewRange()[1][1], 0.03)
+        self.assertAlmostEqual(w.normalized_axis.range[1], 0.5)
+
+        w.set_measurement_data(curve, [1], [0])
+        self.assertAlmostEqual(normalized(0), 0.0)
+        w.set_mode(0)
+        self.assertEqual(w.measurement_plot.listDataItems(), [])
+        self.assertAlmostEqual(normalized(1), 1.0)
+
+    def test_t1_and_pulsed_gui_acquire_raw_export_and_edit_windows(self):
         from dataclasses import replace
         controller=self.setup_cw()
         for mode in (1,2,3):
@@ -261,17 +413,17 @@ class OfflineWindowTests(unittest.TestCase):
             self.assertEqual(controller.last_run.state,'COMPLETED',controller.last_run.error)
             self.assertEqual(len(controller.last_run.points),5)
             self.assertEqual(len(self.window.waveform_plot.listDataItems()),2)
+            self.assertEqual(list(self.window.photodiode_curve.getData()[1]),
+                             controller.last_run.points[-1].signal_trace.samples_v)
             files=list(controller.output_dir.glob('SIM_*.json'))
             self.assertEqual(len(files),mode)
             self.assertTrue(controller.last_run.document()['simulated'])
-        controller.pulse_template=replace(controller.pulse_template,timings_verified=True)
-        self.window.pi_duration.setValue(200)
-        self.assertFalse(controller.pulse_template.timings_verified)
         from nv_lab.ui.pulse_settings import PulseSettingsDialog
-        dialog=PulseSettingsDialog(replace(controller.config(),timings_verified=True),self.window)
-        self.assertTrue(dialog.verified.isChecked())
+        dialog=PulseSettingsDialog(controller.config(),self.window)
+        self.assertFalse(hasattr(dialog, 'verified'))
         dialog.fields['signal_start_ns'].setValue(.3)
-        self.assertFalse(dialog.verified.isChecked())
+        dialog.accept()
+        self.assertEqual(dialog.config.signal_start_ns, 300)
         dialog.close()
 
     def test_cw_gui_fault_injection_and_restart(self):
@@ -349,7 +501,38 @@ class OfflineWindowTests(unittest.TestCase):
             (path/"local_config.json").write_text(json.dumps({"station":data,"output_dir":folder}))
             with patch("nv_lab.ui.acquisition.Path.cwd", return_value=path):
                 controller._load_settings()
-            self.assertFalse(controller.station_config.wiring_verified)
+            self.assertTrue(controller.station_config.wiring_verified)
+
+    def test_station_pulse_calibration_keeps_cw_power_separate(self):
+        w = self.window
+        controller = w.acquisition
+        w.set_mode(0)
+        w.power.setValue(-25)
+        calibration = {'station': {'laser_active_high': False}, 'frequency_mhz': 2870,
+                       'power_dbm': -10, 'pi_ns': 150, 'pi2_ns': 75,
+                       'odmr_start_mhz': 2858, 'odmr_stop_mhz': 2884,
+                       'odmr_points': 27, 'odmr_averages': 128, 'odmr_readout_window_ns': [700, 2000],
+                       'odmr_near_readout': True,
+                       'rabi_start_ns': 15, 'rabi_stop_ns': 600, 'rabi_points': 40, 'rabi_averages': 128}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            (path/'kalibracja_impulsowa.json').write_text(json.dumps(calibration), encoding='utf-8')
+            with patch('nv_lab.ui.acquisition.Path.cwd', return_value=path):
+                controller._load_pulse_calibration()
+        self.assertEqual(controller.config().power_dbm, -25)
+        w.set_mode(1)
+        self.assertEqual(controller.config().signal_stop_ns, 2000)
+        self.assertEqual(controller.config().mw_delay_ns, 1950)
+        w.pulsed_pi.setValue(180)
+        self.assertEqual(controller.config().mw_delay_ns, 1920)
+        w.pulsed_pi.setValue(150)
+        w.set_mode(4)
+        self.assertEqual(controller.config().power_dbm, -10)
+        self.assertEqual(controller.config().stop, 600)
+        w.set_mode(3)
+        self.assertEqual((controller.config().pi_ns, controller.config().pi2_ns), (150, 75))
+        w.set_mode(0)
+        self.assertEqual(controller.config().power_dbm, -25)
 
     def test_demo_sweep_export_is_labelled_and_never_launches_visa(self):
         demo = self.make_demo()

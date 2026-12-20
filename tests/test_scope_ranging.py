@@ -11,7 +11,7 @@ class ScopeRangingTests(unittest.TestCase):
         for second in ('0,"No error"', '-410,"Query INTERRUPTED"', '-222,"Data out of range"'):
             with self.subTest(second=second):
                 resource = Mock()
-                resource.query.side_effect = ['-410,"Query INTERRUPTED"', second, "1", "0.8", "0", "1"]
+                resource.query.side_effect = ['-410,"Query INTERRUPTED"', second, "1", "0.8", "0.1", "0", "1"]
                 scope = InfiniiVisionScope(resource, 2)
                 if second.startswith("0"):
                     scope.configure(1000)

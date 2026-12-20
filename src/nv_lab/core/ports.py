@@ -3,6 +3,11 @@ from typing import Protocol
 from nv_lab.core.sequences import CompiledSequence
 from nv_lab.core.odmr import StationConfig, Waveform
 
+
+class PulsedAcquisitionIncomplete(RuntimeError):
+    """The oscilloscope did not capture a complete, fresh triggered average."""
+
+
 class PulseBackend(Protocol):
     def upload(self, sequence: CompiledSequence) -> None: ...
     def start(self, repetitions: int) -> None: ...

@@ -7,18 +7,22 @@ from pathlib import Path
 from threading import Event
 
 from PySide6.QtCore import QObject, QThread, QTimer, Signal, Slot, Qt
-from PySide6.QtWidgets import QFileDialog
+from PySide6.QtWidgets import QFileDialog, QMessageBox
 import pyqtgraph as pg
 
 from nv_lab.core.odmr import CWConfig, StationConfig
-from nv_lab.core.pulsed import PulsedConfig, PulsedPoint, compile_pulsed
+from nv_lab.core.fitting import measurement_labels, measurement_series
+from nv_lab.core.pulsed import FIXED_DARK_MODES, PulsedConfig, PulsedPoint, compile_pulsed
 from nv_lab.experiments.pulsed import run_pulsed
 from nv_lab.ui.pulse_settings import PulseSettingsDialog
+from nv_lab.ui.fit_dialog import FitDialog
 from nv_lab.experiments.cw_odmr import run_cw
 from nv_lab.experiments.storage import RunJournal, save_csv, save_run
+from nv_lab.hardware.hmp4040 import CoilSettings
 from nv_lab.hardware.simulators import SimStation
 from nv_lab.ui.live_scope import LiveScopeWorker
-from nv_lab.ui.settings import SettingsDialog
+from nv_lab.ui.magnetics import MagneticsPanel
+from nv_lab.ui.settings import SettingsPanel
 
 logger = logging.getLogger(__name__)
 
@@ -31,12 +35,13 @@ class AcquisitionWorker(QThread):
     scope_frame = Signal(int, object, str)
     failed = Signal(str)
 
-    def __init__(self, config, station_config, simulated, output_dir, parent=None, *, monitor_channels=()):
+    def __init__(self, config, station_config, simulated, output_dir, parent=None, *, monitor_channels=(), coil_snapshot=None):
         super().__init__(parent)
         self.config, self.station_config = config, station_config
         self.simulated, self.output_dir = simulated, Path(output_dir)
         self.stop_requested = Event()
         self.monitor_channels = () if simulated else tuple(monitor_channels)
+        self.coil_snapshot = coil_snapshot
 
     def run(self):
         journal = None
@@ -50,6 +55,7 @@ class AcquisitionWorker(QThread):
 
             def started(run):
                 nonlocal journal, base
+                run.coil_snapshot = self.coil_snapshot
                 stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
                 mode = getattr(self.config, 'mode', 'CW')
                 base = self.output_dir / f"{'SIM' if self.simulated else 'HW'}_{mode}_{stamp}_{run.run_id[:8]}"
@@ -111,6 +117,7 @@ class CWController(QObject):
         super().__init__(window)
         self.window = window
         self.station_config = StationConfig()
+        self.coil_settings = CoilSettings()
         self.output_dir = Path.cwd() / "runs"
         self.worker = None
         self.live_scope = None
@@ -121,8 +128,22 @@ class CWController(QObject):
         self.curve = None
         self.pulse_template = PulsedConfig()
         self.fixed_dark_templates = {1: PulsedConfig(mode="PULSED_ODMR"), 4: PulsedConfig(mode="RABI")}
+        self.odmr_near_readout = False
         self._environment_index = 0
+        self._pulsed_mode = False
+        self._cw_power = window.power.value()
+        self._pulsed_power = None
         self._load_settings()
+        self._load_pulse_calibration()
+        window.magnetics = MagneticsPanel(self.station_config, self.coil_settings, self.simulated, self.output_dir)
+        window.workspace_tabs.addTab(window.magnetics, "Magnetyka")
+        window.settings_panel = SettingsPanel(self.station_config, self.output_dir, self.coil_settings)
+        window.workspace_tabs.addTab(window.settings_panel, "Ustawienia")
+        window.settings_button = window.settings_panel.save_button
+        window.settings_panel.saved.connect(self.apply_settings)
+        window.settings_panel.cancelled.connect(lambda: window.workspace_tabs.setCurrentIndex(0))
+        window.magnetics.coils.settings_changed.connect(self.coil_settings_changed)
+        window.magnetics.coils.busy_changed.connect(self.coil_busy_changed)
         window.environment.currentIndexChanged.connect(self.environment_changed)
         window.start_button.clicked.connect(self.start)
         window.stop_button.clicked.connect(self.stop)
@@ -130,9 +151,9 @@ class CWController(QObject):
         window.live_scope_ramp.clicked.connect(lambda: self.start_live_scope(ramp=True))
         window.live_scope_stop.clicked.connect(self.stop_live_scope)
         window.save_button.clicked.connect(self.save)
-        window.settings_button.clicked.connect(self.settings)
+        window.fit_last_action.triggered.connect(self.fit_last_run)
+        window.fit_file_action.triggered.connect(self.fit_file)
         window.pulse_settings_button.clicked.connect(self.pulse_settings)
-        window.pulse_verified.toggled.connect(self.set_calibration_verified)
         window.monitor_enabled.toggled.connect(self.update_scope_view)
         window.reference.setChecked(True)
         window.reference.setEnabled(False)
@@ -141,19 +162,9 @@ class CWController(QObject):
                       window.echo_pi,window.echo_pi2,window.echo_start,window.echo_stop,
                       window.rabi_start, window.rabi_stop, window.rabi_points, window.rabi_averages,
                       *window.odmr_ranges[1]):
-            field.valueChanged.connect(self.invalidate_calibration)
-        window.power.valueChanged.connect(self.invalidate_calibration)
-        window.frequency.valueChanged.connect(self.invalidate_calibration)
-        window.active_high.toggled.connect(self.invalidate_calibration)
+            field.valueChanged.connect(window.invalidate_preview)
         window.settings_button.setToolTip("Połączenia, kanały, I/Q, katalog danych i symulowane awarie.")
         self.environment_changed()
-
-    def invalidate_calibration(self,*_args):
-        self.window.pulse_verified.setChecked(False)
-        self.set_calibration_verified(False)
-
-    def set_calibration_verified(self, verified):
-        self.pulse_template = replace(self.pulse_template, timings_verified=verified)
 
     def monitor_channels(self):
         if self.simulated or not self.window.monitor_enabled.isChecked():
@@ -164,10 +175,9 @@ class CWController(QObject):
     def update_scope_view(self, *_args):
         w = self.window
         channels = self.monitor_channels()
-        w.monitor_enabled.setVisible(not self.simulated)
-        for channel, plot in w.monitor_plots.items():
-            plot.setVisible(channel in channels)
-        w.monitor_splitter.setVisible(bool(channels))
+        for channel in w.monitor_plots:
+            w.monitor_panels[channel].setVisible(channel in channels)
+        w.monitor_splitter.setVisible(w.monitor_enabled.isChecked())
 
     @property
     def simulated(self):
@@ -179,31 +189,106 @@ class CWController(QObject):
             return
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            # Verification is never reused across application sessions.
-            candidate = replace(StationConfig(**data["station"]), wiring_verified=False)
+            candidate = StationConfig(**data["station"])
             candidate.validate()
             directory = Path(data["output_dir"]).expanduser().resolve()
             self.station_config, self.output_dir = candidate, directory
         except Exception as exc:
             logger.warning("Nie wczytano local_config.json: %s", exc)
-
-    def settings(self):
-        if self.worker is not None or self.window.console.busy:
-            return
-        dialog = SettingsDialog(self.station_config, self.output_dir, self.window)
-        if dialog.exec():
-            self.station_config, self.output_dir = dialog.config, dialog.output_dir
-            self.invalidate_calibration()
+        else:
             try:
-                Path("local_config.json").write_text(json.dumps({"station": asdict(self.station_config),
-                    "output_dir": str(self.output_dir)}, ensure_ascii=False, indent=2), encoding="utf-8")
-            except OSError as exc:
-                logger.warning("Ustawienia przyjęto w pamięci, zapis nieudany: %s", exc)
-            self.environment_changed()
+                self.coil_settings = CoilSettings(**data.get("magnetics", {}))
+            except (TypeError, ValueError) as exc:
+                logger.warning("Nie wczytano ustawień HMP4040: %s", exc)
+
+    def _load_pulse_calibration(self):
+        path = Path.cwd() / 'kalibracja_impulsowa.json'
+        if not path.exists():
+            return
+        w = self.window
+        try:
+            data = json.loads(path.read_text(encoding='utf-8-sig'))
+            if any(getattr(self.station_config, key) != value for key, value in data['station'].items()):
+                raise ValueError('Kalibracja dotyczy innego mapowania stanowiska.')
+            low, high = w.odmr_ranges[1]
+            settings = ((w.frequency, 'frequency_mhz'), (w.power, 'power_dbm'),
+                        (w.pulsed_pi, 'pi_ns'), (w.pi_duration, 'pi_ns'),
+                        (w.echo_pi, 'pi_ns'), (w.echo_pi2, 'pi2_ns'),
+                        (low, 'odmr_start_mhz'), (high, 'odmr_stop_mhz'),
+                        (w.pulsed_points, 'odmr_points'), (w.pulsed_averages, 'odmr_averages'),
+                        (w.rabi_start, 'rabi_start_ns'), (w.rabi_stop, 'rabi_stop_ns'),
+                        (w.rabi_points, 'rabi_points'), (w.rabi_averages, 'rabi_averages'))
+            optional = ((w.tau_start, 't1_start_us'), (w.tau_stop, 't1_stop_us'), (w.points, 't1_points'),
+                        (w.averages, 't1_averages'), (w.echo_start, 't2_start_us'), (w.echo_stop, 't2_stop_us'),
+                        (w.echo_points, 't2_points'), (w.echo_averages, 't2_averages'))
+            settings += tuple((control, key) for control, key in optional if key in data)
+            if any(not control.minimum() <= data[key] <= control.maximum() for control, key in settings):
+                raise ValueError('Wartości kalibracji wychodzą poza zakres ustawień GUI.')
+            template = self.fixed_dark_templates[1]
+            start, end = data.get('odmr_readout_window_ns', (template.signal_start_ns, template.signal_stop_ns))
+            template = replace(template, start=data['odmr_start_mhz']*1e6, stop=data['odmr_stop_mhz']*1e6,
+                               pi_ns=data['pi_ns'], signal_start_ns=start, signal_stop_ns=end)
+            near = data.get('odmr_near_readout', False)
+            if type(near) is not bool:
+                raise ValueError('Nieprawidłowy parametr odmr_near_readout.')
+            if near:
+                template = template.with_mw_near_readout()
+            template.validate()
+            rabi = self.fixed_dark_templates[4]
+            start, end = data.get('rabi_readout_window_ns', (rabi.signal_start_ns, rabi.signal_stop_ns))
+            rabi = replace(rabi, start=data['rabi_start_ns'], stop=data['rabi_stop_ns'],
+                           points=data['rabi_points'], average_count=data['rabi_averages'],
+                           signal_start_ns=start, signal_stop_ns=end)
+            rabi.validate()
+            relaxation = self.pulse_template
+            start, end = data.get('relaxation_readout_window_ns', (relaxation.signal_start_ns, relaxation.signal_stop_ns))
+            relaxation = replace(relaxation, signal_start_ns=start, signal_stop_ns=end)
+            relaxation.validate()
+            for control, key in settings:
+                if control is not w.power:
+                    control.setValue(data[key])
+            self._pulsed_power = data['power_dbm']
+            self.fixed_dark_templates[1] = template
+            self.fixed_dark_templates[4] = rabi
+            self.pulse_template = relaxation
+            self.odmr_near_readout = near
+            logger.info('Kalibracja impulsowa: %g MHz, %g dBm, π = %g ns i π/2 = %g ns.',
+                        data['frequency_mhz'], data['power_dbm'], data['pi_ns'], data['pi2_ns'])
+        except (OSError, ValueError, AttributeError, KeyError, TypeError) as exc:
+            logger.warning('Nie wczytano kalibracji impulsowej: %s', exc)
+
+    def _save_settings(self):
+        document = {"station": asdict(self.station_config), "output_dir": str(self.output_dir),
+                    "magnetics": asdict(self.coil_settings)}
+        path = Path("local_config.json")
+        temporary = path.with_suffix(".json.tmp")
+        try:
+            temporary.write_text(json.dumps(document, ensure_ascii=False, indent=2), encoding="utf-8")
+            temporary.replace(path)
+        except OSError as exc:
+            logger.warning("Ustawienia przyjęto w pamięci, zapis nieudany: %s", exc)
+
+    def apply_settings(self, config, directory, coils):
+        w = self.window
+        if self.worker is not None or self.live_scope is not None or w.console.busy or w.magnetics.busy:
+            logger.warning("Zakończ bieżącą operację przed zapisaniem ustawień.")
+            return
+        self.station_config, self.output_dir, self.coil_settings = config, directory, coils
+        self._save_settings()
+        self.environment_changed()
+        logger.info("Zapisano ustawienia stanowiska i cewek.")
+
+    def coil_settings_changed(self, settings):
+        self.coil_settings = settings
+        self.window.settings_panel.load_coils(settings)
+        self._save_settings()
+
+    def coil_busy_changed(self, busy):
+        self.window.settings_button.setEnabled(not busy and self.worker is None and self.live_scope is None)
 
     def environment_changed(self, *_args):
         w = self.window
-        if w.console.busy or self.worker is not None:
+        if w.console.busy or self.worker is not None or self.live_scope is not None or w.magnetics.busy:
             w.environment.blockSignals(True)
             w.environment.setCurrentIndex(self._environment_index)
             w.environment.blockSignals(False)
@@ -217,6 +302,8 @@ class CWController(QObject):
         w.active_high.setChecked(self.station_config.laser_active_high)
         w.console.scope_channel=self.station_config.scope_channel
         w.live_scope_channel.setCurrentIndex(w.live_scope_channel.findData(self.station_config.scope_channel))
+        w.set_monitor_title(None, f"CH{self.station_config.scope_channel} · Fotodioda")
+        w.photodiode_curve.setData([], [])
         w.help_panel.set_station_config(self.station_config,self.simulated)
         w.console.simulation_provider = self.simulation_diagnostic if self.simulated else None
         if self.simulated:
@@ -228,9 +315,10 @@ class CWController(QObject):
             w.console.sg_address.setText(self.station_config.sg_address)
             w.console.scope_address.setText(self.station_config.scope_address)
             w.console.backend.setCurrentIndex(0 if self.station_config.backend else 1)
-            w.notice.setText("SPRZĘT · Sprawdź mapowanie, skale i czasy przed START. Pomiary impulsowe: trigger z Pulse Streamera.")
+            w.notice.setText("SPRZĘT · W pomiarach impulsowych wyzwalanie z Pulse Streamera.")
             w.notice.setStyleSheet("background:#e7f1ff; color:#183b6b; padding:9px;")
         w.console._set_busy(False)
+        w.magnetics.configure(self.station_config, self.coil_settings, self.simulated, self.output_dir)
         self.update_scope_view()
         self.mode_changed()
 
@@ -249,16 +337,38 @@ class CWController(QObject):
     def mode_changed(self):
         if self.worker is not None:
             return
-        self.invalidate_calibration()
         w = self.window
         enabled = w.mode_fields.currentIndex() == 0
+        pulsed = not enabled
+        if self._pulsed_power is not None and pulsed != self._pulsed_mode:
+            if pulsed:
+                self._cw_power = w.power.value()
+                w.power.setValue(self._pulsed_power)
+            else:
+                self._pulsed_power = w.power.value()
+                w.power.setValue(self._cw_power)
+        self._pulsed_mode = pulsed
         w.start_button.setEnabled(True)
         w.frequency.setEnabled(w.mode_fields.currentIndex() >= 2)
         w.stop_button.setEnabled(False)
         w.save_button.setEnabled(self.last_run is not None)
-        w.measurement_plot.clear()
+        w.clear_measurement()
         w.measurement_plot.setTitle(f"{w.MODES[w.mode_fields.currentIndex()]} — wybierz START")
-        w.start_button.setToolTip("Rozpocznij pomiar w wybranym środowisku; czasy impulsowe wymagają kalibracji.")
+        config = self.config(validate=False)
+        x_axis, y_axis = measurement_labels(getattr(config, "mode", "CW_ODMR"),
+                                            referenced=getattr(config, "reference", True))
+        w.measurement_plot.setLabel("bottom", x_axis[0], units=x_axis[1])
+        w.measurement_plot.setLabel("left", y_axis[0], units=y_axis[1])
+        if isinstance(config, PulsedConfig):
+            factor = 1 if config.mode == "PULSED_ODMR" else 1e-9
+            start, end = config.start * factor, config.stop * factor
+        else:
+            start, end = config.start_hz, config.stop_hz
+        if start < end:
+            w.measurement_plot.setXRange(start, end, padding=.02)
+        w.metrics.setText(f"{w.MODES[w.mode_fields.currentIndex()]} · Wybierz zakres pomiaru i naciśnij START.")
+        w.feedback.setText("Gotowy do pomiaru na symulatorze." if self.simulated else "Gotowy do pomiaru na stanowisku.")
+        w.start_button.setToolTip("Rozpocznij pomiar w wybranym środowisku.")
         w.status.setText(f"{'SYMULATOR' if self.simulated else 'SPRZĘT'} · GOTOWY DO KONFIGURACJI | "
                         f"laser D{self.station_config.laser_channel} ON="
                         f"{'HIGH' if self.station_config.laser_active_high else 'LOW'} | stan wyjść: nieodczytany")
@@ -268,16 +378,24 @@ class CWController(QObject):
         for item in (w.mode_fields, w.power, w.frequency, w.environment, w.settings_button,
                      *w.mode_buttons, w.console.sg_button, w.console.scope_button,
                      w.console.discover_button, w.console.backend, w.console.sg_address, w.console.scope_address,
-                     w.pulse_settings_button,w.console.scale_button):
+                     w.pulse_settings_button,w.console.scale_button, w.cw_scope_manual, w.scope_range_button,
+                     *w.monitor_averages):
             item.setEnabled(not locked)
         if self.simulated:
             for item in (w.console.sg_address, w.console.scope_address, w.console.backend):
                 item.setEnabled(False)
         w.start_button.setEnabled(not locked)
+        w.settings_panel.setEnabled(not locked)
+        w.settings_button.setEnabled(not locked and not w.magnetics.busy)
+        w.workspace_tabs.setTabEnabled(2, not locked)
+        w.magnetics.set_measurement_running(locked)
         w.scan_menu.setEnabled(not locked)
+        w.analysis_menu.setEnabled(not locked)
+        w.fit_last_action.setEnabled(not locked and self.last_run is not None and bool(self.last_run.points))
+        for field in (w.cw_scope_scale, w.cw_scope_offset):
+            field.setEnabled(not locked and w.cw_scope_manual.isChecked())
         w.live_scope_start.setEnabled(not locked)
         w.monitor_enabled.setEnabled(not locked)
-        w.pulse_verified.setEnabled(not locked)
         w.live_scope_channel.setEnabled(not locked)
         w.live_scope_vertical.setEnabled(not locked and not self.simulated)
         w.live_scope_ramp_panel.setEnabled(not locked and not self.simulated)
@@ -288,7 +406,7 @@ class CWController(QObject):
 
     def start_live_scope(self, *, ramp=False):
         w = self.window
-        if self.worker is not None or self.live_scope is not None or w.console.busy:
+        if self.worker is not None or self.live_scope is not None or w.console.busy or w.magnetics.busy:
             w.live_scope_status.setText("Zakończ bieżący pomiar lub test urządzenia.")
             return
         if ramp and self.simulated:
@@ -327,7 +445,7 @@ class CWController(QObject):
         ramp_power = w.power.value() if ramp and w.live_scope_ramp_rf.isChecked() else None
         self.live_scope = LiveScopeWorker(config, self.simulated, w.cw_samples.value(), self,
                                           vertical=vertical, ramp_rate=ramp_rate, ramp_power=ramp_power,
-                                          average_count=w.cw_scope_averages.currentData() if channel == 2 else 1)
+                                          average_count=w.cw_scope_averages.value() if channel == 2 else 1)
         self.live_scope.frame.connect(self._live_scope_frame)
         self.live_scope.failed.connect(self._live_scope_failed)
         self.live_scope.finished.connect(self._live_scope_finished)
@@ -377,74 +495,67 @@ class CWController(QObject):
         if self.closing:
             QTimer.singleShot(0, self.window.close)
 
-    def config(self):
+    def config(self, *, validate=True):
         w = self.window
         mode = w.mode_fields.currentIndex()
+        vertical = {"scope_scale_v_div": w.cw_scope_scale.value() if w.cw_scope_manual.isChecked() else None,
+                    "scope_offset_v": w.cw_scope_offset.value()}
         if mode:
             low, high = w.odmr_ranges[1]
             if mode == 1:
                 config = replace(self.fixed_dark_templates[mode], start=low.value()*1e6, stop=high.value()*1e6,
                     points=w.pulsed_points.value(), average_count=w.pulsed_averages.value(),
-                    pi_ns=round(w.pulsed_pi.value()), power_dbm=w.power.value(),
-                    timings_verified=self.pulse_template.timings_verified)
-                config.validate()
-                return config
-            if mode == 4:
+                    pi_ns=round(w.pulsed_pi.value()), power_dbm=w.power.value(), **vertical)
+                if self.odmr_near_readout and validate:
+                    config = config.with_mw_near_readout()
+            elif mode == 4:
                 config = replace(self.fixed_dark_templates[mode], start=round(w.rabi_start.value()),
                     stop=round(w.rabi_stop.value()), points=w.rabi_points.value(),
                     average_count=w.rabi_averages.value(), frequency_hz=w.frequency.value()*1e6,
-                    power_dbm=w.power.value(), timings_verified=self.pulse_template.timings_verified)
-                config.validate()
-                return config
-            if mode==3:
+                    power_dbm=w.power.value(), **vertical)
+            elif mode==3:
                 config=replace(self.pulse_template,mode="T2",start=round(w.echo_start.value()*1000),
                     stop=round(w.echo_stop.value()*1000),points=w.echo_points.value(),
                     average_count=w.echo_averages.value(),pi_ns=round(w.echo_pi.value()),pi2_ns=round(w.echo_pi2.value()),
                     frequency_hz=w.frequency.value()*1e6,power_dbm=w.power.value(),
                     initialization_ns=round(w.initialization.value()*1000),readout_ns=round(w.readout.value()*1000),
-                    guard_ns=round(w.delay.value()),trigger_ns=round(w.trigger.value()))
-                config.validate()
-                return config
-            config = replace(self.pulse_template, mode="T1",
-                start=round(w.tau_start.value()*1000), stop=round(w.tau_stop.value()*1000),
-                points=w.points.value(), average_count=w.averages.value(),
-                pi_ns=round(w.pi_duration.value()),
-                frequency_hz=w.frequency.value()*1e6, power_dbm=w.power.value(),
-                initialization_ns=round(w.initialization.value()*1000),
-                readout_ns=round(w.readout.value()*1000),guard_ns=round(w.delay.value()),
-                trigger_ns=round(w.trigger.value()))
-            config.validate()
-            return config
-        low, high = w.odmr_ranges[0]
-        config = CWConfig(low.value() * 1e6, high.value() * 1e6, w.cw_points.value(),
+                    guard_ns=round(w.delay.value()),trigger_ns=round(w.trigger.value()), **vertical)
+            else:
+                config = replace(self.pulse_template, mode="T1",
+                    start=round(w.tau_start.value()*1000), stop=round(w.tau_stop.value()*1000),
+                    points=w.points.value(), average_count=w.averages.value(),
+                    pi_ns=round(w.pi_duration.value()),
+                    frequency_hz=w.frequency.value()*1e6, power_dbm=w.power.value(),
+                    initialization_ns=round(w.initialization.value()*1000),
+                    readout_ns=round(w.readout.value()*1000),guard_ns=round(w.delay.value()),
+                    trigger_ns=round(w.trigger.value()), **vertical)
+        else:
+            low, high = w.odmr_ranges[0]
+            config = CWConfig(low.value() * 1e6, high.value() * 1e6, w.cw_points.value(),
                           w.power.value(), w.cw_averages.value(), w.cw_settling.value() / 1000,
                           w.cw_samples.value(), w.cw_reference.isChecked(),
-                          scope_scale_v_div=w.cw_scope_scale.value() if w.cw_scope_manual.isChecked() else None,
-                          scope_offset_v=w.cw_scope_offset.value(),
-                          scope_average_count=w.cw_scope_averages.currentData())
-        config.validate()
+                          scope_average_count=w.cw_scope_averages.value(), **vertical)
+        if validate:
+            config.validate()
         return config
 
     def start(self):
         w = self.window
         if self.worker is not None or self.live_scope is not None:
             return
-        if w.console.busy:
-            logger.warning("Najpierw zakończ test diagnostyczny.")
+        if w.console.busy or w.magnetics.busy:
+            logger.warning("Najpierw zakończ test diagnostyczny lub odczyt zasilacza.")
             return
         try:
             config = self.config()
             if isinstance(config,PulsedConfig):
-                same_polarity=self.station_config.laser_active_high==w.active_high.isChecked()
-                self.station_config=replace(self.station_config,laser_active_high=w.active_high.isChecked(),
-                    wiring_verified=self.station_config.wiring_verified and same_polarity)
-                if not self.simulated and not config.timings_verified:
-                    w.pulse_verified.setFocus()
-                    raise ValueError("Sprawdź kalibrację na stanowisku i zaznacz „Czasy i okna sprawdzone” obok START.")
+                self.station_config=replace(self.station_config,laser_active_high=w.active_high.isChecked())
+                config = replace(config, timings_verified=not self.simulated)
             if not self.simulated:
                 self.station_config = replace(self.station_config,
                     sg_address=w.console.sg_address.text().strip(),
-                    scope_address=w.console.scope_address.text().strip(), backend=w.console.backend.currentData())
+                    scope_address=w.console.scope_address.text().strip(), backend=w.console.backend.currentData(),
+                    wiring_verified=True)
             self.station_config.validate(self.simulated)
         except ValueError as exc:
             w.feedback.setText(str(exc))
@@ -452,23 +563,15 @@ class CWController(QObject):
             return
         self.last_run, self.points = None, []
         plot = w.measurement_plot
-        plot.clear()
+        w.clear_measurement()
         label = "SYMULACJA" if self.simulated else "SPRZĘT"
         pulsed=isinstance(config,PulsedConfig)
-        mode=getattr(config,"mode","CW ODMR")
-        plot.setTitle(f"{mode} · {label}", color="#24395b")
-        plot.setLabel("bottom", "Częstotliwość", units="Hz")
+        mode=getattr(config,"mode","CW_ODMR")
+        plot.setTitle(f"{w.MODES[w.mode_fields.currentIndex()]} · {label}", color="#24395b")
+        x_axis, y_axis = measurement_labels(mode, referenced=getattr(config, "reference", True))
+        plot.setLabel("bottom", x_axis[0], units=x_axis[1])
         plot.getAxis("bottom").enableAutoSIPrefix(True)
-        if pulsed:
-            axis = {"T2": "Czas t = 2τ", "T1": "Czas τ", "RABI": "Szerokość impulsu MW"}
-            plot.setLabel("bottom", axis.get(mode, "Częstotliwość"),
-                units="Hz" if mode=="PULSED_ODMR" else "s")
-            contrast = {"T2": "Różnica faz 180° − 0°", "RABI": "Różnica: bez impulsu − z impulsem"}
-            plot.setLabel("left", contrast.get(mode, "Różnica znormalizowana: bez π − z π"), units="")
-        else:
-            plot.setLabel("left", "Kontrast (OFF−ON)/OFF" if config.reference else "Sygnał RF ON",
-                          units="%" if config.reference else "V")
-        plot.enableAutoRange(axis="y", enable=True)
+        plot.setLabel("left", y_axis[0], units=y_axis[1])
         if pulsed:
             factor=1 if mode=="PULSED_ODMR" else 1e-9
             plot.setXRange(config.start*factor,config.stop*factor,padding=0.02)
@@ -481,11 +584,12 @@ class CWController(QObject):
         w.progress.setValue(0)
         w.metrics.setText("Oczekiwanie na pierwszy odczyt…")
         self._lock(True)
-        for channel, plot in w.monitor_plots.items():
+        self._scope_frame(self.station_config.scope_channel, None, "Oczekiwanie na pierwszy odczyt")
+        for channel in w.monitor_plots:
             w.monitor_curves[channel].setData([], [])
-            plot.setTitle(f"{w.MONITOR_LABELS[channel]} — oczekiwanie na pierwszy punkt")
+            w.set_monitor_title(channel, w.MONITOR_LABELS[channel], "Oczekiwanie na pierwszy punkt")
         self.worker = AcquisitionWorker(config, self.station_config, self.simulated, self.output_dir,
-                                        self, monitor_channels=self.monitor_channels())
+                                        self, monitor_channels=self.monitor_channels(), coil_snapshot=w.magnetics.snapshot())
         self.worker.point.connect(self._point)
         self.worker.status.connect(self._status)
         self.worker.result.connect(self._result)
@@ -498,15 +602,22 @@ class CWController(QObject):
     @Slot(int, object, str)
     def _scope_frame(self, channel, trace, status):
         w = self.window
-        curve = w.monitor_curves[channel]
+        if channel == self.station_config.scope_channel:
+            curve = w.photodiode_curve
+            label = f"CH{channel} · Fotodioda"
+            label_channel = None
+        else:
+            curve = w.monitor_curves[channel]
+            label = w.MONITOR_LABELS[channel]
+            label_channel = channel
         if trace is None:
             curve.setData([], [])
         else:
             samples = trace.samples_v
             curve.setData([trace.t0_s + i * trace.dt_s for i in range(len(samples))], samples)
-            if trace.metadata["clipped"]:
+            if trace.metadata.get("clipped"):
                 status += " · obcięty przebieg"
-        w.monitor_plots[channel].setTitle(f"{w.MONITOR_LABELS[channel]} — {status}")
+        w.set_monitor_title(label_channel, label, status)
 
     def _status(self, text):
         self.window.status.setText(f"{'SYMULATOR' if self.simulated else 'SPRZĘT'} · {text}")
@@ -518,27 +629,30 @@ class CWController(QObject):
     def _point(self, point):
         self.points.append(point)
         w = self.window
+        trace = point.signal_trace if isinstance(point, PulsedPoint) else point.rf_on[-1]
+        self._scope_frame(self.station_config.scope_channel, trace, f"Punkt {point.index + 1}")
+        series = measurement_series(self.worker.config, self.points)
+        w.set_measurement_data(self.curve, series.x, series.y)
         if isinstance(point,PulsedPoint):
-            factor=1 if self.worker.config.mode=="PULSED_ODMR" else 1e-9
-            self.curve.setData([p.x*factor for p in self.points],[p.difference for p in self.points])
             w.progress.setValue(len(self.points))
-            ref_label, signal_label = {"T2": ("180°", "0°"), "RABI": ("bez impulsu", "z impulsem MW")}.get(
+            ref_label, signal_label = {"T2": ("180°", "0°"), "RABI": ("bez MW (referencja)", "z MW")}.get(
                 self.worker.config.mode, ("bez π", "z π")
             )
-            w.metrics.setText(f"{ref_label}: {point.reference_ratio:.5f} | {signal_label}: {point.signal_ratio:.5f} | Δ: {point.difference:.5f}")
+            contrast = point.contrast
+            measured = (f"Kontrast {100*contrast:.3f}%" if contrast is not None else "Brak poprawnej referencji") \
+                if self.worker.config.mode in FIXED_DARK_MODES else f"Δ: {point.difference:.5f}"
+            w.metrics.setText(f"{ref_label}: {point.reference_ratio:.5f} | {signal_label}: {point.signal_ratio:.5f} | {measured}")
             w.waveform_plot.clear()
             for name,t,color in ((ref_label,point.reference_trace,"#22a078"),(signal_label,point.signal_trace,"#2468d9")):
                 w.waveform_plot.plot([t.t0_s+i*t.dt_s for i in range(len(t.samples_v))],t.samples_v,
                     name=name,pen=pg.mkPen(color,width=1))
             cfg=self.worker.config
-            for a,b,color in ((cfg.baseline_start_ns,cfg.baseline_stop_ns,(150,150,150,40)),
-                (cfg.trigger_lead_ns+cfg.signal_start_ns,cfg.trigger_lead_ns+cfg.signal_stop_ns,(30,90,220,45)),
-                (cfg.trigger_lead_ns+cfg.reference_start_ns,cfg.trigger_lead_ns+cfg.reference_stop_ns,(30,190,90,45))):
+            colors = {'baseline': (150,150,150,40), 'signal': (30,90,220,45), 'reference': (30,190,90,45)}
+            for name,(a,b) in cfg.integration_windows_ns().items():
+                color = colors[name]
                 w.waveform_plot.addItem(pg.LinearRegionItem([a*1e-9,b*1e-9],movable=False,brush=color))
             w.feedback.setText(f"{len(self.points)}/{w.progress.maximum()} · tło / sygnał / referencja zaznaczone na przebiegu.")
             return
-        self.curve.setData([p.frequency_hz for p in self.points],
-                           [100 * p.contrast if p.contrast is not None else p.signal_v for p in self.points])
         w.progress.setValue(len(self.points))
         w.metrics.setText(f"{point.frequency_hz/1e6:.3f} MHz  |  RF ON {point.signal_v*1000:.3f} mV  |  "
                          + (f"RF OFF {point.reference_v*1000:.3f} mV  |  kontrast {point.contrast*100:.3f}%"
@@ -553,6 +667,7 @@ class CWController(QObject):
 
     def _result(self, result):
         self.last_run = result
+        self.window.magnetics.accept_run(result)
         self.window.help_panel.run_result(result)
         if result.storage_errors:
             self.window.feedback.setText("AUTOZAPIS NIEPEŁNY: " + "; ".join(result.storage_errors)
@@ -584,23 +699,24 @@ class CWController(QObject):
         if self.worker is not None:
             return
         try:
-            config=self.config()
+            config=self.config(validate=False)
         except ValueError as exc:
             self.window.feedback.setText(str(exc))
             return
-        dialog=PulseSettingsDialog(config,self.window)
+        dialog=PulseSettingsDialog(config,self.window,near_readout=self.odmr_near_readout)
         if dialog.exec():
             w=self.window
             mode = w.mode_fields.currentIndex()
             if mode in self.fixed_dark_templates:
                 self.fixed_dark_templates[mode] = dialog.config
+                if mode == 1:
+                    self.odmr_near_readout = dialog.near_readout.isChecked()
             else:
                 w.initialization.setValue(dialog.config.initialization_ns/1000)
                 w.readout.setValue(dialog.config.readout_ns/1000)
                 w.trigger.setValue(dialog.config.trigger_ns)
                 w.delay.setValue(dialog.config.guard_ns)
                 self.pulse_template=dialog.config
-            w.pulse_verified.setChecked(dialog.config.timings_verified)
             self.preview_pulsed()
 
     def preview_pulsed(self):
@@ -615,36 +731,45 @@ class CWController(QObject):
             return
         w.last_sequences=sequences
         w.sequence_autoscale_button.setEnabled(True)
+        w.sequence_mw_button.setEnabled(True)
+        w.sequence_readout_button.setEnabled(True)
         tracks=(("Laser TTL","laser","#27935a"),("MW","mw_gate","#297bc1"),
-                ("Trigger","scope_trigger","#be7630"),("I [0…0,5 V]","iq_i","#8b66b1"))
+                ("Trigger","scope_trigger","#be7630"),("I (A0)","iq_i","#482369"))
         ticks=[]
         for index,(name,key,color) in enumerate(tracks):
             offset=(len(tracks)-index-1)*2
+            scale = 2 if key == 'iq_i' else 1
             xs=[];ys=[];cursor=0
             for duration,level in sequences[0].channels[key]:
-                xs.extend((cursor/1000,(cursor+duration)/1000));ys.extend((offset+level,offset+level))
+                xs.extend((cursor/1000,(cursor+duration)/1000));ys.extend((offset+scale*level,offset+scale*level))
                 cursor+=duration
-            w.sequence_plot.plot(xs,ys,pen=pg.mkPen(color,width=2))
-            ticks.append((offset+.5,name))
+            w.sequence_plot.plot(xs,ys,pen=pg.mkPen(color,width=3 if key == 'iq_i' else 2))
+            if key == 'iq_i':
+                ticks.extend(((0, 'I (A0)  0 V'), (1, '+0,5 V')))
+            else:
+                ticks.append((offset+.5,name))
         if cfg.mode=="T2":
             xs=[];ys=[];cursor=0
             for duration,level in sequences[1].channels['iq_i']:
-                xs.extend((cursor/1000,(cursor+duration)/1000));ys.extend((level,level));cursor+=duration
+                xs.extend((cursor/1000,(cursor+duration)/1000));ys.extend((2*level,2*level));cursor+=duration
             w.sequence_plot.plot(xs,ys,pen=pg.mkPen("#e47830",width=2,style=Qt.PenStyle.DashLine))
+            ticks.append((-1, '−0,5 V'))
         w.sequence_plot.getAxis("left").setTicks([ticks])
-        w.sequence_plot.autoRange();w.tabs.setCurrentIndex(1)
+        w.autoscale_sequence()
+        w.sequence_plot.setYRange(-1.65 if cfg.mode == 'T2' else -.65, 7.65, padding=0)
+        w.tabs.setCurrentIndex(1)
         meaning="Echo Hahna; oś 2τ. Pomarańczowy I: referencja 180°. " if cfg.mode=="T2" else "Referencja bez π. τ: koniec π → laser ON. "
         if cfg.mode == "RABI":
-            meaning = "Stała częstotliwość, skan szerokości MW. "
+            meaning = "Stała częstotliwość, skan szerokości MW. Każdy punkt: referencja bez MW i odczyt z MW. "
         elif cfg.mode == "PULSED_ODMR":
             meaning = f"Stałe π = {cfg.pi_ns:g} ns, skan częstotliwości MW. "
         seq = sequences[0]
-        if seq.initial_prefix_ns:
+        if cfg.mode == "PULSED_ODMR":
+            meaning += f"Koniec π → odczyt {seq.metadata['tau_ns']/1000:g} µs. "
+        if seq.repeat_period_ns is not None:
             meaning += f"Ciemna przerwa {cfg.dark_ns/1000:g} µs; MW po {cfg.mw_delay_ns/1000:g} µs. "
-        period = (seq.duration_ns-seq.initial_prefix_ns)/1000
-        w.feedback.setText(f"Cykl {period:g} µs; laser ON={int(w.active_high.isChecked())}. "
-            + meaning
-            + ("Czasy potwierdzone przez operatora." if cfg.timings_verified else "Czasy robocze, wymagają kalibracji!"))
+        period = (seq.repeat_period_ns or seq.duration_ns)/1000
+        w.feedback.setText(f"Cykl {period:g} µs; laser ON={int(w.active_high.isChecked())}. " + meaning)
 
     def request_close(self):
         if self.live_scope is not None:
@@ -656,6 +781,26 @@ class CWController(QObject):
             self.stop()
             return False
         return True
+
+    def fit_last_run(self):
+        if self.last_run is not None and self.worker is None and self.live_scope is None:
+            run = self.last_run
+            self.show_fit(run.config, run.points, "SYMULACJA" if run.simulated else "SPRZĘT")
+
+    def fit_file(self):
+        if self.worker is not None or self.live_scope is not None:
+            return
+        path, _ = QFileDialog.getOpenFileName(self.window, "Wczytaj zapisany pomiar", str(self.output_dir), "Pomiary JSON (*.json)")
+        if path:
+            try:
+                document = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+                self.show_fit(document["config"], document["points"], Path(path).stem)
+            except (OSError, KeyError, TypeError, ValueError) as exc:
+                QMessageBox.warning(self.window, "Błąd odczytu pomiaru", str(exc))
+
+    def show_fit(self, config, points, source):
+        series = measurement_series(config, points)
+        FitDialog(series, f"{series.mode} · {source}", self.window).exec()
 
     def save(self):
         if self.last_run is None or self.worker is not None:

@@ -14,14 +14,30 @@ from nv_lab.hardware.station import RealStation
 AVAILABLE = all(importlib.util.find_spec(name) for name in ("pyvisa_py", "qcodes", "pulsestreamer"))
 
 
+def level_ranges(pattern, value):
+    intervals = []
+    elapsed = 0
+    for duration, level in pattern:
+        if level == value:
+            if intervals and intervals[-1][1] == elapsed:
+                intervals[-1] = (intervals[-1][0], elapsed + duration)
+            else:
+                intervals.append((elapsed, elapsed + duration))
+        elapsed += duration
+    return intervals
+
+
 @contextmanager
-def scpi_station(bad_scope=False, pulsed=False, scope_model='DSO-X3034A', *, arm_delay_polls=0, trigger_level=.25):
+def scpi_station(bad_scope=False, pulsed=False, scope_model='DSO-X3034A', *, aer_value=0,
+                 trigger_level=.25, trigger_present=True, full_average=True):
     state = {"frequency": 2.87e9, "power": -30.0, "rf": 0, "modulation": 0,
              "type": 0, "qfnc": 0, "sfnc": 2, "srat": 10.0, "sdev": 2e6,
              "sg_commands": [], "scope_commands": [], "pulse_states": [], "rf_during_read": [],
-             "scope_average": 1, "scope_format": "BYTE", "trigger_level": trigger_level}
+             "scope_average": 1, "scope_format": "BYTE", "trigger_level": trigger_level,
+             "scope_scale": 0.05, "scope_offset": 0.0,
+             "scope_running": False, "trigger_event": False, "captured_count": 0}
     state['stream_records']=[]
-    state["armed_when_streamed"] = []
+    state["running_when_streamed"] = []
 
     class RFHandler(socketserver.StreamRequestHandler):
         def handle(self):
@@ -45,39 +61,48 @@ def scpi_station(bad_scope=False, pulsed=False, scope_model='DSO-X3034A', *, arm
 
     class ScopeHandler(socketserver.StreamRequestHandler):
         def handle(self):
-            arm_polls = 0
-            running = False
             for line in self.rfile:
                 command = line.decode().strip().upper()
                 state["scope_commands"].append(command)
                 if command == "*IDN?":
                     reply = "UNKNOWN,WRONGMODEL,SN,1" if bad_scope else f"AGILENT TECHNOLOGIES,{scope_model},LOCALTEST,1"
                 elif command == ":AER?":
-                    if running:
-                        arm_polls += 1
-                    armed = running and arm_delay_polls is not None and arm_polls > arm_delay_polls
-                    state["scope_arm_seen"] = armed
-                    reply = f"+{int(armed)}"
+                    reply = str(aer_value if state["scope_running"] else 0)
                 elif command == ":TER?":
-                    reply = "+1"
+                    reply = str(int(state["trigger_event"]))
+                    state["trigger_event"] = False
                 elif command == ":TRIG:EDGE:LEV? CHAN1":
                     reply = str(state["trigger_level"])
+                elif command == ":CHAN2:SCAL?":
+                    reply = str(state["scope_scale"])
+                elif command == ":CHAN2:OFFS?":
+                    reply = str(state["scope_offset"])
                 elif command == ":WAV:PRE?":
                     if pulsed:
-                        reply = f"1,2,1000,{state['scope_average']},2e-8,0,0,0.00001,0,32768"
+                        kind = 2 if state["scope_average"] > 1 else 0
+                        reply = f"1,{kind},1000,{state['captured_count']},2e-8,-2e-6,0,0.00001,0,32768"
                     elif state["scope_format"] == "WORD":
                         reply = f"1,2,100,{state['scope_average']},1e-6,0,0,0.00001,0,32768"
                     else:
                         reply = "0,0,100,1,1e-6,0,0,0.001,0,128"
                 elif command == ":WAV:COUN?":
-                    reply = str(state["scope_average"])
+                    reply = str(state["captured_count"] if pulsed else state["scope_average"])
                 elif command == ":WAV:DATA?":
                     state["rf_during_read"].append(state["rf"])
                     # 70 mV OFF, 68 mV ON. IEEE block header and newline are real bytes.
                     data = bytes([196 if state["rf"] else 198]) * 100
                     if pulsed:
-                        has_pi=any(level for _,level in state['sequence'].getDigital()[1][0])
-                        values=[200 if i<25 else (6500 if has_pi and i<85 else 7200) for i in range(1000)]
+                        channels = state['sequence'].getDigital()
+                        trigger = level_ranges(channels[0][0], 1)[0][0]
+                        prep, readout = level_ranges(channels[3][0], 0)[:2]
+                        has_pi = bool(level_ranges(channels[1][0], 1))
+                        values = []
+                        for index in range(1000):
+                            t = trigger - 2000 + index * 20
+                            if prep[1] <= t < readout[0]:
+                                values.append(200)
+                            else:
+                                values.append(6500 if has_pi and readout[0] <= t < readout[0]+1200 else 7200)
                         data=struct.pack('<1000H',*[32768+v for v in values])
                     elif state["scope_format"] == "WORD":
                         data = struct.pack("<H", 32768 + (6800 if state["rf"] else 7000)) * 100
@@ -90,14 +115,20 @@ def scpi_station(bad_scope=False, pulsed=False, scope_model='DSO-X3034A', *, arm
                     reply = "1"
                 else:
                     if command in (":RUN", ":STOP"):
-                        running = command == ":RUN"
-                        arm_polls = 0
+                        state["scope_running"] = command == ":RUN"
+                    if command == ":ACQ:TYPE NORM":
+                        state["captured_count"] = 0
+                        state["scope_average"] = 1
                     if command.startswith(":ACQ:COUN "):
                         state["scope_average"] = int(command.split()[1])
                     if command.startswith(":WAV:FORM "):
                         state["scope_format"] = command.split()[1]
                     if command.startswith(":TRIG:EDGE:LEV "):
                         state["trigger_level"] = float(command.split()[1].split(",")[0])
+                    if command.startswith(":CHAN2:SCAL "):
+                        state["scope_scale"] = float(command.split()[1])
+                    if command.startswith(":CHAN2:OFFS "):
+                        state["scope_offset"] = float(command.split()[1])
                     continue
                 self.wfile.write(reply.encode() + b"\n")
 
@@ -122,7 +153,12 @@ def scpi_station(bad_scope=False, pulsed=False, scope_model='DSO-X3034A', *, arm
             state['trigger']=(start,rearm)
         def stream(self,sequence,repeats,final):
             state['stream_records'].append(sequence)
-            state["armed_when_streamed"].append(state.get("scope_arm_seen", False))
+            state["running_when_streamed"].append(state["scope_running"])
+            if pulsed and state["scope_running"] and trigger_present:
+                trigger_count = len(level_ranges(sequence.getDigital()[0][0], 1)) * repeats
+                state["trigger_event"] = trigger_count > 0
+                count = min(trigger_count, state["scope_average"])
+                state["captured_count"] = count if full_average else max(0, count - 1)
             state['sequence']=sequence
             state['repeats']=repeats
             state['final']=final
@@ -175,12 +211,14 @@ class AdapterIntegrationTests(unittest.TestCase):
         with scpi_station(pulsed=True) as (config,state,pulse):
             with patch('pulsestreamer.PulseStreamer',pulse):
                 result=run_pulsed(RealStation(config),replace(PulsedConfig(),points=2,
-                    settling_s=0,timings_verified=True,average_count=4096))
+                    settling_s=0,timings_verified=True,average_count=4096,scope_scale_v_div=.05,scope_offset_v=.01))
             self.assertEqual(result.state,'COMPLETED',(result.error,result.cleanup_errors))
             self.assertEqual(len(result.points),2)
             self.assertGreater(result.points[0].difference,.05)
             self.assertEqual(state['repeats'],4098)
             self.assertEqual(result.points[0].signal_trace.metadata["waveform_count"], 4096)
+            self.assertEqual(float(result.points[0].signal_trace.metadata["setup"]["scale_v_div"]), .05)
+            self.assertLess(state["scope_commands"].index(":CHAN2:OFFS 0.01"), state["scope_commands"].index(":RUN"))
             self.assertEqual(state['final'],([3],0,0))
             self.assertIn(':WAV:FORM WORD',state['scope_commands'])
             self.assertIn(':WAV:UNS 1',state['scope_commands'])
@@ -188,7 +226,7 @@ class AdapterIntegrationTests(unittest.TestCase):
             self.assertEqual(state['rf'],0)
             self.assertEqual(state['pulse_states'][-1],([3],0,0))
 
-    def test_rabi_stream_keeps_laser_three_ms_on_and_off_even_between_repeats(self):
+    def test_rabi_stream_reuses_readout_and_triggers_before_each_short_dark_interval(self):
         from nv_lab.core.pulsed import PulsedConfig
         from nv_lab.experiments.pulsed import run_pulsed
 
@@ -202,15 +240,11 @@ class AdapterIntegrationTests(unittest.TestCase):
             self.assertEqual(state['trigger_level'], .25)
             self.assertEqual(state['repeats'], 1)
             signal = state['stream_records'][1].getDigital()
-            self.assertEqual(signal[3][0], [(3_000_000, 0), (3_000_000, 1)] * 4098 + [(3_000_000, 0)])
-            self.assertEqual([dt for dt, level in signal[1][0] if level], [500] * 4098)
-            elapsed = 0
-            trigger_edges = []
-            for duration, level in signal[0][0]:
-                if level:
-                    trigger_edges.append((elapsed, duration))
-                elapsed += duration
-            self.assertEqual(trigger_edges, [(5_999_500 + i*6_000_000, 300) for i in range(4098)])
+            periods = [i*3_005_000 for i in range(4098)]
+            self.assertEqual(level_ranges(signal[3][0], 1), [(3_000_000+p, 3_005_000+p) for p in periods])
+            self.assertEqual(level_ranges(signal[1][0], 1), [(3_001_000+p, 3_001_500+p) for p in periods])
+            self.assertEqual(level_ranges(signal[0][0], 1), [(2_999_600+p, 2_999_900+p) for p in periods])
+            self.assertEqual(sum(dt for dt, _ in signal[3][0]), 3_000_000 + 4098*3_005_000)
             self.assertEqual(state['rf'], 0)
 
     def test_actual_visa_driver_sweep_and_iq_cleanup(self):
@@ -283,14 +317,16 @@ class AdapterIntegrationTests(unittest.TestCase):
                         self.assertEqual(commands[index + 1:index + 4],
                                          [":WAV:PRE?", ":WAV:DATA?", ":WAV:SOUR CHAN2"])
 
-    def test_pulsed_d0_waits_for_scope_arm_and_never_starts_after_timeout(self):
+    def test_pulsed_run_accepts_aer_zero_and_requires_a_fresh_trigger_and_average(self):
         from dataclasses import replace
         from nv_lab.core.pulsed import PulsedConfig
         from nv_lab.experiments.pulsed import run_pulsed
 
-        for delay in (2, None):
-            with self.subTest(arm_delay_polls=delay), scpi_station(
-                pulsed=True, arm_delay_polls=delay,
+        for trigger_present, full_average, expected_error in (
+            (True, True, None), (False, True, "świeżego triggera"), (True, False, "Niepełne uśrednianie")
+        ):
+            with self.subTest(trigger_present=trigger_present, full_average=full_average), scpi_station(
+                pulsed=True, aer_value=0, trigger_present=trigger_present, full_average=full_average,
             ) as (config, state, pulse):
                 with patch("pulsestreamer.PulseStreamer", pulse):
                     result = run_pulsed(
@@ -301,17 +337,17 @@ class AdapterIntegrationTests(unittest.TestCase):
                 self.assertIn(":TRIG:EDGE:SOUR CHAN1", state["scope_commands"])
                 self.assertIn(":TRIG:EDGE:SLOP POS", state["scope_commands"])
                 self.assertIn(":TRIG:EDGE:LEV? CHAN1", state["scope_commands"])
-                if delay is None:
+                self.assertNotIn(":AER?", state["scope_commands"])
+                if expected_error:
                     self.assertEqual(result.state, "ERROR")
-                    self.assertIn("nie potwierdził uzbrojenia", result.error)
+                    self.assertIn(expected_error, result.error)
                     self.assertEqual(result.points, [])
-                    self.assertEqual(state["stream_records"], [])
-                    self.assertNotIn("ENBR 1", state["sg_commands"])
+                    self.assertEqual(state["running_when_streamed"], [True, True])
                     self.assertNotIn(":WAV:DATA?", state["scope_commands"])
                 else:
                     self.assertEqual(result.state, "COMPLETED", result.error)
                     self.assertEqual(len(result.points), 2)
-                    self.assertEqual(state["armed_when_streamed"], [True] * 4)
+                    self.assertEqual(state["running_when_streamed"], [True] * 4)
                 self.assertEqual(state["rf"], 0)
                 self.assertEqual(state["pulse_states"][-1], ([3], 0, 0))
 

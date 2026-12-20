@@ -4,10 +4,14 @@ Implementation prepared with AI assistance; see docs/ETYKA_AI.md.
 Simulation and hardware share engines; diagnostics run in a subprocess.
 """
 
+from bisect import bisect_left, bisect_right
 import logging
+from math import isfinite
+from pathlib import Path
+import sys
 import pyqtgraph as pg
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QPalette
+from PySide6.QtCore import QSignalBlocker, Qt
+from PySide6.QtGui import QColor, QIcon, QPalette, QValidator
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QFrame, QHBoxLayout,
     QLabel, QMainWindow, QPushButton, QScrollArea, QSpinBox, QStackedWidget,
@@ -50,6 +54,8 @@ QPushButton#save:enabled { background: #2468d9; color: white; font-weight: bold;
 QTabWidget::pane { border: 1px solid #d9d9df; }
 QTabBar::tab { background: #ededf1; color: #151515; padding: 9px 16px; }
 QTabBar::tab:selected { background: #d8e8ff; }
+QTabBar#workspaceNavigation::tab { background: #e4ecf7; color: #24395b; padding: 11px 26px; font-size: 14px; }
+QTabBar#workspaceNavigation::tab:selected { background: #2468d9; color: white; font-weight: bold; }
 QCheckBox { color: #151515; padding: 5px; }
 QProgressBar { border: 0; background: #e0e8f4; border-radius: 4px; text-align: center; min-height: 18px; }
 QProgressBar::chunk { background: #58b99b; border-radius: 4px; }
@@ -77,6 +83,55 @@ def section(text: str) -> QLabel:
     return label
 
 
+class ScopeAverageSpinBox(QSpinBox):
+    def __init__(self):
+        super().__init__()
+        self.setRange(SCOPE_AVERAGES[0], SCOPE_AVERAGES[-1])
+        self.setValue(16)
+        self.setSuffix("×")
+        self.setKeyboardTracking(False)
+        self.setToolTip("Uśrednianie sprzętowe wspólne dla aktywnych kanałów. Strzałki wybierają 1, 2, 4… 4096.")
+
+    def stepBy(self, steps: int) -> None:
+        count = self.value()
+        index = bisect_right(SCOPE_AVERAGES, count) - 1 if steps > 0 else bisect_left(SCOPE_AVERAGES, count)
+        self.setValue(SCOPE_AVERAGES[max(0, min(index + steps, len(SCOPE_AVERAGES) - 1))])
+
+    def validate(self, text: str, pos: int):
+        state, text, pos = super().validate(text, pos)
+        if state == QValidator.State.Acceptable and self.valueFromText(text) not in SCOPE_AVERAGES:
+            state = QValidator.State.Intermediate
+        return state, text, pos
+
+
+class NormalizedSignalAxis(pg.AxisItem):
+    """Show a second scale for the same measurement curve."""
+
+    def __init__(self):
+        self.baseline, self.span = 0.0, 1.0
+        super().__init__("right")
+        self.setLabel("Sygnał norm.")
+        self.enableAutoSIPrefix(False)
+        self.setPen("#686874")
+        self.setTextPen("#454550")
+        self.setToolTip("S / max(S) dla danych nieujemnych. Przy wartościach ujemnych minimum odpowiada 0, a maksimum 1.")
+
+    def linkedViewChanged(self, view, newRange=None):
+        low, high = view.viewRange()[1] if newRange is None else newRange
+        if view.yInverted():
+            low, high = high, low
+        self.setRange((low - self.baseline) / self.span, (high - self.baseline) / self.span)
+
+    def set_signal_range(self, minimum, maximum, *, reset_view=False):
+        low, high = (0.0, 1.0) if reset_view else self.range
+        self.baseline = min(0.0, minimum)
+        self.span = (maximum - self.baseline) or 1.0
+        view = self.linkedView()
+        view.setYRange(self.baseline + low * self.span, self.baseline + high * self.span,
+                       padding=0.025 if reset_view else 0)
+        self.linkedViewChanged(view)
+
+
 class MainWindow(QMainWindow):
     """Operator configuration, sequence preview, raw records and acquisition."""
 
@@ -85,6 +140,8 @@ class MainWindow(QMainWindow):
 
     def __init__(self, demo_mode: bool = False) -> None:
         super().__init__()
+        resource_root = Path(sys._MEIPASS) if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[3]
+        self.setWindowIcon(QIcon(str(resource_root / "ui" / "icon.jpg")))
         # Keep native spinbox arrows and dialogs readable even on a dark Windows desktop.
         palette = self.palette()
         for role in (QPalette.ColorRole.Text, QPalette.ColorRole.WindowText, QPalette.ColorRole.ButtonText):
@@ -94,6 +151,8 @@ class MainWindow(QMainWindow):
         self.setPalette(palette)
         self.demo = None
         self.acquisition = None
+        self.magnetics = None
+        self.workspace_tabs = None
         self.setWindowTitle("NV Lab — stanowisko magnetometru | OFFLINE")
         self.resize(1360, 900)
         self.setMinimumSize(1000, 700)
@@ -121,10 +180,10 @@ class MainWindow(QMainWindow):
         self.environment.addItem("Stanowisko — sprzęt", False)
         self.environment.setToolTip("Wybór sprzętu nie otwiera połączeń. Połączenie dopiero po START lub teście.")
         header_layout.addWidget(self.environment)
-        self.settings_button = QPushButton("Ustawienia")
-        self.settings_button.setObjectName("settings")
-        self.settings_button.setToolTip("Ustawienia aplikacji — panel w przygotowaniu.")
-        header_layout.addWidget(self.settings_button)
+        if demo_mode:
+            self.settings_button = QPushButton("Ustawienia")
+            self.settings_button.setObjectName("settings")
+            header_layout.addWidget(self.settings_button)
         layout.addWidget(header)
         splitter = QSplitter(Qt.Orientation.Vertical)
         body_widget = QWidget()
@@ -138,8 +197,14 @@ class MainWindow(QMainWindow):
         splitter.setChildrenCollapsible(False)
         splitter.setStretchFactor(0, 3)
         splitter.setStretchFactor(1, 1)
-        splitter.setSizes([500, 250])
-        layout.addWidget(splitter, 1)
+        splitter.setSizes([670, 180])
+        if demo_mode:
+            layout.addWidget(splitter, 1)
+        else:
+            self.workspace_tabs = QTabWidget()
+            self.workspace_tabs.tabBar().setObjectName("workspaceNavigation")
+            self.workspace_tabs.addTab(splitter, "Pomiary")
+            layout.addWidget(self.workspace_tabs, 1)
         self.device_test_status = {"sg386": "nietestowany", "scope": "nietestowany"}
         self.console.test_status.connect(self._update_test_status)
 
@@ -148,44 +213,99 @@ class MainWindow(QMainWindow):
         self.tabs = QTabWidget()
         self.measurement_plot = self._plot("Brak danych pomiarowych", "Częstotliwość", "MHz")
         self.measurement_plot.setLabel("left", "Sygnał", units="V")
+        self.normalized_axis = NormalizedSignalAxis()
+        self.measurement_plot.getPlotItem().setAxisItems({"right": self.normalized_axis})
+        self.measurement_plot.showAxis("right")
         if demo_mode:
             self.tabs.addTab(self.measurement_plot, "Pomiar")
         else:
             measurement_splitter = QSplitter(Qt.Orientation.Vertical)
             measurement_splitter.addWidget(self.measurement_plot)
             self.monitor_splitter = QSplitter(Qt.Orientation.Horizontal)
+            self.photodiode_plot = self._plot("CH2 · Fotodioda", "Czas", "s")
+            self.photodiode_curve = self.photodiode_plot.plot(pen=pg.mkPen("#218367", width=2))
             self.monitor_plots = {}
             self.monitor_curves = {}
+            self.monitor_panels = {}
+            self.monitor_titles = {}
+            self.monitor_averages = []
             for channel, color in ((3, "#2468ad"), (4, "#ad4078")):
                 plot = self._plot(self.MONITOR_LABELS[channel], "Czas", "s")
-                plot.setLabel("left", "Napięcie", units="V")
-                plot.getAxis("bottom").enableAutoSIPrefix(True)
                 self.monitor_plots[channel] = plot
                 self.monitor_curves[channel] = plot.plot(pen=pg.mkPen(color, width=2))
-                self.monitor_splitter.addWidget(plot)
-                self.monitor_splitter.setStretchFactor(self.monitor_splitter.count() - 1, 1)
+            for index, (channel, plot) in enumerate(((None, self.photodiode_plot), *self.monitor_plots.items())):
+                plot.setLabel("left", "Napięcie", units="V")
+                plot.getAxis("bottom").enableAutoSIPrefix(True)
+                plot.setTitle("")
+                panel = QWidget()
+                panel_layout = QVBoxLayout(panel)
+                panel_layout.setContentsMargins(0, 0, 0, 0)
+                panel_layout.setSpacing(0)
+                toolbar = QHBoxLayout()
+                toolbar.setContentsMargins(0, 0, 6, 0)
+                monitor_title = QLabel("CH2 · Fotodioda" if channel is None else self.MONITOR_LABELS[channel])
+                monitor_title.setStyleSheet("font-weight:600; color:#405577; padding-left:5px;")
+                monitor_title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+                self.monitor_titles[channel] = monitor_title
+                toolbar.addWidget(monitor_title, 1)
+                toolbar.addWidget(QLabel("AVER"))
+                averages = ScopeAverageSpinBox()
+                averages.setFixedWidth(86)
+                averages.setStyleSheet("min-height: 24px;")
+                toolbar.addWidget(averages)
+                panel_layout.addLayout(toolbar)
+                panel_layout.addWidget(plot, 1)
+                self.monitor_panels[channel] = panel
+                self.monitor_averages.append(averages)
+                self.monitor_splitter.addWidget(panel)
+                self.monitor_splitter.setStretchFactor(index, 1)
             self.monitor_splitter.setChildrenCollapsible(False)
+            self.monitor_splitter.setSizes([200, 200, 200])
             measurement_splitter.addWidget(self.monitor_splitter)
             measurement_splitter.setStretchFactor(0, 3)
             measurement_splitter.setStretchFactor(1, 2)
             measurement_splitter.setChildrenCollapsible(False)
+            measurement_splitter.setSizes([230, 190])
             self.tabs.addTab(measurement_splitter, "Pomiar")
-        self.sequence_plot = self._plot("Podgląd offline — brak walidacji na sprzęcie", "Czas", "µs")
+        self.sequence_plot = self._plot("Harmonogram wyjść Pulse Streamera", "Czas", "µs")
         self.sequence_plot.setMouseEnabled(x=True, y=False)
+        if not demo_mode:
+            sequence_axis = self.sequence_plot.getAxis('left')
+            sequence_axis.setWidth(104)
+            sequence_axis.setStyle(textFillLimits=[(0, 1.0)])
         sequence_page=QWidget()
         sequence_layout=QVBoxLayout(sequence_page);sequence_layout.setContentsMargins(0,0,0,0)
         sequence_toolbar=QHBoxLayout();sequence_toolbar.addStretch()
-        self.sequence_autoscale_button=QPushButton('Autoscale')
+        self.sequence_mw_button = QPushButton('Zbliż MW / I')
+        self.sequence_mw_button.clicked.connect(lambda: self.zoom_sequence('mw'))
+        self.sequence_readout_button = QPushButton('Zbliż trigger i odczyt')
+        self.sequence_readout_button.clicked.connect(lambda: self.zoom_sequence('readout'))
+        for button in (self.sequence_mw_button, self.sequence_readout_button):
+            button.setEnabled(False)
+            button.setVisible(not demo_mode)
+            sequence_toolbar.addWidget(button)
+        self.sequence_autoscale_button=QPushButton('Cała sekwencja')
         self.sequence_autoscale_button.setToolTip('Pokaż cały harmonogram i wszystkie kanały po przybliżeniu wykresu.')
         self.sequence_autoscale_button.clicked.connect(self.autoscale_sequence)
         sequence_toolbar.addWidget(self.sequence_autoscale_button)
         sequence_layout.addLayout(sequence_toolbar);sequence_layout.addWidget(self.sequence_plot,1)
-        self.tabs.addTab(sequence_page, "Sekwencja — harmonogram")
+        self.tabs.addTab(sequence_page, "Sekwencja")
         self.waveform_plot = self._plot("Ostatnie surowe odczyty obu faz", "Czas", "s")
         self.waveform_plot.setLabel("left", "Fotodetektor", units="V")
         self.waveform_plot.getAxis("bottom").enableAutoSIPrefix(True)
         self.waveform_plot.addLegend()
-        self.tabs.addTab(self.waveform_plot, "Oscyloskop — surowe dane")
+        waveform_page = QWidget()
+        waveform_layout = QVBoxLayout(waveform_page)
+        waveform_layout.setContentsMargins(0, 0, 0, 0)
+        waveform_controls = QHBoxLayout()
+        self.signal_scale = number(0.001, 10000, 100, "mV", 3)
+        self.signal_scale.setToolTip("Zakres osi Y surowego wykresu w aplikacji.")
+        waveform_controls.addWidget(QLabel("Zakres podglądu ±"))
+        waveform_controls.addWidget(self.signal_scale)
+        waveform_controls.addStretch()
+        waveform_layout.addLayout(waveform_controls)
+        waveform_layout.addWidget(self.waveform_plot, 1)
+        self.tabs.addTab(waveform_page, "Surowe dane")
         if not demo_mode:
             live_page = QWidget()
             live_layout = QVBoxLayout(live_page)
@@ -239,9 +359,9 @@ class MainWindow(QMainWindow):
             self.live_scope_plot.setLabel("left", "Napięcie", units="V")
             self.live_scope_curve = self.live_scope_plot.plot(pen=pg.mkPen("#2468d9", width=2))
             live_layout.addWidget(self.live_scope_plot, 1)
-            self.tabs.addTab(live_page, "Oscyloskop — na żywo")
+            self.tabs.addTab(live_page, "Oscyloskop na żywo")
         self.help_panel=HelpPanel(self)
-        self.tabs.addTab(self.help_panel,'Help · sprzęt')
+        self.tabs.addTab(self.help_panel,'Sprzęt')
         left.addWidget(self.tabs, 1)
         self.notice = QLabel("Pomiar OFFLINE · Testy komunikacji dostępne w konsoli poniżej.")
         self.notice.setObjectName("notice")
@@ -270,14 +390,33 @@ class MainWindow(QMainWindow):
         right = QVBoxLayout(panel)
         right.setContentsMargins(0, 0, 8, 0)
         common = QFormLayout()
-        self.signal_scale = number(0.001, 10000, 100, "mV", 3)
-        self.signal_scale.setToolTip("Zakres wyświetlania surowego przebiegu. Skale sprzętowego oscyloskopu ustaw na panelu urządzenia.")
-        self.power = number(-50, -10, -30, "dBm", 1)
+        self.common_form = common
+        self.power = number(-50, -10, -10, "dBm", 1)
         self.frequency = number(2000, 3000, 2870, "MHz", 6)
-        common.addRow("Signal Scale", self.signal_scale)
-        common.addRow("RF Power", self.power)
-        common.addRow("Freq", self.frequency)
+        common.addRow("Moc RF", self.power)
+        common.addRow("Częstotliwość RF", self.frequency)
         right.addLayout(common)
+        self.scope_range_button = QPushButton()
+        self.scope_range_button.setCheckable(True)
+        right.addWidget(self.scope_range_button)
+        self.scope_range_controls = QWidget()
+        scope_form = QFormLayout(self.scope_range_controls)
+        scope_form.setContentsMargins(0, 0, 0, 0)
+        self.cw_scope_manual = QCheckBox("Ustaw zakres fotodiody przy START")
+        self.cw_scope_manual.setChecked(True)
+        self.cw_scope_scale = number(0.001, 1000, 0.050, "V/div", 3)
+        self.cw_scope_offset = number(-1000, 1000, 0, "V", 3)
+        scope_form.addRow(self.cw_scope_manual)
+        scope_form.addRow("Skala CH2", self.cw_scope_scale)
+        scope_form.addRow("Pozycja CH2", self.cw_scope_offset)
+        for field in (self.cw_scope_scale, self.cw_scope_offset):
+            self.cw_scope_manual.toggled.connect(field.setEnabled)
+            field.valueChanged.connect(self._update_scope_range_summary)
+        self.cw_scope_manual.toggled.connect(self._update_scope_range_summary)
+        self.scope_range_button.toggled.connect(self.scope_range_controls.setVisible)
+        self._update_scope_range_summary()
+        right.addWidget(self.scope_range_controls)
+        self.scope_range_controls.hide()
         self.mode_fields = QStackedWidget()
         right.addWidget(self.mode_fields)
         self.odmr_ranges = []
@@ -285,13 +424,13 @@ class MainWindow(QMainWindow):
             page = QWidget()
             fields = QVBoxLayout(page)
             fields.setContentsMargins(0, 0, 0, 0)
-            fields.addWidget(section("ODMR"))
+            fields.addWidget(section(self.MODES[index]))
             form = QFormLayout()
             low = number(2000, 3000, 2800, "MHz", 6)
             high = number(2000, 3000, 2940, "MHz", 6)
             self.odmr_ranges.append((low, high))
-            form.addRow("Freq 1", low)
-            form.addRow("Freq 2", high)
+            form.addRow("Częstotliwość od", low)
+            form.addRow("Częstotliwość do", high)
             if index == 0:
                 low.setValue(2820)
                 high.setValue(2920)
@@ -301,10 +440,7 @@ class MainWindow(QMainWindow):
                 self.cw_averages = QSpinBox()
                 self.cw_averages.setRange(1, 1000)
                 self.cw_averages.setValue(1)
-                self.cw_scope_averages = QComboBox()
-                for count in SCOPE_AVERAGES:
-                    self.cw_scope_averages.addItem(f"{count}×", count)
-                self.cw_scope_averages.setCurrentIndex(self.cw_scope_averages.findData(16))
+                self.cw_scope_averages = ScopeAverageSpinBox()
                 self.cw_settling = number(0, 10000, 20, "ms", 1)
                 self.cw_samples = QSpinBox()
                 self.cw_samples.setRange(100, 1000)
@@ -314,15 +450,6 @@ class MainWindow(QMainWindow):
                 form.addRow("Uśrednianie oscyloskopu", self.cw_scope_averages)
                 form.addRow("Czas ustalania", self.cw_settling)
                 form.addRow("Próbki / przebieg", self.cw_samples)
-                self.cw_scope_manual = QCheckBox("Ustaw zakres oscyloskopu przy START")
-                self.cw_scope_manual.setChecked(True)
-                self.cw_scope_scale = number(0.001, 1000, 0.050, "V/div", 3)
-                self.cw_scope_offset = number(-1000, 1000, 0, "V", 3)
-                form.addRow(self.cw_scope_manual)
-                form.addRow("Skala pionowa", self.cw_scope_scale)
-                form.addRow("Środek ekranu", self.cw_scope_offset)
-                for field in (self.cw_scope_scale, self.cw_scope_offset):
-                    self.cw_scope_manual.toggled.connect(field.setEnabled)
                 self.cw_reference = QCheckBox("Referencja RF OFF / ON")
                 self.cw_reference.setChecked(True)
                 form.addRow(self.cw_reference)
@@ -331,10 +458,10 @@ class MainWindow(QMainWindow):
                 pulse = QFormLayout()
                 self.pulsed_pi=number(3,1e6,1000,"ns",0)
                 self.pulsed_points=QSpinBox();self.pulsed_points.setRange(2,1001);self.pulsed_points.setValue(61)
-                self.pulsed_averages=QSpinBox();self.pulsed_averages.setRange(1,SCOPE_AVERAGES[-1]);self.pulsed_averages.setValue(16)
+                self.pulsed_averages = ScopeAverageSpinBox()
                 pulse.addRow("π (do kalibracji)",self.pulsed_pi)
                 pulse.addRow("Punkty",self.pulsed_points)
-                pulse.addRow("AVER: 1,2,4,8…",self.pulsed_averages)
+                pulse.addRow("Uśrednianie oscyloskopu", self.pulsed_averages)
                 fields.addLayout(pulse)
             note = QLabel("CW: laser ciągły, zmiana częstotliwości, świeży odczyt RF OFF/ON. "
                           "Kontrast = (OFF − ON) / OFF. STOP wyłącza RF i bramki." if index == 0 else
@@ -357,23 +484,20 @@ class MainWindow(QMainWindow):
         form.addRow("Start τ", self.tau_start)
         form.addRow("Stop τ", self.tau_stop)
         t1.addLayout(form)
-        t1.addWidget(section("Meas"))
+        t1.addWidget(section("Pomiar"))
         form = QFormLayout()
         self.points = QSpinBox()
         self.points.setRange(2, 1001)
         self.points.setValue(50)
-        self.averages = QSpinBox()
-        self.averages.setRange(1, SCOPE_AVERAGES[-1])
-        self.averages.setValue(16)
-        for box in (self.points, self.averages):
-            box.setToolTip("Parametr serii pomiarowej; AVER: potęga 2. Nie zmienia podglądu pojedynczego cyklu.")
-        form.addRow("No. points", self.points)
-        form.addRow("Averages", self.averages)
+        self.averages = ScopeAverageSpinBox()
+        form.addRow("Punkty", self.points)
+        form.addRow("Uśrednianie oscyloskopu", self.averages)
         t1.addLayout(form)
         self.reference = QCheckBox("Ref. subtraction")
         self.reference.setChecked(True)
         self.reference.setToolTip("Silnik impulsowy mierzy obie fazy i odejmuje znormalizowane odczyty.")
         t1.addWidget(self.reference)
+        self.reference.setVisible(demo_mode)
         t1.addWidget(section("Podgląd pojedynczego punktu"))
         form = QFormLayout()
         self.preview_tau = QComboBox()
@@ -402,6 +526,7 @@ class MainWindow(QMainWindow):
         t1.addWidget(advanced)
         advanced.hide()
         self.advanced_button.toggled.connect(advanced.setVisible)
+        self.advanced_button.setVisible(demo_mode)
         self.mode_fields.addWidget(t1_page)
         echo_page=QWidget()
         echo_layout=QVBoxLayout(echo_page)
@@ -412,10 +537,10 @@ class MainWindow(QMainWindow):
         self.echo_start=number(0,1e6,5,"µs")
         self.echo_stop=number(0,1e6,200,"µs")
         self.echo_points=QSpinBox();self.echo_points.setRange(2,1001);self.echo_points.setValue(41)
-        self.echo_averages=QSpinBox();self.echo_averages.setRange(1,SCOPE_AVERAGES[-1]);self.echo_averages.setValue(16)
+        self.echo_averages = ScopeAverageSpinBox()
         for label,field in (("π (kalibracja)",self.echo_pi),("π/2 (kalibracja)",self.echo_pi2),
             ("Start t = 2τ",self.echo_start),("Stop t = 2τ",self.echo_stop),
-            ("Punkty",self.echo_points),("AVER: 1,2,4,8…",self.echo_averages)):
+            ("Punkty",self.echo_points),("Uśrednianie oscyloskopu",self.echo_averages)):
             echo_form.addRow(label,field)
             field.valueChanged.connect(self.invalidate_preview)
         echo_note=QLabel("π/2 — τ — π — τ — ±π/2. Oś: łączny czas swobodnej ewolucji 2τ, bez impulsów. "
@@ -429,20 +554,29 @@ class MainWindow(QMainWindow):
         self.rabi_points = QSpinBox()
         self.rabi_points.setRange(2, 1001)
         self.rabi_points.setValue(51)
-        self.rabi_averages = QSpinBox()
-        self.rabi_averages.setRange(1, SCOPE_AVERAGES[-1])
-        self.rabi_averages.setValue(16)
+        self.rabi_averages = ScopeAverageSpinBox()
         for label, field in (("Impuls MW od", self.rabi_start), ("Impuls MW do", self.rabi_stop),
-                             ("Punkty", self.rabi_points), ("AVER oscyloskopu", self.rabi_averages)):
+                             ("Punkty", self.rabi_points), ("Uśrednianie oscyloskopu", self.rabi_averages)):
             rabi_form.addRow(label, field)
         self.mode_fields.addWidget(rabi_page)
+        self.scope_averages_by_mode = (self.cw_scope_averages, self.pulsed_averages, self.averages,
+                                       self.echo_averages, self.rabi_averages)
         if not demo_mode:
+            self.mode_fields.currentChanged.connect(self._sync_monitor_averages)
+            for field in self.scope_averages_by_mode:
+                field.valueChanged.connect(self._sync_monitor_averages)
+            for field in self.monitor_averages:
+                field.valueChanged.connect(self._set_monitor_averages)
             self.scan_menu = self.menuBar().addMenu("Skanowanie")
             for index, label in enumerate(("Częstotliwość · CW ODMR", "Częstotliwość · Pulsed ODMR",
                                            "Czas relaksacji τ · T1", "Czas 2τ · echo Hahna",
                                            "Szerokość impulsu MW · Rabi")):
                 action = self.scan_menu.addAction(label)
                 action.triggered.connect(lambda checked=False, i=index: self.set_mode(i))
+            self.analysis_menu = self.menuBar().addMenu("Analiza")
+            self.fit_last_action = self.analysis_menu.addAction("Dopasuj ostatni pomiar")
+            self.fit_last_action.setEnabled(False)
+            self.fit_file_action = self.analysis_menu.addAction("Dopasuj z pliku JSON…")
 
         self.preview_button = QPushButton("PODGLĄD SEKWENCJI")
         self.preview_button.setObjectName("preview")
@@ -472,11 +606,8 @@ class MainWindow(QMainWindow):
         sidebar.addWidget(self.preview_button)
         self.pulse_settings_button=QPushButton("Czasy / okna / kalibracja π")
         sidebar.addWidget(self.pulse_settings_button)
-        self.pulse_verified = QCheckBox("Czasy i okna sprawdzone")
-        self.pulse_verified.setToolTip("Zaznacz po sprawdzeniu kalibracji impulsów, triggera i okien na stanowisku.")
-        sidebar.addWidget(self.pulse_verified)
         if not demo_mode:
-            self.monitor_enabled = QCheckBox("Pokaż CH3 i CH4 w pomiarze")
+            self.monitor_enabled = QCheckBox("Pokaż przebiegi w pomiarze")
             self.monitor_enabled.setChecked(True)
             sidebar.addWidget(self.monitor_enabled)
         sidebar.addWidget(self.feedback)
@@ -498,7 +629,6 @@ class MainWindow(QMainWindow):
             self.demo = DemoController(self)
             self.environment.setEnabled(False)
             self.pulse_settings_button.hide()
-            self.pulse_verified.hide()
             self.mode_buttons[3].hide()
             self.mode_buttons[4].hide()
         else:
@@ -506,7 +636,34 @@ class MainWindow(QMainWindow):
             self.acquisition = CWController(self)
             self.set_mode(0)
         for spin in self.findChildren(QAbstractSpinBox):
-            spin.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+            if not isinstance(spin, ScopeAverageSpinBox) and not spin.property("keepArrows"):
+                spin.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+
+    def _sync_monitor_averages(self, *_args):
+        count = self.scope_averages_by_mode[self.mode_fields.currentIndex()].value()
+        for field in self.monitor_averages:
+            with QSignalBlocker(field):
+                field.setValue(count)
+
+    def set_monitor_title(self, channel, title, status=""):
+        label = self.monitor_titles[channel]
+        clipped = "obcięty" in status.lower()
+        failure = bool(status) and not status.startswith(("Punkt", "Oczekiwanie"))
+        label.setText(title + (" · obcięty" if clipped else " · brak danych" if failure else ""))
+        label.setToolTip(f"{title} — {status}" if status else title)
+        color = "#bd3c4a" if clipped or failure else "#405577"
+        label.setStyleSheet(f"font-weight:600; color:{color}; padding-left:5px;")
+
+    def _set_monitor_averages(self, count):
+        self.scope_averages_by_mode[self.mode_fields.currentIndex()].setValue(count)
+
+    def _update_scope_range_summary(self, *_args):
+        if self.cw_scope_manual.isChecked():
+            scale = self.cw_scope_scale.value() * 1000
+            offset = self.cw_scope_offset.value() * 1000
+            self.scope_range_button.setText(f"Zakres CH2 · {scale:g} mV/div · {offset:g} mV")
+        else:
+            self.scope_range_button.setText("Zakres CH2 z oscyloskopu")
 
     def _update_test_status(self, device: str, state: str):
         self.help_panel.diagnostic(device,state,self.demo is not None or bool(self.environment.currentData()))
@@ -525,6 +682,9 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event):
         if self.acquisition is not None and not self.acquisition.request_close():
+            event.ignore()
+            return
+        if self.magnetics is not None and not self.magnetics.request_close():
             event.ignore()
             return
         if self.demo is not None:
@@ -546,20 +706,29 @@ class MainWindow(QMainWindow):
 
     def _set_signal_scale(self) -> None:
         scale_v = self.signal_scale.value() / 1000
-        if self.acquisition is not None:
-            self.waveform_plot.setYRange(-scale_v, scale_v, padding=0)
-        else:
-            self.measurement_plot.setYRange(-scale_v, scale_v, padding=0)
+        self.waveform_plot.setYRange(-scale_v, scale_v, padding=0)
+
+    def clear_measurement(self):
+        self.measurement_plot.clear()
+        self.normalized_axis.set_signal_range(0.0, 1.0, reset_view=True)
+
+    def set_measurement_data(self, curve, x_values, signal_values):
+        curve.setData(x_values, signal_values)
+        finite = [value for value in signal_values if isfinite(value)]
+        if finite:
+            self.normalized_axis.set_signal_range(min(finite), max(finite))
 
     def set_mode(self, index: int) -> None:
+        if self.workspace_tabs is not None:
+            self.workspace_tabs.setCurrentIndex(0)
         self.mode_fields.setCurrentIndex(index)
+        self.common_form.setRowVisible(self.frequency, index >= 2 or self.demo is not None)
         for i, button in enumerate(self.mode_buttons):
             button.setChecked(i == index)
         pulsed=index>=1 if self.demo is None else index==2
         self.preview_button.setEnabled(pulsed)
         self.preview_button.setVisible(pulsed)
         self.pulse_settings_button.setVisible(index>=1 and self.demo is None)
-        self.pulse_verified.setVisible(index >= 1 and self.demo is None)
         if index != 2:
             self.tabs.setCurrentIndex(0)
         self.tabs.setTabEnabled(1, pulsed)
@@ -578,6 +747,8 @@ class MainWindow(QMainWindow):
     def invalidate_preview(self, *_args) -> None:
         self.last_sequences = ()
         self.sequence_autoscale_button.setEnabled(False)
+        self.sequence_mw_button.setEnabled(False)
+        self.sequence_readout_button.setEnabled(False)
         self.sequence_plot.clear()
         self.feedback.setText(
             "Parametry robocze. Wybierz PODGLĄD SEKWENCJI, aby przeliczyć harmonogram."
@@ -649,5 +820,29 @@ class MainWindow(QMainWindow):
 
     def autoscale_sequence(self):
         if self.last_sequences:
-            self.sequence_plot.enableAutoRange(x=True,y=True)
-            self.sequence_plot.autoRange(padding=.04)
+            if self.demo is None:
+                self.sequence_plot.setXRange(0, self.last_sequences[0].duration_ns / 1000, padding=.04)
+            else:
+                self.sequence_plot.enableAutoRange(x=True,y=True)
+                self.sequence_plot.autoRange(padding=.04)
+
+    def zoom_sequence(self, region):
+        if not self.last_sequences:
+            return
+        seq = self.last_sequences[0]
+        if region == 'mw':
+            cursor = 0
+            intervals = []
+            for duration, voltage in seq.channels['iq_i']:
+                if voltage:
+                    intervals.append((cursor, cursor + duration))
+                cursor += duration
+            if not intervals:
+                return
+            start, end = intervals[0][0], intervals[-1][1]
+            margin = max(300, (end - start) * .2)
+            start, end = start - margin, end + margin
+        else:
+            start = seq.metadata['trigger_start_ns'] - 300
+            end = seq.metadata['readout_start_ns'] + 2000
+        self.sequence_plot.setXRange(start / 1000, end / 1000, padding=0)

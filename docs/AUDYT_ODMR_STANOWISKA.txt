@@ -155,6 +155,13 @@ AVER ×16, położenie impulsu optycznego i okna CH2. Nie obchodzić timeoutu
 ani wymogu świeżego triggera. Pulse Streamer może uruchamiać się przez
 IMMEDIATE, podczas gdy to jego wyjście D0 wyzwala osobne urządzenie DSO-X.
 
+Aktualizacja 20.12.2026: usunięto obowiązkowe oczekiwanie na AER przed startem.
+Po RUN sterownik rozpoczyna sekwencję D0; TER i WAV:COUN? potwierdzają świeżą,
+pełną akwizycję. Na fizycznym 3034A test D0 ukończył 1, 16 i 128 uśrednień.
+Testy lokalnego serwera SCPI obejmują stałe AER=0, brak triggera i brak pełnego
+uśrednienia. Wszystkie pięć trybów ukończyło także nowe pomiary sprzętowe.
+Szczegóły wyników: CZASY_I_WALIDACJA.md, dist/pulsed-repair/mm-20261220.
+
 KOLEJNOŚĆ URUCHOMIENIA NA STANOWISKU
 
 1. Zachować konfigurację, która dała użyteczny przebieg ręczny, i wykonać

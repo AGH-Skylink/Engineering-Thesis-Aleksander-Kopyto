@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 class SimSG386:
     def __init__(self):
         self.frequency_hz = 2.87e9
-        self.power_dbm = -30.0
+        self.power_dbm = -10.0
         self.enabled = False
         self.connected = False
 
@@ -113,6 +113,26 @@ class SimHMP4040:
         current = min(self.voltage[index] / resistance_ohm, self.current_limit[index])
         return current * resistance_ohm, current
 
+    def read_state(self, channel):
+        from nv_lab.hardware.hmp4040 import CoilReading
+        voltage, current = self.measure(channel)
+        index = channel - 1
+        return CoilReading(channel, self.voltage[index], self.current_limit[index], voltage, current, self.enabled[index])
+
+    def apply(self, channel, current_a, voltage_v):
+        self.configure(channel, voltage_v, current_a)
+        return self.read_state(channel)
+
+    def set_output(self, channel, enabled):
+        if type(enabled) is not bool or channel not in range(1, 5):
+            raise ValueError("HMP4040: niepoprawne wyjście.")
+        self.enabled[channel-1] = enabled
+        return self.read_state(channel)
+
+    def disable_coils(self, channels):
+        for channel in channels:
+            self.set_output(channel, False)
+
     def close(self):
         self.enabled = [False] * 4
 
@@ -169,6 +189,7 @@ class SimInfiniiVisionScope:
         cfg=self.pulsed
         sequence=self.pulse.last_sequence
         dt=cfg.capture_ns*1e-9/self.points
+        t0=-cfg.capture_ns*0.1e-9
         dip=0
         model_pi_ns = 1000 if cfg.mode in ("RABI", "PULSED_ODMR") else 100
         if cfg.mode=="T2" and self.rf.enabled:
@@ -182,11 +203,18 @@ class SimInfiniiVisionScope:
             pulse_ns = sequence.metadata["pi_end_ns"] - sequence.metadata["pi_start_ns"]
             dip*=math.sin(math.pi*pulse_ns/(2*model_pi_ns))**2
         values=[]
+        polarity = -1 if self.config.photodiode_inverted else 1
+        before_dark = -sequence.metadata.get("dark_ns", cfg.capture_ns)*1e-9
         for i in range(self.points):
-            after=i*dt-cfg.trigger_lead_ns*1e-9
-            level=0.002 if after<0 else 0.002+0.07*(1-dip*math.exp(-after/1e-6))
-            values.append(level+self.random.gauss(0,self.config.simulation_noise_v/math.sqrt(cfg.average_count)))
-        return Waveform(values,dt,metadata={"simulated":True,"trigger_verified":True,
+            after=t0+i*dt-cfg.trigger_lead_ns*1e-9
+            if after < before_dark:
+                level = 0.072
+            elif after < 0:
+                level = 0.002
+            else:
+                level = 0.002 + 0.07*(1-dip*math.exp(-after/1e-6))
+            values.append(polarity*level+self.random.gauss(0,self.config.simulation_noise_v/math.sqrt(cfg.average_count)))
+        return Waveform(values,dt,t0,metadata={"simulated":True,"trigger_verified":True,
             "waveform_count":cfg.average_count,"profile":"simulated-legacy-trigger-WORD",
             "model_t1_ns":350000,"model_pi_ns":model_pi_ns,"model_t2_ns":80000})
 
