@@ -2,11 +2,20 @@
 
 Uruchom **`dist/NVLab.exe`** dwuklikiem. Python nie musi być zainstalowany.
 Program startuje w trybie symulatora; sam nie łączy się z aparaturą.
-Wersja z 20.12.2026 udostępnia pięć trybów pomiarowych i cztery zakładki główne
+Wersja z 21.12.2026 udostępnia pięć trybów pomiarowych i cztery zakładki główne
 Pomiary, Magnetyka, Ustawienia oraz Interpretacja wyników. Odczytuje dane CSV/JSON,
 fit, reszty i model Zeemana, obsługuje AVER do 4096 oraz trzy cewki HMP4040.
 Domyślna moc RF wynosi −10 dBm. Lokalny `kalibracja_impulsowa.json` zawiera
 profil stanowiska i sprawdzone okno 0,7–4,5 µs.
+W Interpretacji wyników oraz w oknie dopasowania Rabi program porównuje modele
+jednej oscylacji, rozciągniętej obwiedni, trendu i dwóch składowych. Dobór
+uwzględnia BIC oraz walidację na pominiętych blokach danych. Z pomiaru 640
+punktów uzyskano częstości 2,082 oraz 2,823 MHz i maksimum pierwszego cyklu
+158,2 ns. Szczegóły oraz pomiar Pulsed ODMR z 968 punktami znajdują się w
+`dist/raport_pomiarowy/wysoka_rozdzielczosc_20261221/`.
+Flaga CLI `nv_lab.campaign --high-resolution` wybiera 640/968 punktów i AVER
+2048 w tych dwóch trybach. Ponowny pomiar na stanowisku można uruchomić z
+ustaloną kalibracją 2870,1 MHz, π 160 ns oraz mocą −10 dBm.
 Aktualizacja 2026-11-17: obsługiwane są DSO-X 3034A (zgłoszony na stanowisku)
 oraz 2014A. Stara wersja odrzucała IDN 3034A. Przed podmianą EXE zamknij
 poprzednią uruchomioną wersję; pip nie aktualizuje zawartości gotowego EXE.

@@ -293,5 +293,31 @@
     "size_bytes": 792273,
     "downloaded_utc": "2026-12-20T21:35:23.753657+00:00",
     "pages": 12
+  },
+  {
+    "id": "L20",
+    "file": "Vallabhapurapu_2021_Fast_coherent_control_NV_ensemble.pdf",
+    "title": "Vallabhapurapu i in. (2021), Fast coherent control of a nitrogen-vacancy-center spin ensemble using a KTaO3 dielectric resonator at cryogenic temperatures",
+    "doi": "10.1103/PhysRevApplied.16.044051",
+    "url": "https://arxiv.org/pdf/2105.06781",
+    "kind": "author manuscript",
+    "download_url": "https://arxiv.org/pdf/2105.06781",
+    "sha256": "2edb8a90e3025f6491a2950dd80e97da854075c02b21bf9150544f44e8ccb714",
+    "size_bytes": 3074274,
+    "downloaded_utc": "2026-12-21T02:00:38.354080+00:00",
+    "pages": 19
+  },
+  {
+    "id": "L21",
+    "file": "Childress_2025_Bias_field_free_NV_ensembles.pdf",
+    "title": "Childress i in. (2025), Bias-field-free operation of nitrogen-vacancy ensembles in diamond for accurate vector magnetometry",
+    "doi": "10.1103/zcdm-5qq3",
+    "url": "https://arxiv.org/pdf/2505.24574",
+    "kind": "author manuscript",
+    "download_url": "https://arxiv.org/pdf/2505.24574",
+    "sha256": "0e675496bc3c50575b55fbfbf1001c4df5a1a3d99b4c47471133b69409b9801c",
+    "size_bytes": 10903591,
+    "downloaded_utc": "2026-12-21T02:00:39.305766+00:00",
+    "pages": 20
   }
 ]

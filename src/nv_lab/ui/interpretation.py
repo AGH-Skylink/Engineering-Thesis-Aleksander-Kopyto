@@ -120,7 +120,7 @@ class InterpretationWorker(QThread):
 
     def run(self):
         try:
-            self.fitted.emit(analyze_series(self.series))
+            self.fitted.emit(analyze_series(self.series, detailed_rabi=True))
         except Exception as exc:
             self.failed.emit(str(exc))
 
@@ -171,18 +171,40 @@ def _interpret(mode, fit, unit):
                    "Badano zespół około 20 ppm NV przy B = 28 G; moc, naprężenia i koncentracja wpływają na porównanie.")
         return metrics, meaning, '<a href="https://doi.org/10.1103/PhysRevB.94.035204">Mrózek i in. 2016</a> · <a href="https://arxiv.org/abs/1410.0178">Chipaux i in. 2015 — rekonstrukcja pola</a>'
     if mode == "RABI":
-        metrics = (f"fR = {_uncertainty(p, 'rabi_mhz', 'rabi_std_mhz')} MHz\n"
-                   f"π z połowy okresu = {_uncertainty(p, 'pi_half_period_ns', 'pi_half_period_std_ns', decimals=1)} ns\n"
-                   f"Pierwsze maksimum = {p['first_max_ns']:.1f} ns\n" if p["first_max_ns"] is not None else
-                   f"fR = {_uncertainty(p, 'rabi_mhz', 'rabi_std_mhz')} MHz\nπ z okresu = {p['pi_half_period_ns']:.1f} ns\n")
-        metrics += f"Czas obwiedni = {p['envelope_ns']:.1f} ns · {quality}"
-        meaning = ("Przy stałej częstotliwości MW zmieniamy długość impulsu. Okres oscylacji wynika ze sprzężenia spinu z polem mikrofalowym. "
-                   "Dla rezonansowego układu dwupoziomowego tπ = 1/(2 fR), a t(π/2) = ½ tπ. Pierwsze maksimum kontrastu jest praktyczną nastawą roboczą. "
-                   "tłumienie, faza i wiele orientacji NV przesuwają je względem połowy okresu.\n\n"
-                   "Rabi pomaga skalibrować B₁ mikrofal i impulsy używane w T1/T2. Do pola stałego B potrzebujemy widma ODMR.\n\n"
-                   "Mrózek i in. stosowali fR około 1,2 oraz 1,6 MHz przy dwóch polach MW. Tetienne i in. ustawiali około 12 MHz "
-                   "przy 480 G. Różne anteny i moce zmieniają częstotliwość Rabiego.")
-        return metrics, meaning, '<a href="https://doi.org/10.1103/PhysRevB.94.035204">Mrózek i in. 2016</a> · <a href="https://doi.org/10.1103/PhysRevB.97.085402">Tetienne i in. 2018</a>'
+        components = p.get("components", [])
+        metrics = fit.model + "\n"
+        if components:
+            for index, component in enumerate(components, 1):
+                uncertainty = _uncertainty(component, "frequency_mhz", "frequency_std_mhz")
+                envelope = (f"T obw. = {component['decay_ns']:.1f} ns" if component["decay_ns"] is not None
+                            else "zanik poza rozpoznanym oknem")
+                metrics += f"f{index} = {uncertainty} MHz · {envelope}\n"
+        else:
+            metrics += f"fR = {_uncertainty(p, 'rabi_mhz', 'rabi_std_mhz')} MHz\n"
+        metrics += f"½ okresu dominującego = {_uncertainty(p, 'pi_half_period_ns', 'pi_half_period_std_ns', decimals=1)} ns\n"
+        if p["first_max_ns"] is not None:
+            metrics += f"Maksimum pierwszego cyklu = {p['first_max_ns']:.1f} ns\n"
+        if "envelope_exponent" in p:
+            metrics += f"Wykładnik obwiedni = {p['envelope_exponent']:.2f}\n"
+        comparison = p.get("comparison")
+        if comparison:
+            selected = next(model for model in comparison["models"] if model["kind"] == comparison["selected"])
+            baseline = comparison["models"][0]
+            if selected["cv_rmse"] is not None:
+                error_unit = "p.p." if unit == "%" else unit
+                metrics += f"RMSE walidacji = {selected['cv_rmse']:.3f} {error_unit}\n"
+            if selected is not baseline:
+                metrics += f"Poprawa BIC vs jedna oscylacja = {baseline['bic']-selected['bic']:.1f}\n"
+        metrics += quality
+        meaning = ("Przy stałej częstotliwości MW zmieniamy długość impulsu. Dla rezonansowego układu dwupoziomowego "
+                   "tπ = 1/(2 fR). Maksimum kontrastu w pierwszym cyklu służy do praktycznego doboru impulsu. "
+                   "W zespole NV rozkład odstrojeń, oddziaływanie nadsubtelne i różne projekcje B₁ mogą tworzyć kilka częstości. "
+                   "Porównanie modeli wykorzystuje BIC oraz walidację na pominiętych blokach danych.\n\n"
+                   "Wyznaczone częstości opisują obserwowaną dynamikę. Identyfikacja osi NV i przejść wymaga rozdzielonego widma "
+                   "lub dodatkowych pomiarów zależności od odstrojenia. Rabi pomaga skalibrować impulsy używane w T1/T2. "
+                   "Do wyznaczenia pola stałego służy rozszczepienie ODMR.")
+        return metrics, meaning, ('<a href="https://doi.org/10.1103/PhysRevApplied.16.044051">Vallabhapurapu i in. 2021</a> · '
+                                  '<a href="https://doi.org/10.1103/zcdm-5qq3">Childress i in. 2025</a>')
     scale, time_unit = (1000., "ms") if mode == "T1" else (1e6, "µs")
     metrics = (f"{mode} = {_uncertainty(p, 'decay_s', 'decay_std_s', scale)} {time_unit}\n"
                f"Amplituda {p['amplitude']:+.4f} · tło {p['offset']:+.4f}\n"
@@ -408,7 +430,7 @@ class InterpretationPanel(QWidget):
                                  projections["projections_mt"][0] if projections else None)
             positions = [(line["frequency_mhz"], f"{line['frequency_mhz']:.2f} MHz", "#a7692c") for line in fit.field["lines"]]
         elif series.mode == "RABI":
-            positions = [(fit.parameters["pi_half_period_ns"], "½ okresu", "#218367")]
+            positions = [(fit.parameters["pi_half_period_ns"], "½ okresu dominującego", "#218367")]
             if fit.parameters["first_max_ns"] is not None:
                 positions.append((fit.parameters["first_max_ns"], "Maksimum", "#a7692c"))
         else:

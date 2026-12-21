@@ -6,6 +6,7 @@ import pyqtgraph as pg
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QVBoxLayout
 
+from nv_lab.campaign_analysis import analyze_series
 from nv_lab.core.fitting import fit_curve, measurement_labels
 
 logger = logging.getLogger(__name__)
@@ -30,8 +31,8 @@ class FitDialog(QDialog):
         summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         layout.addWidget(summary)
         try:
-            self.fit = fit_curve(series)
-        except ValueError as exc:
+            self.fit = analyze_series(series, detailed_rabi=True) if series.mode == "RABI" else fit_curve(series)
+        except (ValueError, RuntimeError) as exc:
             self.fit = None
             summary.setText(str(exc))
         else:
@@ -49,11 +50,12 @@ class FitDialog(QDialog):
             unit = "p.p." if series.y_unit == "%" else series.y_unit
             text = (f"Pojedyncza linia Lorentza · f₀ = {p['center_hz']/1e6:.4f} MHz · "
                     f"FWHM = {p['fwhm_hz']/1e6:.3f} MHz · amplituda = {p['height']:.4g} {unit}")
-        elif "rabi_hz" in p:
-            text = (f"Tłumiona sinusoida · fR = {p['rabi_hz']/1e6:.3f} MHz · "
-                    f"π z okresu = {p['pi_s']*1e9:.1f} ns · czas tłumienia = {p['decay_s']*1e9:.1f} ns")
-            if "first_peak_s" in p:
-                text += f" · pierwsze maksimum = {p['first_peak_s']*1e9:.1f} ns"
+        elif "components" in p:
+            frequencies = " / ".join(f"{component['frequency_mhz']:.3f}" for component in p["components"])
+            text = (f"{self.fit.model} · częstości: {frequencies} MHz · "
+                    f"½ okresu dominującego = {p['pi_half_period_ns']:.1f} ns")
+            if p["first_max_ns"] is not None:
+                text += f" · maksimum pierwszego cyklu = {p['first_max_ns']:.1f} ns"
         else:
             text = f"Zanik wykładniczy · {series.mode} = {p['decay_s']*1e6:.4g} µs"
         return f"{text} · R² = {self.fit.r_squared:.4f}"

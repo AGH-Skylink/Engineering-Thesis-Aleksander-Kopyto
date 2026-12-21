@@ -17,6 +17,7 @@ from nv_lab.core.fitting import MeasurementSeries, fit_curve, measurement_series
 from nv_lab.core.magnetics import GAMMA_MHZ_PER_MT, estimate_field, fit_spectrum, suggest_pairs
 from nv_lab.core.odmr import Waveform
 from nv_lab.core.pulsed import FIXED_DARK_MODES, PulsedConfig, paired_contrast, window_means
+from nv_lab.core.rabi import compare_rabi_models
 
 
 MODE_LABELS = {"CW": "CW ODMR", "RABI": "Rabi", "PULSED_ODMR": "Pulsed ODMR", "T1": "T1", "T2": "T2 echo"}
@@ -241,13 +242,22 @@ def analyze_relaxation(series, initial):
     return AnalysisFit("Zanik wykładniczy + offset", dense*span, model(dense, *params), parameters, r_squared, delta_bic)
 
 
-def analyze_series(series):
+def analyze_series(series, *, detailed_rabi=False):
     if not np.all(np.isfinite(series.y)):
         raise ValueError("Nonfinite measurement values.")
     if series.mode in ("CW_ODMR", "PULSED_ODMR"):
         return analyze_spectrum(series)
     initial = fit_curve(series)
-    return analyze_rabi(series, initial) if series.mode == "RABI" else analyze_relaxation(series, initial)
+    if series.mode != "RABI":
+        return analyze_relaxation(series, initial)
+    if not detailed_rabi:
+        return analyze_rabi(series, initial)
+    comparison = compare_rabi_models(series, initial)
+    selected = comparison.selected
+    x = np.linspace(series.x.min(), series.x.max(), 2000)
+    parameters = selected.parameters()
+    parameters.update(measured_max=float(series.y.max()), comparison=comparison.summary())
+    return AnalysisFit(selected.label, x, selected.predict(x), parameters, selected.r_squared, selected.delta_bic)
 
 
 def load_scans(root, manifest):

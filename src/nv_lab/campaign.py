@@ -16,7 +16,8 @@ def write_manifest(path, document):
     temporary.replace(path)
 
 
-def scan_options(mode, frequency_mhz, pi_ns, readout_window=None, high_averages=False):
+def scan_options(mode, frequency_mhz, pi_ns, readout_window=None, high_averages=False,
+                 high_resolution=False):
     common = ["--scope-scale-v-div", "0.05", "--scope-offset-v", "0", "--power-dbm", "-10"]
     if mode == "CW":
         low, high, points, averages = (2840, 2900, 121, 256) if high_averages else (2820, 2920, 201, 64)
@@ -26,11 +27,15 @@ def scan_options(mode, frequency_mhz, pi_ns, readout_window=None, high_averages=
     common += ["--timings-verified", "--frequency-mhz", str(frequency_mhz), "--pi-ns", str(pi_ns),
                "--pi2-ns", str(round(pi_ns/2)), "--signal-start-ns", str(start), "--signal-stop-ns", str(stop)]
     if mode == "RABI":
-        return common + ["--start-ns", "15", "--stop-ns", "900", "--points", "80",
-                         "--scope-averages", "1024" if high_averages else "128"]
+        points = 640 if high_resolution else 80
+        averages = 2048 if high_resolution else (1024 if high_averages else 128)
+        return common + ["--start-ns", "15", "--stop-ns", "900", "--points", str(points),
+                         "--scope-averages", str(averages)]
     if mode == "PULSED_ODMR":
-        return common + ["--start-mhz", "2840", "--stop-mhz", "2900", "--points", "121",
-                         "--dark-ns", "3000", "--mw-near-readout", "--scope-averages", "512" if high_averages else "128"]
+        points = 968 if high_resolution else 121
+        averages = 2048 if high_resolution else (512 if high_averages else 128)
+        return common + ["--start-mhz", "2840", "--stop-mhz", "2900", "--points", str(points),
+                         "--dark-ns", "3000", "--mw-near-readout", "--scope-averages", str(averages)]
     if mode == "T1":
         return common + ["--start-ns", "20000", "--stop-ns", "25000000", "--points", "61",
                          "--scope-averages", "512" if high_averages else "128"]
@@ -100,6 +105,8 @@ def main(argv=None):
     parser.add_argument("--readout-window-ns", type=int, nargs=2, metavar=("START", "STOP"))
     parser.add_argument("--fixed-calibration", action="store_true", help="Keep the supplied frequency and π across the campaign")
     parser.add_argument("--high-averages", action="store_true", help="Use 256–1024 scope averages and a focused CW range")
+    parser.add_argument("--high-resolution", action="store_true",
+                        help="Use 640 Rabi and 968 pulsed ODMR points with 2048 scope averages")
     parser.add_argument("--narrow-survey", action="store_true", help="Additionally scan the ODMR line at -25 dBm")
     args = parser.parse_args(argv)
     if args.rounds < 1 or args.minutes <= 0:
@@ -111,7 +118,8 @@ def main(argv=None):
     deadline = started + timedelta(minutes=args.minutes)
     manifest = {"started_utc": started.isoformat(), "deadline_utc": deadline.isoformat(),
                 "simulated": not args.hardware, "rounds": args.rounds, "modes": args.modes,
-                "readout_window_ns": args.readout_window_ns, "high_averages": args.high_averages, "state": "RUNNING", "scans": []}
+                "readout_window_ns": args.readout_window_ns, "high_averages": args.high_averages,
+                "high_resolution": args.high_resolution, "state": "RUNNING", "scans": []}
     frequency, pi = args.frequency_mhz, args.pi_ns
     manifest["calibration"] = {"frequency_mhz": frequency, "pi_ns": pi}
     write_manifest(args.output_dir / "campaign.json", manifest)
@@ -122,7 +130,7 @@ def main(argv=None):
                     return 130
                 name = f"round-{round_number:02d}/{mode.lower()}"
                 result = execute_scan(args, manifest, mode, scan_options(mode, frequency, pi, args.readout_window_ns,
-                                                                      args.high_averages), name, deadline)
+                                                                      args.high_averages, args.high_resolution), name, deadline)
                 if not args.fixed_calibration and round_number == 1 and result is not None and mode in ("CW", "RABI"):
                     fit = calibration_fit(result)
                     if mode == "CW" and fit is not None and fit.r_squared >= .8 and fit.parameters["height"] > 0:
