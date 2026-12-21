@@ -26,6 +26,8 @@ class Resonance:
     fwhm_mhz: float
     amplitude: float
     center_std_mhz: float | None = None
+    fwhm_std_mhz: float | None = None
+    amplitude_std: float | None = None
 
 
 @dataclass(frozen=True)
@@ -137,8 +139,13 @@ def fit_spectrum(series: MeasurementSeries, max_lines=8):
     lines = []
     for i, (height, center, width) in enumerate(best.x[2:].reshape((-1, 3))):
         center_index = 3 + 3*i
-        uncertainty = None if covariance is None else float(span * math.sqrt(max(0, covariance[center_index, center_index])))
-        lines.append(Resonance(float(origin+span*center), float(span*width), float(direction*scale*height), uncertainty))
+        center_std = width_std = amplitude_std = None
+        if covariance is not None:
+            center_std = float(span * math.sqrt(max(0, covariance[center_index, center_index])))
+            width_std = float(span * math.sqrt(max(0, covariance[center_index+1, center_index+1])))
+            amplitude_std = float(scale * math.sqrt(max(0, covariance[center_index-1, center_index-1])))
+        lines.append(Resonance(float(origin+span*center), float(span*width), float(direction*scale*height),
+                               center_std, width_std, amplitude_std))
     dense = np.linspace(z[0], z[-1], 1000)
     predicted = baseline + direction * scale * _lorentzian_sum(dense, best.x)
     variation = np.sum((signal - signal.mean())**2)

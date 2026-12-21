@@ -87,7 +87,7 @@ def smoke_test(directory):
         report['curve_fitting']=True
         from nv_lab.core.magnetics import GAMMA_MHZ_PER_MT
         report['workspaces'] = [window.workspace_tabs.tabText(i) for i in range(window.workspace_tabs.count())]
-        if report['workspaces'] != ['Pomiary', 'Magnetyka', 'Ustawienia']:
+        if report['workspaces'] != ['Pomiary', 'Magnetyka', 'Ustawienia', 'Interpretacja wyników']:
             raise RuntimeError('Magnetic workspace navigation failed')
         window.workspace_tabs.setCurrentIndex(1)
         magnetic = window.magnetics.spectrum
@@ -110,6 +110,17 @@ def smoke_test(directory):
             raise RuntimeError('Bundled HMP4040 simulation failed')
         report['hmp4040_simulation'] = True
         window.grab().save(str(directory/'magnetics.png'))
+        from nv_lab.core.measurement_file import MeasurementRecord
+        window.workspace_tabs.setCurrentIndex(3)
+        interpretation = window.interpretation
+        interpretation.set_record(MeasurementRecord(MeasurementSeries('CW_ODMR', x, y, '%'), 'SMOKE SIMULATION', True))
+        deadline = time.monotonic()+20
+        while interpretation.worker is not None and time.monotonic()<deadline:
+            app.processEvents();time.sleep(.01)
+        if interpretation.fit is None or not interpretation.fit.field['estimate']:
+            raise RuntimeError('Interpretation of bundled spectrum failed')
+        report['result_interpretation'] = True
+        window.grab().save(str(directory/'interpretation.png'))
         window.workspace_tabs.setCurrentIndex(0)
         window.acquisition.output_dir=directory/'runs'
         window.cw_points.setValue(3);window.cw_averages.setValue(1);window.cw_settling.setValue(0)
@@ -157,7 +168,7 @@ def smoke_test(directory):
                 window.acquisition.stop()
                 while window.acquisition.worker is not None:
                     app.processEvents();time.sleep(.01)
-            while window.magnetics.busy or window.magnetics.spectrum.worker is not None:
+            while window.magnetics.busy or window.magnetics.spectrum.worker is not None or window.interpretation.worker is not None:
                 app.processEvents();time.sleep(.01)
             window.close();app.processEvents()
         (directory/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')

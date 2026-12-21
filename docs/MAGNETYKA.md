@@ -2,7 +2,7 @@
 
 ## Okno programu
 
-Normalne uruchomienie `dist/NVLab.exe` udostępnia trzy obszary na górnym pasku.
+Normalne uruchomienie `dist/NVLab.exe` udostępnia cztery obszary na górnym pasku.
 
 - **Pomiary** obejmuje CW ODMR, Pulsed ODMR, Rabi, T1 i echo Hahna T2,
   podgląd sekwencji, trzy przebiegi oscyloskopu w jednym wierszu, konsolę i dopasowanie krzywych.
@@ -10,6 +10,12 @@ Normalne uruchomienie `dist/NVLab.exe` udostępnia trzy obszary na górnym pasku
   obliczenie pola oraz obsługę trzech cewek zasilanych przez HMP4040.
 - **Ustawienia** zawierają połączenia, mapowanie kanałów, ustawienia symulatorów
   oraz adres, kanały i macierz kalibracji cewek.
+- **Interpretacja wyników** wczytuje zapisy JSON/CSV i manifesty kampanii.
+  Pokazuje punkty, fit, reszty, parametry i ich znaczenie, kontekst wybranych
+  publikacji oraz interaktywny model dubletu Zeemana z regulowanymi B, E i FWHM.
+  Dla Rabi zaznacza pierwsze maksimum i połowę okresu, a dla T1/T2 czas 1/e obwiedni.
+  Słabe dopasowania (R² < 0,5 lub ΔBIC ≤ 6 względem stałego poziomu) oznacza jako opisowe.
+  Import skanów kontrolnych z kampanii oznacza ich pochodzenie i cel.
 
 Domyślna moc generatora SG386 wynosi −10 dBm. Uśredniania oscyloskopu są
 wybierane strzałkami jako potęgi dwójki od 1 do 4096. Ustawienie dotyczy
@@ -81,7 +87,7 @@ oraz wykrywanie są operacjami odczytu; zmiany wyjść następują po poleceniac
 operatora. Stan połączenia i odczyty są prezentowane w Magnetyce, a ostatni
 odczyt ze znacznikiem czasu może znaleźć się w JSON następnego pomiaru.
 Polecenia i limity opisano w instrukcji producenta.
-[R&S HMP Series User Manual, rozdziały 8.3–8.7](https://scdn.rohde-schwarz.com/ur/pws/dl_downloads/pdm/cl_manuals/user_manual/1178_6833_01/HMPSeries_UserManual_en_04.pdf).
+[R&S HMP Series User Manual, rozdziały 8.3–8.7](https://scdn.rohde-schwarz.com/ur/pws/dl_downloads/pdm/cl_manuals/user_manual/1178_6833_01/HMPSeries_UserManual_en_05.pdf).
 
 ### Kalibracja pola od cewek
 
@@ -114,4 +120,21 @@ przygotowuje PDF i tabele w katalogu `analysis`. Wyniki uzyskane przez ponowną
 integrację zapisanych przebiegów są dostępne w `window_comparison.csv`.
 Można powtórzyć wybrane tryby z `--modes RABI PULSED_ODMR T1 T2`, podać
 `--readout-window-ns 700 4500` oraz `--fixed-calibration` z ustalonym f i π.
+Opcja `--high-averages` wybiera profil 256–1024 AVER i węższą oś CW.
 Podczas kampanii ten sam zestaw urządzeń jest obsługiwany kolejno przez CLI.
+
+Archiwum z 20.12.2026 obejmuje kampanie `campaign-20261220`,
+`campaign-20261220-high-avg`, `campaign-20261220-controls` oraz
+`campaign-20261220-gui-verification` w katalogu `dist`. Ostatnia kampania
+potwierdza normalny START w GUI przy AVER 4096 i sprzętowy pomiar z gotowego
+`NVLab.exe --measure`. Wyniki zbiorcze oraz porównanie publikacji przygotowuje
+polecenie działające na istniejących zapisach.
+
+```powershell
+./.venv312/Scripts/python.exe scripts/Create-MeasurementReport.py
+```
+
+Wyniki są w [dist/raport_pomiarowy/README.md](../dist/raport_pomiarowy/README.md).
+Zapisany [końcowy odczyt aparatury](../dist/raport_pomiarowy/stanowisko_koncowe.json)
+potwierdził wyłączenie RF SG386 i brak aktywnego streamingu Pulse Streamera.
+HMP4040 nie pojawił się w wykrytych zasobach VISA.

@@ -1,44 +1,24 @@
 """ODMR spectra, resonance pairs and field estimates in the magnetics workspace."""
 
-import csv
 from dataclasses import asdict
 import json
 from pathlib import Path
 
-import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import QSignalBlocker, QThread, QTimer, Signal
 from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QFileDialog, QHeaderView, QHBoxLayout,
                                QLabel, QPushButton, QTableWidget, QVBoxLayout, QWidget)
 
-from nv_lab.core.fitting import MeasurementSeries, measurement_series
+from nv_lab.core.fitting import measurement_series
 from nv_lab.core.magnetics import NV_AXIS_LABELS, ZeemanPair, estimate_field, fit_spectrum, suggest_pairs
-from nv_lab.core.pulsed import paired_contrast
+from nv_lab.core.measurement_file import load_measurement
 
 
 def load_odmr_file(path):
-    path = Path(path)
-    if path.suffix.lower() == ".json":
-        document = json.loads(path.read_text(encoding="utf-8-sig"))
-        series = measurement_series(document["config"], document["points"])
-        return series, bool(document.get("simulated", False))
-    with path.open(encoding="utf-8-sig", newline="") as stream:
-        reader = csv.DictReader(stream)
-        rows = list(reader)
-        columns = set(reader.fieldnames or ())
-    if not rows:
-        raise ValueError("Plik CSV jest pusty.")
-    simulated = rows[0].get("simulated", "false").lower() in ("true", "1")
-    if "sweep_frequency_hz" in columns and {"reference_ratio", "signal_ratio"} <= columns:
-        x = [float(row["sweep_frequency_hz"]) for row in rows]
-        values = [paired_contrast(float(row["reference_ratio"]), float(row["signal_ratio"])) for row in rows]
-        return MeasurementSeries("PULSED_ODMR", np.asarray(x), 100*np.asarray(values, dtype=float), "%"), simulated
-    if {"frequency_hz", "contrast_fraction", "signal_v"} <= columns:
-        x = [float(row["frequency_hz"]) for row in rows]
-        referenced = any(row["contrast_fraction"].strip() for row in rows)
-        values = [float(row["contrast_fraction"]) if row["contrast_fraction"].strip() else np.nan for row in rows] if referenced else [float(row["signal_v"]) for row in rows]
-        return MeasurementSeries("CW_ODMR", np.asarray(x), np.asarray(values)* (100 if referenced else 1), "%" if referenced else "V"), simulated
-    raise ValueError("Plik CSV musi zawierać punkty widma CW lub Pulsed ODMR z programu NVLab.")
+    record = load_measurement(path)
+    if record.series.mode not in ("CW_ODMR", "PULSED_ODMR"):
+        raise ValueError("Wybierz widmo CW ODMR lub Pulsed ODMR.")
+    return record.series, record.simulated
 
 
 class SpectrumWorker(QThread):
@@ -212,7 +192,8 @@ class SpectrumPanel(QWidget):
         if series.mode not in ("CW_ODMR", "PULSED_ODMR"):
             raise ValueError("Wybierz widmo CW ODMR lub Pulsed ODMR.")
         self.series, self.source, self.simulated_source = series, str(source), simulated
-        self.source_label.setText(f"{'SYMULACJA' if simulated else 'SPRZĘT'} · {Path(str(source)).name} · {len(series.x)} punktów")
+        provenance = "SYMULACJA" if simulated is True else "SPRZĘT" if simulated is False else "IMPORT"
+        self.source_label.setText(f"{provenance} · {Path(str(source)).name} · {len(series.x)} punktów")
         self.source_label.setToolTip(str(source))
         self.plot.setLabel("left", "Napięcie" if series.y_unit == "V" else "Kontrast", units=series.y_unit)
         self.measured_curve.setData(series.x / 1e6, series.y)

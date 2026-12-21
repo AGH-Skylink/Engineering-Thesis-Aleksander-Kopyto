@@ -6,7 +6,7 @@ w `src/nv_lab/ui`. Uruchomienie: `python -m nv_lab.ui` po instalacji zależnośc
 CW/Pulsed ODMR, Rabi, T1 i T2 echo mają silniki, symulatory i adaptery rzeczywistych urządzeń.
 Wszystkie pięć trybów wykonano na stanowisku z DSO-X3034A. Instrukcja: [URUCHOMIENIE_ODMR.md](URUCHOMIENIE_ODMR.md).
 Pochodzenie czasów i protokół kontroli: [CZASY_I_WALIDACJA.md](CZASY_I_WALIDACJA.md).
-Główne zakładki to Pomiary, Magnetyka i Ustawienia. Dopasowanie widm, obliczanie
+Główne zakładki to Pomiary, Magnetyka, Ustawienia i Interpretacja wyników. Dopasowanie widm, obliczanie
 projekcji i wektora pola oraz obsługę HMP4040 opisuje [MAGNETYKA.md](MAGNETYKA.md).
 Poniżej zachowano pierwotny projekt docelowy.
 

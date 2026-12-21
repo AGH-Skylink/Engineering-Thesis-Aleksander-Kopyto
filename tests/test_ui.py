@@ -67,7 +67,15 @@ class OfflineWindowTests(unittest.TestCase):
 
     def dispose_window(self):
         from shiboken6 import delete
-        self.window.close()
+        from PySide6.QtTest import QTest
+        deadline = time.monotonic() + 30
+        # A close request may be deferred until a measurement or fit worker
+        # confirms shutdown. Process those signals before deleting the widget.
+        while not self.window.close():
+            QTest.qWait(20)
+            if time.monotonic() >= deadline:
+                self.fail("Window did not close after worker shutdown")
+        self.app.processEvents()
         delete(self.window)
 
     @classmethod
@@ -164,7 +172,7 @@ class OfflineWindowTests(unittest.TestCase):
         self.assertEqual(self.window.tau_start.value(), 250)
         self.assertTrue(self.window.preview_button.isEnabled())
 
-    def wait_until(self, condition, timeout=12):
+    def wait_until(self, condition, timeout=30):
         from PySide6.QtTest import QTest
         deadline = time.monotonic() + timeout
         while not condition() and time.monotonic() < deadline:
@@ -177,7 +185,7 @@ class OfflineWindowTests(unittest.TestCase):
         from nv_lab.core.magnetics import GAMMA_MHZ_PER_MT
         w = self.window
         self.assertEqual([w.workspace_tabs.tabText(i) for i in range(w.workspace_tabs.count())],
-                         ["Pomiary", "Magnetyka", "Ustawienia"])
+                         ["Pomiary", "Magnetyka", "Ustawienia", "Interpretacja wyników"])
         self.assertEqual(w.power.value(), -10.)
         w.environment.setCurrentIndex(0)
         w.workspace_tabs.setCurrentIndex(1)
@@ -225,6 +233,55 @@ class OfflineWindowTests(unittest.TestCase):
                 self.assertEqual(w.magnetics.coils.settings.address, "192.168.0.21")
             finally:
                 os.chdir(previous)
+
+    def test_interpretation_loads_campaign_and_opens_magnetics(self):
+        import numpy as np
+        from nv_lab.core.magnetics import GAMMA_MHZ_PER_MT
+        w = self.window
+        w.environment.setCurrentIndex(0)
+        w.workspace_tabs.setCurrentIndex(3)
+        w.show()
+        self.app.processEvents()
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            x = np.linspace(2840, 2900, 121)
+            split = GAMMA_MHZ_PER_MT*.4
+            y = sum(3/(1+((x-center)/2)**2) for center in (2870-split, 2870+split))
+            data = {"config": {"reference": True}, "simulated": True, "state": "COMPLETED",
+                    "points": [{"frequency_hz": float(f*1e6), "contrast": float(v/100)} for f, v in zip(x, y)]}
+            (path/"odmr.json").write_text(json.dumps(data), encoding="utf-8")
+            (path/"campaign.json").write_text(json.dumps({"scans": [{"name": "CW", "state": "COMPLETED", "data": "odmr.json"}]}), encoding="utf-8")
+            interpretation = w.interpretation
+            interpretation.open_path(path/"campaign.json")
+            self.wait_until(lambda: interpretation.worker is None)
+            self.assertTrue(interpretation.campaign.isVisible())
+            self.assertAlmostEqual(interpretation.fit.field["estimate"]["projections_mt"][0], .4, places=4)
+            self.assertTrue(interpretation.magnetic_button.isEnabled())
+            self.assertTrue(interpretation.save_button.isEnabled())
+            self.assertAlmostEqual(interpretation.model.field.value(), .4, places=3)
+            interpretation.magnetic_button.click()
+            self.wait_until(lambda: w.magnetics.spectrum.worker is None)
+            self.assertEqual(w.workspace_tabs.currentIndex(), 1)
+            self.assertAlmostEqual(w.magnetics.spectrum.estimate.projections_mt[0], .4, places=4)
+
+    def test_interpretation_marks_weak_control_without_time_markers(self):
+        import numpy as np
+        from nv_lab.core.fitting import MeasurementSeries
+        from nv_lab.core.measurement_file import MeasurementRecord
+        window = self.window
+        window.environment.setCurrentIndex(0)
+        window.workspace_tabs.setCurrentIndex(3)
+        window.show()
+        x = np.linspace(2.2e-6, 250e-6, 101)
+        y = .001*np.cos(np.arange(len(x))*np.pi) + .002*np.exp(-x/60e-6)
+        panel = window.interpretation
+        panel.set_record(MeasurementRecord(MeasurementSeries("T2", x, y, ""), "kontrola", False,
+                                           state="COMPLETED", control=True))
+        self.wait_until(lambda: panel.worker is None)
+        self.assertIn("KONTROLA", panel.source.text())
+        self.assertIn("Słabo rozpoznawalny", panel.metrics.text())
+        self.assertEqual(panel.markers, [])
+        self.assertTrue(panel.save_button.isEnabled())
 
     def make_demo(self):
         self.dispose_window()

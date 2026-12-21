@@ -21,6 +21,7 @@ from nv_lab.experiments.storage import RunJournal, save_csv, save_run
 from nv_lab.hardware.hmp4040 import CoilSettings
 from nv_lab.hardware.simulators import SimStation
 from nv_lab.ui.live_scope import LiveScopeWorker
+from nv_lab.ui.interpretation import InterpretationPanel
 from nv_lab.ui.magnetics import MagneticsPanel
 from nv_lab.ui.settings import SettingsPanel
 
@@ -139,6 +140,9 @@ class CWController(QObject):
         window.workspace_tabs.addTab(window.magnetics, "Magnetyka")
         window.settings_panel = SettingsPanel(self.station_config, self.output_dir, self.coil_settings)
         window.workspace_tabs.addTab(window.settings_panel, "Ustawienia")
+        window.interpretation = InterpretationPanel(self.output_dir)
+        window.workspace_tabs.addTab(window.interpretation, "Interpretacja wyników")
+        window.interpretation.magnetics_requested.connect(self.interpretation_to_magnetics)
         window.settings_button = window.settings_panel.save_button
         window.settings_panel.saved.connect(self.apply_settings)
         window.settings_panel.cancelled.connect(lambda: window.workspace_tabs.setCurrentIndex(0))
@@ -283,6 +287,15 @@ class CWController(QObject):
         self.window.settings_panel.load_coils(settings)
         self._save_settings()
 
+    def interpretation_to_magnetics(self, record):
+        spectrum = self.window.magnetics.spectrum
+        if spectrum.worker is not None:
+            logger.info("Trwa dopasowanie widma w zakładce Magnetyka.")
+            return
+        spectrum.follow_latest = False
+        spectrum.set_series(record.series, record.source, record.simulated)
+        self.window.workspace_tabs.setCurrentIndex(1)
+
     def coil_busy_changed(self, busy):
         self.window.settings_button.setEnabled(not busy and self.worker is None and self.live_scope is None)
 
@@ -319,6 +332,7 @@ class CWController(QObject):
             w.notice.setStyleSheet("background:#e7f1ff; color:#183b6b; padding:9px;")
         w.console._set_busy(False)
         w.magnetics.configure(self.station_config, self.coil_settings, self.simulated, self.output_dir)
+        w.interpretation.output_dir = self.output_dir
         self.update_scope_view()
         self.mode_changed()
 
@@ -668,6 +682,7 @@ class CWController(QObject):
     def _result(self, result):
         self.last_run = result
         self.window.magnetics.accept_run(result)
+        self.window.interpretation.accept_run(result)
         self.window.help_panel.run_result(result)
         if result.storage_errors:
             self.window.feedback.setText("AUTOZAPIS NIEPEŁNY: " + "; ".join(result.storage_errors)

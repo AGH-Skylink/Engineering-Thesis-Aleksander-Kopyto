@@ -152,6 +152,7 @@ class MainWindow(QMainWindow):
         self.demo = None
         self.acquisition = None
         self.magnetics = None
+        self.interpretation = None
         self.workspace_tabs = None
         self.setWindowTitle("NV Lab — stanowisko magnetometru | OFFLINE")
         self.resize(1360, 900)
@@ -684,7 +685,9 @@ class MainWindow(QMainWindow):
         if self.acquisition is not None and not self.acquisition.request_close():
             event.ignore()
             return
-        if self.magnetics is not None and not self.magnetics.request_close():
+        magnetics_ready = self.magnetics is None or self.magnetics.request_close()
+        interpretation_ready = self.interpretation is None or self.interpretation.request_close()
+        if not magnetics_ready or not interpretation_ready:
             event.ignore()
             return
         if self.demo is not None:

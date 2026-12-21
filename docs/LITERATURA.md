@@ -1,5 +1,7 @@
 # Literatura i dokumentacje — lista startowa do weryfikacji i cytowania
 
+Aktualny indeks publikacji, pobranych PDF-ów, instrukcji aparatury i lokalnych materiałów znajduje się w [literatura/README.md](../literatura/README.md).
+
 ## Fizyka NV
 1. Doherty, M. W. i in., *The nitrogen-vacancy colour centre in diamond*, Physics Reports 528 (2013), DOI: https://doi.org/10.1016/j.physrep.2013.02.001 — podstawy fizyczne (sprawdź zakres konkretnych twierdzeń).
 2. Rondin, L. i in., *Magnetometry with nitrogen-vacancy defects in diamond*, Reports on Progress in Physics 77 (2014), DOI: https://doi.org/10.1088/0034-4885/77/5/056503 — magnetometria NV.

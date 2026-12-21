@@ -1,8 +1,14 @@
 # NV Lab Automation — pakiet roboczy inżynierki
 
-**Status 2026-11-16: prototyp CW ODMR, Pulsed ODMR, T1 i T2 echo z GUI i symulatorami, przygotowany przy wsparciu AI.**
-Przetestowano symulatory, sterowniki przez lokalne serwery SCPI i przepływ GUI.
-Fizyczna walidacja na stanowisku pozostaje do wykonania.
+**Aktualny stan 20.12.2026.** Pięć trybów pomiarowych CW ODMR, Pulsed ODMR, Rabi, T1 i T2 echo przeszło kampanie sprzętowe na DSO-X3034A. Program udostępnia także obliczanie pola z widma, obsługę trzech cewek HMP4040 i zakładkę Interpretacja wyników. Zakończono 31 skanów sprzętowych (2981 punktów i 6014 surowych przebiegów), w tym kontrole poza rezonansem, zależność Rabiego od mocy, pomiar z GUI z AVER 4096 i sprzętowy test zainstalowanego EXE przez CLI. Wszystkie skany przeszły audyt akwizycji. Zbiorczy [raport pomiarowy](dist/raport_pomiarowy/README.md) zawiera fity, tabele, rysunki, porównanie literatury oraz końcowy odczyt aparatury.
+
+- [NVLab.exe](dist/NVLab.exe) — aktualna wersja, domyślnie −10 dBm.
+- [Schemat pracy inżynierskiej PDF](docs/SCHEMAT_PRACY_INZYNIERSKIEJ.pdf) i [wersja edytowalna](docs/SCHEMAT_PRACY_INZYNIERSKIEJ.md).
+- [Biblioteka materiałów](literatura/README.md) — 19 pobranych artykułów i cztery instrukcje aparatury.
+- [Raport pomiarowy PDF](dist/raport_pomiarowy/raport_pomiarowy.pdf) i [atlas fitów](dist/raport_pomiarowy/fity_wszystkich_skanow.pdf).
+
+Kontrole odstrojoną częstotliwością 2820 MHz potwierdziły zależność sygnałów T1 i T2 od rezonansu. Wysokie AVER dało T1 = 5,78 ± 0,29 ms oraz T2 echo = 66,3 ± 5,3 µs dla modelu wykładniczego; przy T2 preferowany model rozciągnięty daje 70,7 ± 2,5 µs. Widma CW i Pulsed ODMR pozostają bez rozdzielonych par Zeemana. HMP4040 nie został wykryty w końcowym odczycie VISA. Zainstalowana wersja przeszła 122 testy automatyczne oraz testy EXE z symulatorem i rzeczywistym sprzętem.
+Program, testy i dokumentację przygotowano przy wsparciu AI. Schemat pracy inżynierskiej i mapę materiałów opisuje [SCHEMAT_PRACY_INZYNIERSKIEJ.md](docs/SCHEMAT_PRACY_INZYNIERSKIEJ.md).
 
 Aktualizacja 2026-11-17: po zgłoszeniu rzeczywistego IDN dodano **DSO-X 3034A**
 (2014A pozostaje obsługiwany). Zależności sprzętowe i pakowanie EXE obejmują
@@ -28,16 +34,18 @@ py -3.12 -m venv .venv312
 ```
 
 Domyślnie wybierany jest **Symulator urządzeń / CW ODMR**. Kliknij START.
-Ustawienia sprzętu, kanałów, I/Q, symulowanych awarii i zapisu są pod przyciskiem
+Ustawienia sprzętu, kanałów, I/Q, symulowanych awarii i zapisu są w zakładce
 **Ustawienia**. Zmiana na **Stanowisko — sprzęt** jest jawna i nie otwiera sama połączeń.
 
-Dostępne są również **Pulsed ODMR**, **T1** oraz **T2 echo**: wybierz tryb i START
+Dostępne są również **Pulsed ODMR**, **Rabi**, **T1** oraz **T2 echo**. Wybierz tryb i START
 w symulatorze. **Podgląd sekwencji** pokazuje harmonogram, a **Czasy / okna / kalibracja π**
 pozwala ustawić jawne okna odczytu. W sprzęcie wymagane są sprawdzone czasy i okablowanie.
 Pochodzenie czasów i test oscyloskopu: [CZASY_I_WALIDACJA.md](docs/CZASY_I_WALIDACJA.md).
 
 Pełna procedura: [URUCHOMIENIE_ODMR.md](docs/URUCHOMIENIE_ODMR.md).
 Źródła i założenia: [SPRZET_I_ZRODLA.md](docs/SPRZET_I_ZRODLA.md).
+Obliczenia pola, HMP4040 i kampanie: [MAGNETYKA.md](docs/MAGNETYKA.md).
+Publikacje i instrukcje pobrane do pracy: [literatura/README.md](literatura/README.md).
 
 ![CW ODMR — rzeczywisty zrzut GUI z danymi syntetycznymi](docs/images/cw-odmr-simulator.png)
 
@@ -48,7 +56,7 @@ Budowa modułowego programu do automatyzacji eksperymentów NV: CW ODMR, pulsed 
 - Bezsprzętowy generator harmonogramu **ideowej** sekwencji T1 i kontrola nieujemnych czasów.
 - Eksport sekwencji do reprezentacji wzorców kanałów (bez przesyłania do sprzętu).
 - Testy jednostkowe standardowym `unittest`.
-- Demo CLI pokazujące czasy impulsów; **brak pomiarów rzeczywistych i brak symulowanych odczytów udających aparaturę**.
+- CLI pomiarowe i wielokrotne kampanie z jawnym wyborem symulacji lub rzeczywistej aparatury.
 - GUI PySide6 z podglądem sekwencji, konsolą i testami komunikacji na żądanie.
 - CW ODMR: sweep częstotliwości, odczyty RF OFF/ON, uśrednianie programowe,
   kontrast, surowe przebiegi, STOP, automatyczny zapis JSON/CSV i dziennik częściowy.
@@ -61,11 +69,9 @@ Budowa modułowego programu do automatyzacji eksperymentów NV: CW ODMR, pulsed 
 - Osobny tryb `python -m nv_lab.ui --demo`: animowane wykresy i logi z jawnie
   oznaczonymi danymi syntetycznymi; bez dostępu do aparatury.
 
-## Co jeszcze nie działa
-- Walidacja fizyczna sterowników i synchronizacji impulsowej, automatyczne Rabi,
-  dopasowanie T1/T2/rezonansów i przeliczenie na pole magnetyczne. Działający
-  symulator nie oznacza walidacji pomiarowej stanowiska.
-- Parametry lasera, polaryzacja bramkowania, opóźnienia torów, rzeczywiste okna detekcji i dopasowanie muszą zostać ustalone w laboratorium.
+## Zakres kalibracji stanowiska
+- Zrealizowano pomiary rzeczywiste, dopasowanie krzywych, ocenę powtarzalności i okien odczytu.
+- Wektor pola z ODMR wymaga rozdzielonych par rezonansów i kalibracji osi NV. Obsługa HMP4040 została sprawdzona z symulatorem i odpowiedziami SCPI; po podłączeniu zasilacza potrzebne są odczyty sprzętowe i pomiar macierzy cewek.
 
 ## Pierwsze kroki
 ```bash

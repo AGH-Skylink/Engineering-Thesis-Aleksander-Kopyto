@@ -22,6 +22,9 @@ class MagnetometryTests(unittest.TestCase):
         fit = fit_spectrum(MeasurementSeries("CW_ODMR", x*1e6, y, "%"))
         self.assertEqual(len(fit.resonances), 2)
         self.assertGreater(fit.r_squared, .99)
+        for line in fit.resonances:
+            self.assertGreater(line.fwhm_std_mhz, 0)
+            self.assertGreater(line.amplitude_std, 0)
         pairs = suggest_pairs(fit)
         self.assertEqual(len(pairs), 1)
         result = estimate_field(pairs)

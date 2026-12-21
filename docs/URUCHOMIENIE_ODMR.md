@@ -142,10 +142,18 @@ Pomiar realizuje echo Hahna. Menu Analiza wyznacza czas zaniku wykładniczego T1
 START w GUI uruchamia pomiar bez dodatkowych pól potwierdzenia po sprawdzeniu
 adresów, mapowania kanałów i dopuszczalnych wartości parametrów.
 Plik `kalibracja_impulsowa.json` obok EXE wczytuje dla tego stanowiska
-2870 MHz, −10 dBm i π = 150 ns z prób Rabi. π/2 = 75 ns jest wartością roboczą.
+2870,1 MHz, −10 dBm i π = 160 ns z pierwszego maksimum Rabiego.
+π/2 = 80 ns jest wartością roboczą. Profil z 20.12.2026 wykorzystuje dla
+Pulsed ODMR, Rabi, T1 i T2 okno odczytu 0,7–4,5 µs, sprawdzone przez ponowną
+integrację trzech serii z kampanii. Zakres T1 wynosi 20 µs–25 ms, a echo
+2,2–250 µs. Wyniki i porównanie okien są w `dist/campaign-20261220/analysis/`.
+Zbiorczy [raport pomiarowy PDF](../dist/raport_pomiarowy/raport_pomiarowy.pdf)
+obejmuje również wysokie AVER, kontrole odstrojenia MW, cztery moce w Rabi
+i rzeczywisty pomiar z GUI przy AVER 4096.
 W ustawieniach tego stanowiska AOM na D3 działa w LOW, przełącznik anteny
 na D1 w HIGH, a napięcie CH2 rośnie przy oświetleniu.
 Instrukcja i źródła czasów: [CZASY_I_WALIDACJA.md](CZASY_I_WALIDACJA.md).
+Szczegóły widoku Interpretacja wyników, Magnetyki i kampanii CLI znajdują się w [MAGNETYKA.md](MAGNETYKA.md).
 
 ## Jutro: rzeczywiste CW ODMR
 

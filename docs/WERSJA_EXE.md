@@ -2,6 +2,11 @@
 
 Uruchom **`dist/NVLab.exe`** dwuklikiem. Python nie musi być zainstalowany.
 Program startuje w trybie symulatora; sam nie łączy się z aparaturą.
+Wersja z 20.12.2026 udostępnia pięć trybów pomiarowych i cztery zakładki główne
+Pomiary, Magnetyka, Ustawienia oraz Interpretacja wyników. Odczytuje dane CSV/JSON,
+fit, reszty i model Zeemana, obsługuje AVER do 4096 oraz trzy cewki HMP4040.
+Domyślna moc RF wynosi −10 dBm. Lokalny `kalibracja_impulsowa.json` zawiera
+profil stanowiska i sprawdzone okno 0,7–4,5 µs.
 Aktualizacja 2026-11-17: obsługiwane są DSO-X 3034A (zgłoszony na stanowisku)
 oraz 2014A. Stara wersja odrzucała IDN 3034A. Przed podmianą EXE zamknij
 poprzednią uruchomioną wersję; pip nie aktualizuje zawartości gotowego EXE.
@@ -51,8 +56,9 @@ uruchamiania `python.exe` na komputerze docelowym.
 Decyzje dotyczące `sys.executable`, trybu windowed i `freeze_support` sprawdzono
 w [dokumentacji PyInstaller](https://pyinstaller.org/en/stable/common-issues-and-pitfalls.html).
 
-Wewnętrzne `NVLab.exe --smoke-test <nowy-katalog>` wykonuje cztery krótkie serie
-wyłącznie w symulatorze i zapisuje raport, surowe pliki oraz zrzut okna.
+Wewnętrzne `NVLab.exe --smoke-test <nowy-katalog>` wykonuje pięć krótkich serii
+wyłącznie w symulatorze i sprawdza zakładki magnetyczne, import i fit pola,
+symulację cewek, zapis surowych danych i wygląd okna.
 Test ten nie jest kalibracją ani walidacją aparatury.
 
 Pełna kontrola EXE przez lokalne serwery testowe (wymaga źródeł i środowiska
@@ -62,7 +68,14 @@ deweloperskiego, nie jest potrzebna do zwykłego uruchamiania programu):
 .\.venv312\Scripts\python.exe scripts/check_exe.py
 ```
 
-Test usuwa Pythona z PATH procesu EXE, wykonuje cztery serie symulacyjne,
+Test usuwa Pythona z PATH procesu EXE, wykonuje pięć serii symulacyjnych,
 sprawdza zapis plików i diagnostykę oscyloskopu z GUI w osobnym procesie oraz
 sterownik SG386 na localhost. Raport i SHA-256 trafiają do `build/exe-check-…`.
 Nie otwiera żadnej sesji z fizyczną aparaturą laboratoryjną.
+
+Wersja z 20.12.2026 po końcowym sprawdzeniu znajduje się w `dist/NVLab.exe`.
+Raport bezsprzętowy z usuniętym Pythonem z PATH jest w
+`build/exe-check-dec20-uncertainty/report.json`. Dodatkowy rzeczywisty test
+gotowego EXE przez CLI wykonał 13/13 punktów CW przy AVER 64, bez przesterowania,
+z poprawnym zapisem CSV/JSON i potwierdzonym wyłączeniem wyjść. Zapis testu jest w
+`dist/campaign-20261220-gui-verification/packaged-cw-aver64/validation.json`.

@@ -32,9 +32,14 @@ class AnalysisFit:
     delta_bic: float
     field: dict | None = None
 
+    @property
+    def identifiable(self):
+        """Flag fits with substantial evidence over a constant signal."""
+        return self.delta_bic > 6 and self.r_squared >= .5
+
     def summary(self):
         return {"model": self.model, "parameters": self.parameters, "r_squared": self.r_squared,
-                "delta_bic": self.delta_bic, "field": self.field}
+                "delta_bic": self.delta_bic, "field": self.field, "identifiable": self.identifiable}
 
 
 @dataclass
@@ -153,7 +158,8 @@ def analyze_spectrum(series):
              "strain_mhz": 0., "estimate": asdict(estimate_field(pairs)) if pairs else None,
              "resolution_scale_mt": dominant.fwhm_mhz/(2*GAMMA_MHZ_PER_MT)}
     parameters = {"center_mhz": dominant.frequency_mhz, "center_std_mhz": dominant.center_std_mhz,
-                  "fwhm_mhz": dominant.fwhm_mhz, "height": dominant.amplitude,
+                  "fwhm_mhz": dominant.fwhm_mhz, "fwhm_std_mhz": dominant.fwhm_std_mhz,
+                  "height": dominant.amplitude, "height_std": dominant.amplitude_std,
                   "measured_max": float(np.max(series.y)), "measured_min": float(np.min(series.y)),
                   "lines": len(lines)}
     # fit_spectrum's R² comes directly from the original samples.

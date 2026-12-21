@@ -16,25 +16,26 @@ def write_manifest(path, document):
     temporary.replace(path)
 
 
-def scan_options(mode, frequency_mhz, pi_ns, readout_window=None):
+def scan_options(mode, frequency_mhz, pi_ns, readout_window=None, high_averages=False):
     common = ["--scope-scale-v-div", "0.05", "--scope-offset-v", "0", "--power-dbm", "-10"]
     if mode == "CW":
-        return common + ["--start-mhz", "2820", "--stop-mhz", "2920", "--points", "201",
-                         "--averages", "1", "--scope-averages", "64"]
+        low, high, points, averages = (2840, 2900, 121, 256) if high_averages else (2820, 2920, 201, 64)
+        return common + ["--start-mhz", str(low), "--stop-mhz", str(high), "--points", str(points),
+                         "--averages", "1", "--scope-averages", str(averages)]
     start, stop = readout_window or (700, 2000 if mode == "PULSED_ODMR" else 1050)
     common += ["--timings-verified", "--frequency-mhz", str(frequency_mhz), "--pi-ns", str(pi_ns),
                "--pi2-ns", str(round(pi_ns/2)), "--signal-start-ns", str(start), "--signal-stop-ns", str(stop)]
     if mode == "RABI":
         return common + ["--start-ns", "15", "--stop-ns", "900", "--points", "80",
-                         "--scope-averages", "128"]
+                         "--scope-averages", "1024" if high_averages else "128"]
     if mode == "PULSED_ODMR":
         return common + ["--start-mhz", "2840", "--stop-mhz", "2900", "--points", "121",
-                         "--dark-ns", "3000", "--mw-near-readout", "--scope-averages", "128"]
+                         "--dark-ns", "3000", "--mw-near-readout", "--scope-averages", "512" if high_averages else "128"]
     if mode == "T1":
         return common + ["--start-ns", "20000", "--stop-ns", "25000000", "--points", "61",
-                         "--scope-averages", "128"]
+                         "--scope-averages", "512" if high_averages else "128"]
     return common + ["--start-ns", "2200", "--stop-ns", "250000", "--points", "101",
-                     "--scope-averages", "256"]
+                     "--scope-averages", "1024" if high_averages else "256"]
 
 
 def calibration_fit(document):
@@ -98,6 +99,7 @@ def main(argv=None):
     parser.add_argument("--modes", nargs="+", choices=modes, default=modes)
     parser.add_argument("--readout-window-ns", type=int, nargs=2, metavar=("START", "STOP"))
     parser.add_argument("--fixed-calibration", action="store_true", help="Keep the supplied frequency and π across the campaign")
+    parser.add_argument("--high-averages", action="store_true", help="Use 256–1024 scope averages and a focused CW range")
     parser.add_argument("--narrow-survey", action="store_true", help="Additionally scan the ODMR line at -25 dBm")
     args = parser.parse_args(argv)
     if args.rounds < 1 or args.minutes <= 0:
@@ -109,7 +111,7 @@ def main(argv=None):
     deadline = started + timedelta(minutes=args.minutes)
     manifest = {"started_utc": started.isoformat(), "deadline_utc": deadline.isoformat(),
                 "simulated": not args.hardware, "rounds": args.rounds, "modes": args.modes,
-                "readout_window_ns": args.readout_window_ns, "state": "RUNNING", "scans": []}
+                "readout_window_ns": args.readout_window_ns, "high_averages": args.high_averages, "state": "RUNNING", "scans": []}
     frequency, pi = args.frequency_mhz, args.pi_ns
     manifest["calibration"] = {"frequency_mhz": frequency, "pi_ns": pi}
     write_manifest(args.output_dir / "campaign.json", manifest)
@@ -119,7 +121,8 @@ def main(argv=None):
                 if datetime.now(timezone.utc) >= deadline:
                     return 130
                 name = f"round-{round_number:02d}/{mode.lower()}"
-                result = execute_scan(args, manifest, mode, scan_options(mode, frequency, pi, args.readout_window_ns), name, deadline)
+                result = execute_scan(args, manifest, mode, scan_options(mode, frequency, pi, args.readout_window_ns,
+                                                                      args.high_averages), name, deadline)
                 if not args.fixed_calibration and round_number == 1 and result is not None and mode in ("CW", "RABI"):
                     fit = calibration_fit(result)
                     if mode == "CW" and fit is not None and fit.r_squared >= .8 and fit.parameters["height"] > 0:
@@ -132,10 +135,13 @@ def main(argv=None):
                     write_manifest(args.output_dir / "campaign.json", manifest)
         if args.narrow_survey and datetime.now(timezone.utc) < deadline:
             center = round(frequency)
-            options = ["--scope-scale-v-div", "0.05", "--scope-offset-v", "0", "--power-dbm", "-25",
-                       "--start-mhz", str(center-15), "--stop-mhz", str(center+15), "--points", "121",
-                       "--averages", "1", "--scope-averages", "128"]
             for repeat in range(1, 3):
+                power = -35 if args.high_averages and repeat == 2 else -25
+                half_span = 10 if args.high_averages else 15
+                points = 81 if args.high_averages else 121
+                options = ["--scope-scale-v-div", "0.05", "--scope-offset-v", "0", "--power-dbm", str(power),
+                           "--start-mhz", str(center-half_span), "--stop-mhz", str(center+half_span), "--points", str(points),
+                           "--averages", "1", "--scope-averages", "256" if args.high_averages else "128"]
                 execute_scan(args, manifest, "CW", options, f"narrow-survey-{repeat}", deadline)
         finished = {entry["name"] for entry in manifest["scans"] if entry["state"] == "COMPLETED"}
         expected = len(args.modes) * args.rounds + (2 if args.narrow_survey else 0)
