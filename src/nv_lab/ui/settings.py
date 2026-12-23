@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox,
     QDoubleSpinBox, QFormLayout, QLabel, QLineEdit, QMessageBox, QSpinBox,
     QTabWidget, QVBoxLayout, QWidget, QAbstractSpinBox, QTableWidget, QHeaderView)
 
-from nv_lab.hardware.hmp4040 import CoilSettings
+from nv_lab.hardware.hmp4040 import CoilSettings, MAX_COIL_SETPOINT_A
 
 
 class SettingsPanel(QWidget):
@@ -123,7 +123,7 @@ class SettingsPanel(QWidget):
         coils = QWidget()
         form = QFormLayout(coils)
         self.hmp_address = QLineEdit()
-        self.hmp_address.setPlaceholderText("Adres VISA, np. ASRL3::INSTR lub IP z menu HMP4040")
+        self.hmp_address.setPlaceholderText("FTDI::numer::INSTR, adres VISA lub IP HMP4040")
         form.addRow("Adres HMP4040", self.hmp_address)
         self.hmp_baud = QComboBox()
         for rate in (4800, 9600, 19200, 38400, 57600, 115200):
@@ -131,12 +131,20 @@ class SettingsPanel(QWidget):
         form.addRow("Baud (RS-232 / COM)", self.hmp_baud)
         self.hmp_handshake = QCheckBox("RS-232: RTS/CTS")
         form.addRow(self.hmp_handshake)
-        self.coil_channels = []
+        self.coil_channels, self.coil_connected = [], []
         for axis in "XYZ":
             channel = QSpinBox()
             channel.setRange(1, 4)
             self.coil_channels.append(channel)
             form.addRow(f"Cewka {axis} — kanał HMP", channel)
+            connected = QCheckBox(f"Cewka {axis} fizycznie podłączona")
+            self.coil_connected.append(connected)
+            form.addRow(connected)
+        self.coil_max_current = QDoubleSpinBox()
+        self.coil_max_current.setRange(.01, MAX_COIL_SETPOINT_A)
+        self.coil_max_current.setDecimals(3)
+        self.coil_max_current.setSuffix(" A")
+        form.addRow("Maksymalny prąd cewek", self.coil_max_current)
         self.use_coil_calibration = QCheckBox("Użyj zmierzonej macierzy kalibracji pola cewek (mT/A)")
         form.addRow(self.use_coil_calibration)
         self.coil_matrix_table = QTableWidget(3, 3)
@@ -190,8 +198,12 @@ class SettingsPanel(QWidget):
             if not self.directory.text().strip():
                 raise ValueError("Podaj katalog zapisu danych.")
             matrix = tuple(tuple(box.value() for box in row) for row in self.coil_matrix) if self.use_coil_calibration.isChecked() else None
-            coils = CoilSettings(self.hmp_address.text().strip(), tuple(box.value() for box in self.coil_channels),
-                                 self.hmp_baud.currentData(), self.hmp_handshake.isChecked(), matrix)
+            channels = tuple(box.value() for box in self.coil_channels)
+            active = tuple(channel for channel, checkbox in zip(channels, self.coil_connected) if checkbox.isChecked())
+            coils = replace(self.coil_settings, address=self.hmp_address.text().strip(), channels=channels,
+                            baud_rate=self.hmp_baud.currentData(), handshake=self.hmp_handshake.isChecked(),
+                            calibration_mt_per_a=matrix, connected_channels=active,
+                            max_current_a=self.coil_max_current.value())
         except ValueError as exc:
             QMessageBox.warning(self, "Niepoprawne ustawienia", str(exc))
             return
@@ -207,6 +219,9 @@ class SettingsPanel(QWidget):
         self.hmp_handshake.setChecked(settings.handshake)
         for box, channel in zip(self.coil_channels, settings.channels):
             box.setValue(channel)
+        for box, channel in zip(self.coil_connected, settings.channels):
+            box.setChecked(channel in settings.active_channels)
+        self.coil_max_current.setValue(settings.safe_current_limit_a)
         matrix = settings.calibration_mt_per_a
         self.use_coil_calibration.setChecked(matrix is not None)
         self.coil_matrix_table.setEnabled(matrix is not None)

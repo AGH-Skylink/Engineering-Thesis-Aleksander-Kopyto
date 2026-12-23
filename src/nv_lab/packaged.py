@@ -13,6 +13,12 @@ DIAGNOSTICS = {"sg386", "scope"}
 
 def main():
     args=sys.argv[1:]
+    if args and args[0] == "--field-campaign":
+        if len(args) < 3 or args[1] != "--report":
+            return 2
+        with Path(args[2]).open("w", encoding="utf-8") as stream, redirect_stdout(stream), redirect_stderr(stream):
+            from nv_lab.field_campaign import main as field_campaign
+            return field_campaign(args[3:])
     if args and args[0] == "--measure":
         if len(args) < 3 or args[1] != "--report":
             return 2

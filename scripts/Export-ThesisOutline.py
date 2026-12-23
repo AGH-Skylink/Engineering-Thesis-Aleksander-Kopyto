@@ -5,6 +5,7 @@ from html import escape
 import os
 from pathlib import Path
 import re
+from tempfile import TemporaryDirectory
 
 from PySide6.QtCore import QMarginsF
 from PySide6.QtGui import QFont, QFontDatabase, QPageLayout, QPageSize, QTextDocument
@@ -55,16 +56,23 @@ def main():
     if not QFontDatabase.families() and os.name == "nt":
         for font in ("segoeui.ttf", "segoeuib.ttf", "consola.ttf"):
             QFontDatabase.addApplicationFont(str(Path(os.environ["WINDIR"])/"Fonts"/font))
-    printer = QPrinter(QPrinter.PrinterMode.HighResolution)
-    printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
-    printer.setOutputFileName(str(args.output.resolve()))
-    printer.setDocName("Schemat pracy inżynierskiej NV Lab")
-    printer.setPageLayout(QPageLayout(QPageSize(QPageSize.PageSizeId.A4), QPageLayout.Orientation.Portrait,
-                                      QMarginsF(16, 16, 16, 16)))
-    document = QTextDocument()
-    document.setDefaultFont(QFont("Segoe UI", 10))
-    document.setHtml(html_outline(args.source.read_text(encoding="utf-8")))
-    document.print_(printer)
+    output = args.output.resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="outline-", dir=output.parent) as directory:
+        temporary = Path(directory) / output.name
+        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+        printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+        printer.setOutputFileName(str(temporary))
+        printer.setDocName("Schemat pracy inżynierskiej NV Lab")
+        printer.setPageLayout(QPageLayout(QPageSize(QPageSize.PageSizeId.A4), QPageLayout.Orientation.Portrait,
+                                          QMarginsF(16, 16, 16, 16)))
+        document = QTextDocument()
+        document.setDefaultFont(QFont("Segoe UI", 10))
+        document.setHtml(html_outline(args.source.read_text(encoding="utf-8")))
+        document.print_(printer)
+        if not temporary.is_file() or temporary.stat().st_size == 0:
+            raise RuntimeError("Nie udało się wygenerować pliku PDF.")
+        temporary.replace(output)
     print(args.output)
     return 0
 

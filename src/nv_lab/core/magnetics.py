@@ -154,23 +154,53 @@ def fit_spectrum(series: MeasurementSeries, max_lines=8):
 
 
 def suggest_pairs(fit: SpectrumFit):
-    """Suggest symmetric, resolved pairs. Assignment to NV axes stays explicit."""
+    """Suggest resolved pairs consistent with a shared spin-1 spectrum."""
     lines = fit.resonances
-    if len(lines) not in (2, 4, 6, 8):
+    if not 2 <= len(lines) <= 8:
         return ()
     middle = len(lines)//2
-    paired = tuple(zip(lines[:middle], reversed(lines[middle:])))
+    # A central unresolved group can coexist with one or more resolved outer
+    # doublets, as in a field close to the diamond [110] direction.
+    paired = tuple(zip(lines[:middle], reversed(lines[middle+len(lines)%2:])))
     centers = [(low.frequency_mhz+high.frequency_mhz)/2 for low, high in paired]
+    # For equal D, E and |B|, the trace of the squared spin-1 Hamiltonian
+    # gives f_-² + f_+² - f_- f_+ = D² + 3(E² + (gamma B)²).
+    invariants = [math.hypot(center,math.sqrt(3)*(high.frequency_mhz-low.frequency_mhz)/2)
+                  for center,(low,high) in zip(centers,paired)]
+    if len(lines)%2:
+        centers.append(lines[middle].frequency_mhz)
+        invariants.append(lines[middle].frequency_mhz)
     median_width = float(np.median([line.fwhm_mhz for line in lines]))
-    if max(centers) - min(centers) > max(1.0, median_width/2):
+    if min(max(centers)-min(centers),max(invariants)-min(invariants)) > max(1.0, median_width/2):
         return ()
     for low, high in paired:
         spacing = high.frequency_mhz - low.frequency_mhz
         uncertainty = math.hypot(low.center_std_mhz or 0, high.center_std_mhz or 0)
-        if spacing < max(2*fit.sample_step_mhz, (low.fwhm_mhz+high.fwhm_mhz)/2, 3*uncertainty):
+        if (spacing < max(2*fit.sample_step_mhz, (low.fwhm_mhz+high.fwhm_mhz)/2, 3*uncertainty)
+                or max(low.fwhm_mhz,high.fwhm_mhz)>3*min(low.fwhm_mhz,high.fwhm_mhz)):
             return ()
     return tuple(ZeemanPair(low.frequency_mhz, high.frequency_mhz, low.center_std_mhz, high.center_std_mhz)
                  for low, high in paired)
+
+
+def magnitude_from_pair(pair, zero_field_mhz, zero_field_std_mhz=None, strain_mhz=0.):
+    """Spin-1 trace invariant with a known D and E. Uncertainty is local to the fit."""
+    low,high=pair.low_mhz,pair.high_mhz
+    if not all(math.isfinite(v) for v in (low,high,zero_field_mhz,strain_mhz)) or not 0<low<high or zero_field_mhz<=0 or strain_mhz<0:
+        raise ValueError("Niepoprawna para rezonansów lub parametry D/E.")
+    center,half=(low+high)/2,(high-low)/2
+    squared=((center-zero_field_mhz)*(center+zero_field_mhz)/3+half**2-strain_mhz**2)/GAMMA_MHZ_PER_MT**2
+    if squared<=0:
+        raise ValueError("Środki linii są niezgodne z przyjętym D/E w modelu modułu pola.")
+    magnitude=math.sqrt(squared)
+    deviations=(pair.low_std_mhz,pair.high_std_mhz,zero_field_std_mhz)
+    std=None
+    if all(value is not None for value in deviations):
+        if any(not math.isfinite(value) or value<0 for value in deviations):
+            raise ValueError("Niepoprawna niepewność częstotliwości.")
+        gradients=((2*low-high),(2*high-low),-2*zero_field_mhz)
+        std=math.sqrt(sum((gradient*value)**2 for gradient,value in zip(gradients,deviations)))/(6*GAMMA_MHZ_PER_MT**2*magnitude)
+    return magnitude,std
 
 
 def estimate_field(pairs, strain_mhz=0.0):

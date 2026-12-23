@@ -27,6 +27,9 @@ Pobrane artykuły są publicznie udostępnionymi wersjami autorskimi z arXiv. DO
 | L19 | [Sekiguchi i in. (2016), Geometric spin echo under zero field](Sekiguchi_2016_Geometric_spin_echo_zero_field.pdf) · [DOI](https://doi.org/10.1038/ncomms11668) | PDF 3–4, rys. 2–3. T2 = 83 µs przy B = 0, przy zastosowaniu geometrycznego spin echo i impulsu 2π w przestrzeni zdegenerowanego dubletu. Przydatne do dyskusji sterowania przy nierozdzielonych przejściach oraz różnicy względem zwykłego echa Hahna. |
 | L20 | [Vallabhapurapu i in. (2021), Fast coherent control of a nitrogen-vacancy-center spin ensemble](Vallabhapurapu_2021_Fast_coherent_control_NV_ensemble.pdf) · [DOI](https://doi.org/10.1103/PhysRevApplied.16.044051) | PDF 3–5, rys. 2 i rozdz. II.C, rozciągnięta obwiednia Rabi, rozkład odstrojeń, oddziaływanie nadsubtelne i niejednorodność B₁. Model zespołu w dodatku uwzględnia odpowiedź poszczególnych orientacji NV. |
 | L21 | [Childress i in. (2025), Bias-field-free operation of nitrogen-vacancy ensembles in diamond for accurate vector magnetometry](Childress_2025_Bias_field_free_NV_ensembles.pdf) · [DOI](https://doi.org/10.1103/zcdm-5qq3) | PDF 9–10, rozdz. IV, rys. 7(b). W zespole NV bez przyłożonego pola DC obserwowano różne częstości Rabiego zależne od projekcji pola mikrofalowego względem poszczególnych osi oraz strukturę nadsubtelną. |
+| L22 | [Pavić, Ferković i Leniček (2011), Preparation of the national magnetic field standard in Croatia](Pavic_2011_Square_coil_magnetic_field_standard.pdf) · [IMEKO](https://www.imeko.org/publications/tc11-2011/IMEKO-TC11-2011-19.pdf) | PDF 2, pole w środku zwoju kwadratowego z prawa Biota–Savarta i metrologiczna kalibracja pola. |
+| L23 | [National Bureau of Standards, Copper Wire Tables, Handbook 100](NBS_Copper_wire_tables_Handbook_100.pdf) · [NIST](https://nvlpubs.nist.gov/nistpubs/Legacy/HB/nbshandbook100.pdf) | PDF 8–9, rezystywność miedzi w 20°C i współczynnik temperaturowy oporu 0,00393/K. Podstawa szacunku przekroju drutu oraz monitorowania nagrzewania cewki. |
+| L24 | [Chen i in. (2020), Calibration-Free Vector Magnetometry Using Nitrogen-Vacancy Center in Diamond Integrated with Optical Vortex Beam](Chen_2021_Calibration_free_vector_magnetometry.pdf) · [DOI](https://doi.org/10.1021/acs.nanolett.0c03377) | PDF 9, wzór na moduł pola z dwóch częstotliwości przejść i D, zależność od orientacji, wpływ temperatury i odkształcenia sieci. Lokalny preprint z 2021 r. |
 
 ## Dokumentacja producentów
 
@@ -36,6 +39,7 @@ Pobrane artykuły są publicznie udostępnionymi wersjami autorskimi z arXiv. DO
 | S02 | [SRS SG380 User Manual rev. 2.07](SRS_SG380_User_Manual.pdf) | Zdalne sterowanie częstotliwością, amplitudą, ENBR, zewnętrzne I/Q i modulacja. |
 | S03 | [Swabian Pulse Streamer 8/2 Documentation 2.1](Swabian_PulseStreamer_2_1_User_Manual.pdf) | Rozdz. 2 i 4.3–4.5, cyfrowe i analogowe wyjścia, sekwencje, trigger, stream i stan końcowy. |
 | S04 | [R&S HMP Series User Manual 05](Rohde_Schwarz_HMP_Series_User_Manual.pdf) | Rozdz. 2 i 8.3–8.7, zakresy, wybór kanału, APPL, OUTP, MEAS i błędy SCPI. |
+| S05 | [R&S HMP Power Supply Series, Data Sheet v02.01](Rohde_Schwarz_HMP_Series_Datasheet.pdf) | PDF 9. Dokładność nastawy prądu ±(0,1% + 5 mA), dokładność odczytu ±(0,1% + 2 mA), zakres obowiązywania specyfikacji i współczynnik temperaturowy. |
 
 ## Materiały przekazane przez laboratorium
 

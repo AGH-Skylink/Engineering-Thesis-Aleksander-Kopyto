@@ -1,4 +1,5 @@
 """Paired π/no-π T1 and pulsed ODMR using an externally triggered scope."""
+from contextlib import nullcontext
 from dataclasses import asdict
 import logging
 from statistics import fmean
@@ -13,7 +14,7 @@ logger=logging.getLogger(__name__)
 MAX_PHASE_DURATION_S = 30
 
 
-def run_pulsed(station,config,stop=None,on_point=None,on_status=None,on_start=None,on_devices=None):
+def run_pulsed(station,config,stop=None,on_point=None,on_status=None,on_start=None,on_devices=None,point_context=None):
     config.validate()
     station.config.validate(station.simulated)
     if config.mode=="T2" and not station.config.sg_iq:
@@ -35,8 +36,9 @@ def run_pulsed(station,config,stop=None,on_point=None,on_status=None,on_start=No
     def acquire_phase(sequence, index):
         for attempt in range(2):
             check()
-            station.scope.arm_pulsed(stop,station.config.timeout_s)
+            recover_transport=False
             try:
+                station.scope.arm_pulsed(stop,station.config.timeout_s)
                 station.rf.set_output(True)
                 station.pulse.stream_pulsed(sequence,repeats)
                 duration_s = sequence.duration_for_repeats_ns(repeats) * 1e-9
@@ -51,9 +53,19 @@ def run_pulsed(station,config,stop=None,on_point=None,on_status=None,on_start=No
                 if attempt:
                     raise
                 status(f"Punkt {index+1}: {exc} Ponawiam tę samą fazę.")
+            except Exception as exc:
+                from nv_lab.hardware.dsox2014a import recoverable_visa_error
+                if station.simulated or attempt or not recoverable_visa_error(exc):
+                    raise
+                recover_transport=True
+                status(f"Punkt {index+1}: błąd transportu VISA. Oczyszczam sesję i ponawiam fazę.")
             finally:
                 station.rf.disable_output()
                 station.pulse.constant(False,False)
+            if recover_transport:
+                check()
+                station.scope.recover_transport()
+                station.scope.configure_pulsed(config,station.config)
     try:
         if on_start:on_start(result)
         check();station.open()
@@ -67,34 +79,35 @@ def run_pulsed(station,config,stop=None,on_point=None,on_status=None,on_start=No
         status(f"{config.mode}: zewnętrzny trigger, {pair}, WORD/LSBF.")
         for index,x in enumerate(config.axis()):
             check()
-            frequency=x if config.mode=="PULSED_ODMR" else config.frequency_hz
-            station.rf.disable_output();station.rf.configure(frequency,config.power_dbm)
-            check(config.settling_s)
-            traces=[];windows=[];sequences={}
-            for with_pi in (False,True):
-                sequence=compile_pulsed(config,x,with_pi,station.config.laser_active_high)
-                trace=acquire_phase(sequence,index)
-                means=window_means(trace,config)
-                optical_step=means['reference_v']-means['baseline_v']
-                if (optical_step < 0) != station.config.photodiode_inverted:
-                    raise ValueError(f"CH{station.config.scope_channel}: napięcie przy odczycie zmienia się "
-                                     f"o {optical_step*1000:+.2f} mV, w kierunku przeciwnym do ustawienia fotodiody. "
-                                     f"Sprawdź polaryzację AOM na D{station.config.laser_channel} i wejście fotodiody.")
-                traces.append(trace);windows.append(means)
-                if config.mode == "T2":
-                    key = "phase_0" if with_pi else "phase_180"
-                else:
-                    key = ("mw_pulse" if config.mode == "RABI" else "pi") if with_pi else "reference"
-                sequences[key]=asdict(sequence)
-            if config.reference_origin == "readout" and config.mode in ("T1", "T2"):
-                # Optical spin contrast can persist into the late window. Use a
-                # common scale so the late difference cannot divide it away.
-                shared = fmean(w['reference_v']-w['baseline_v'] for w in windows)
-                for w in windows:
-                    w['ratio'] = (w['signal_v']-w['baseline_v'])/shared
-                    w['normalization_v'] = shared
-            point=PulsedPoint(index,x,frequency,windows[0]["ratio"],windows[1]["ratio"],
-                windows[0]["ratio"]-windows[1]["ratio"],windows[0],windows[1],traces[0],traces[1],sequences)
+            with point_context(index, x) if point_context else nullcontext():
+                frequency=x if config.mode=="PULSED_ODMR" else config.frequency_hz
+                station.rf.disable_output();station.rf.configure(frequency,config.power_dbm)
+                check(config.settling_s)
+                traces=[];windows=[];sequences={}
+                for with_pi in (False,True):
+                    sequence=compile_pulsed(config,x,with_pi,station.config.laser_active_high)
+                    trace=acquire_phase(sequence,index)
+                    means=window_means(trace,config)
+                    optical_step=means['reference_v']-means['baseline_v']
+                    if (optical_step < 0) != station.config.photodiode_inverted:
+                        raise ValueError(f"CH{station.config.scope_channel}: napięcie przy odczycie zmienia się "
+                                         f"o {optical_step*1000:+.2f} mV, w kierunku przeciwnym do ustawienia fotodiody. "
+                                         f"Sprawdź polaryzację AOM na D{station.config.laser_channel} i wejście fotodiody.")
+                    traces.append(trace);windows.append(means)
+                    if config.mode == "T2":
+                        key = "phase_0" if with_pi else "phase_180"
+                    else:
+                        key = ("mw_pulse" if config.mode == "RABI" else "pi") if with_pi else "reference"
+                    sequences[key]=asdict(sequence)
+                if config.reference_origin == "readout" and config.mode in ("T1", "T2"):
+                    # Optical spin contrast can persist into the late window. Use a
+                    # common scale so the late difference cannot divide it away.
+                    shared = fmean(w['reference_v']-w['baseline_v'] for w in windows)
+                    for w in windows:
+                        w['ratio'] = (w['signal_v']-w['baseline_v'])/shared
+                        w['normalization_v'] = shared
+                point=PulsedPoint(index,x,frequency,windows[0]["ratio"],windows[1]["ratio"],
+                    windows[0]["ratio"]-windows[1]["ratio"],windows[0],windows[1],traces[0],traces[1],sequences)
             result.points.append(point)
             status(f"{index+1}/{config.points}: x={x:g}, różnica={point.difference:.6g}")
             if on_point:on_point(point)

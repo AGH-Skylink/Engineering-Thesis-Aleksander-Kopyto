@@ -574,6 +574,8 @@ class MainWindow(QMainWindow):
                                            "Szerokość impulsu MW · Rabi")):
                 action = self.scan_menu.addAction(label)
                 action.triggered.connect(lambda checked=False, i=index: self.set_mode(i))
+            self.scan_menu.addSeparator()
+            self.field_scan_action = self.scan_menu.addAction("Pole magnetyczne · kampania HMP4040…")
             self.analysis_menu = self.menuBar().addMenu("Analiza")
             self.fit_last_action = self.analysis_menu.addAction("Dopasuj ostatni pomiar")
             self.fit_last_action.setEnabled(False)

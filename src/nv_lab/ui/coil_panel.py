@@ -7,10 +7,10 @@ import math
 
 from PySide6.QtCore import QThread, QTimer, Signal
 from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QFrame, QGridLayout, QHBoxLayout,
-                               QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget)
+                               QLabel, QMessageBox, QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
 from nv_lab.core.magnetics import coil_field_mt
-from nv_lab.hardware.hmp4040 import discover_hmp, open_hmp
+from nv_lab.hardware.hmp4040 import MAX_COIL_CURRENT_A, discover_hmp, open_hmp
 from nv_lab.hardware.simulators import SimHMP4040
 
 
@@ -28,19 +28,33 @@ class SupplyWorker(QThread):
         try:
             if self.action == "apply":
                 for channel, current, voltage in self.targets:
+                    if channel not in self.settings.active_channels or current > self.settings.safe_current_limit_a or voltage > self.settings.max_voltage_v:
+                        raise ValueError("Kanał, prąd lub napięcie wykracza poza ustawienia podłączonej cewki.")
                     supply.apply(channel, current, voltage)
             elif self.action == "enable":
                 channel, current, voltage = self.targets[0]
-                supply.apply(channel, current, voltage)
-                supply.set_output(channel, True)
+                if channel not in self.settings.active_channels or current > self.settings.safe_current_limit_a or voltage > self.settings.max_voltage_v:
+                    raise ValueError("Kanał, prąd lub napięcie wykracza poza ustawienia podłączonej cewki.")
+                setting = supply.apply(channel, current, voltage)
+                if setting.current_limit_a > self.settings.safe_current_limit_a or setting.voltage_limit_v > self.settings.max_voltage_v:
+                    raise RuntimeError("HMP4040: nastawa przekracza limit cewki.")
+                state = supply.set_output(channel, True)
+                if abs(state.current_a) >= MAX_COIL_CURRENT_A or state.current_limit_a > self.settings.safe_current_limit_a or state.voltage_limit_v > self.settings.max_voltage_v:
+                    supply.set_output(channel, False)
+                    raise RuntimeError("HMP4040: przekroczono limit prądu. Cewka wyłączona.")
             elif self.action == "disable":
                 supply.set_output(self.targets[0], False)
             elif self.action == "off":
-                supply.disable_coils(self.settings.channels)
+                supply.disable_coils(self.settings.active_channels)
         except Exception as exc:
             error = str(exc)
         try:
             states = [supply.read_state(channel) for channel in self.settings.channels]
+            for index, state in enumerate(states):
+                if state.channel in self.settings.active_channels and state.enabled and (
+                        abs(state.current_a) >= MAX_COIL_CURRENT_A or state.current_limit_a > self.settings.safe_current_limit_a or state.voltage_limit_v > self.settings.max_voltage_v):
+                    states[index] = supply.set_output(state.channel, False)
+                    error = f"CH{state.channel}: przekroczono limit prądu. Cewka wyłączona."
         except Exception as exc:
             raise RuntimeError(f"{error + ' | ' if error else ''}Odczyt HMP4040: {exc}") from exc
         return {"identity": identity, "states": states, "error": error}
@@ -90,6 +104,7 @@ class CoilsPanel(QWidget):
         self.read_at = None
         self.measurement_running = False
         self.closing = False
+        self.disconnect_after_off = False
         self.poll = QTimer(self)
         self.poll.setInterval(3000)
         self.poll.timeout.connect(self._poll)
@@ -142,7 +157,7 @@ class CoilsPanel(QWidget):
             grid.addWidget(output, 0, 1)
             grid.addWidget(QLabel("Prąd zadany / limit"), 1, 0)
             grid.addWidget(QLabel("Limit napięcia"), 1, 1)
-            current, voltage = _setpoint(10, 4, .01, "A"), _setpoint(32, 3, .1, "V")
+            current, voltage = _setpoint(settings.safe_current_limit_a, 4, .01, "A"), _setpoint(settings.max_voltage_v, 3, .1, "V")
             grid.addWidget(current, 2, 0)
             grid.addWidget(voltage, 2, 1)
             readback = QLabel("Odczyt — A · — V")
@@ -160,7 +175,7 @@ class CoilsPanel(QWidget):
         layout.addWidget(scroll, 1)
         actions = QHBoxLayout()
         self.apply_button = QPushButton("Ustaw prądy")
-        self.all_off_button = QPushButton("Wyłącz 3 cewki")
+        self.all_off_button = QPushButton("Wyłącz cewki")
         self.all_off_button.setObjectName("stop")
         actions.addWidget(self.apply_button)
         actions.addWidget(self.all_off_button)
@@ -190,6 +205,8 @@ class CoilsPanel(QWidget):
         self.address.blockSignals(False)
         for index, label in enumerate(self.axis_labels):
             label.setText(f"Cewka {'XYZ'[index]} · CH{settings.channels[index]}")
+            self.current_fields[index].setMaximum(settings.safe_current_limit_a)
+            self.voltage_fields[index].setMaximum(settings.max_voltage_v)
         self._reset_display()
 
     def _reset_display(self):
@@ -221,40 +238,52 @@ class CoilsPanel(QWidget):
         mutable = ready and not self.measurement_running
         has_address = self.simulated or bool(self.address.currentText().strip())
         self.address.setEnabled(free and not self.simulated and not self.connected)
-        self.connect_button.setEnabled(free and has_address)
-        self.discover_button.setEnabled(free and not self.simulated and not self.connected)
-        self.refresh_button.setEnabled(ready)
+        self.connect_button.setEnabled(free and has_address and not self.measurement_running)
+        self.discover_button.setEnabled(free and not self.simulated and not self.connected and not self.measurement_running)
+        self.refresh_button.setEnabled(ready and not self.measurement_running)
         self.apply_button.setEnabled(mutable)
-        self.all_off_button.setEnabled(free and has_address)
-        for field in (*self.current_fields, *self.voltage_fields, *self.output_buttons):
-            field.setEnabled(mutable)
+        self.all_off_button.setEnabled(free and has_address and not self.measurement_running)
+        for index, channel in enumerate(self.settings.channels):
+            active = channel in self.settings.active_channels
+            for field in (self.current_fields[index], self.voltage_fields[index], self.output_buttons[index]):
+                field.setEnabled(mutable and active)
 
     def set_measurement_running(self, running):
         self.measurement_running = running
+        if running:
+            self.poll.stop()
+        elif self.connected and self.isVisible():
+            self.poll.start()
         self._refresh_controls()
 
     def toggle_connection(self):
         if self.connected:
-            self._reset_display()
+            if any(state.enabled and state.channel in self.settings.active_channels for state in self.readings):
+                self.disconnect_after_off = True
+                self._start("off")
+            else:
+                self._reset_display()
         else:
             self._start("connect")
 
     def apply_targets(self):
         targets = [(channel, current.value(), voltage.value()) for channel, current, voltage in
-                   zip(self.settings.channels, self.current_fields, self.voltage_fields)]
+                   zip(self.settings.channels, self.current_fields, self.voltage_fields) if channel in self.settings.active_channels]
         self._start("apply", targets)
 
     def toggle_coil(self, index):
         if not self.connected or len(self.readings) != 3:
             return
         channel = self.settings.channels[index]
+        if channel not in self.settings.active_channels:
+            return
         if self.readings[index].enabled:
             self._start("disable", [channel])
         else:
             self._start("enable", [(channel, self.current_fields[index].value(), self.voltage_fields[index].value())])
 
     def _start(self, action, targets=()):
-        if self.busy or (action in ("enable", "apply", "disable") and
+        if self.busy or self.measurement_running or (action in ("enable", "apply", "disable") and
                          (self.measurement_running or not self.connected)):
             return
         address = self.address.currentText().strip()
@@ -277,7 +306,7 @@ class CoilsPanel(QWidget):
             self.address.setEditText(devices[0][0] if devices else old_address)
             self.address.blockSignals(False)
             self.status.setText(f"Wykryto {len(devices)} HMP4040. Wybierz adres i połącz." if devices
-                                else "Nie znaleziono HMP4040 w zasobach VISA. Podaj adres LAN lub COM.")
+                                else "Nie znaleziono HMP4040 przez VISA ani HO720. Podaj adres FTDI, LAN lub COM.")
             return
         self.readings = result["states"]
         if not self.simulated:
@@ -294,16 +323,30 @@ class CoilsPanel(QWidget):
                 self.current_fields[index].setValue(state.current_limit_a)
                 self.voltage_fields[index].setValue(state.voltage_limit_v)
             mode = "WŁ" if state.enabled else "WYŁ"
+            if state.channel not in self.settings.active_channels:
+                mode += " · nieprzypisana cewka"
             self.readback_labels[index].setText(f"{mode} · odczyt {state.current_a:.4f} A · {state.voltage_v:.3f} V")
             self.readback_labels[index].setStyleSheet(f"background:white; color:{'#147751' if state.enabled else '#405577'};")
             self.output_buttons[index].setText("Wyłącz" if state.enabled else "Włącz")
         message = result.get("error")
         self.status.setText(f"Błąd nastawy — {message}" if message else result["identity"])
         self._show_field()
+        if self.closing and any(state.enabled and state.channel in self.settings.active_channels for state in self.readings):
+            self.closing = False
+            QMessageBox.warning(self,"HMP4040", "Cewka nadal jest włączona. Wyłącz ją i ponownie zamknij program.")
+        if self.disconnect_after_off:
+            self.disconnect_after_off = False
+            if not message and all(not state.enabled for state in self.readings if state.channel in self.settings.active_channels):
+                self._reset_display()
+                return
         if self.isVisible():
             self.poll.start()
 
     def _failed(self, message):
+        self.disconnect_after_off = False
+        if self.closing:
+            self.closing = False
+            QMessageBox.warning(self,"HMP4040", f"Brak potwierdzenia OFF cewki. {message}")
         self._reset_display()
         active = " · ostatni odczyt sprzętu wskazywał aktywne wyjścia" if any(state.enabled for state in self.hardware_readings) else ""
         self.status.setText(f"HMP4040: {message}{active}")
@@ -317,12 +360,29 @@ class CoilsPanel(QWidget):
             QTimer.singleShot(0, self.window().close)
 
     def _poll(self):
-        if self.connected and self.isVisible():
+        if self.connected and self.isVisible() and not self.measurement_running:
             self._start("read")
 
     def _show_field(self):
         matrix = self.settings.calibration_mt_per_a
-        if matrix is None:
+        if matrix is None and self.settings.geometry_factor_mt_per_a is not None and len(self.settings.active_channels) == 1:
+            channel = self.settings.active_channels[0]
+            factor = self.settings.geometry_factor_mt_per_a
+            text = f"Model cewki CH{channel} · {factor:.4f} mT/A"
+            if self.settings.resistance_ohm is not None:
+                text += f" · R ≈ {self.settings.resistance_ohm:.3f} Ω"
+            reading = next((state for state in self.readings if state.channel == channel), None)
+            if reading is not None:
+                text += f"\nPole w środku cewki ≈ {reading.current_a*factor:.4f} mT"
+            method=self.settings.odmr_magnitude_method or "ODMR"
+            for name, measured in (("Przyrost projekcji B∥ (ODMR)",self.settings.odmr_projection_factor_mt_per_a),
+                                   (f"Przyrost modułu |B| ({method})",self.settings.odmr_magnitude_factor_mt_per_a)):
+                if measured is not None:
+                    text += f"\n{name}: {measured:.4f} mT/A"
+                    if reading is not None:
+                        text += f" · {reading.current_a*measured:.4f} mT"
+            self.field_label.setText(text)
+        elif matrix is None:
             self.field_label.setText("Macierz mT/A — kalibracja w Ustawieniach.")
         elif len(self.readings) == 3:
             field = coil_field_mt(matrix, [r.current_a for r in self.readings])
@@ -339,7 +399,7 @@ class CoilsPanel(QWidget):
 
     def showEvent(self, event):
         super().showEvent(event)
-        if self.connected:
+        if self.connected and not self.measurement_running:
             self.poll.start()
 
     def hideEvent(self, event):
@@ -350,5 +410,11 @@ class CoilsPanel(QWidget):
         self.poll.stop()
         if self.busy:
             self.closing = True
+            return False
+        if self.simulated:
+            self.simulator.disable_coils(self.settings.active_channels)
+        elif not self.closing and any(state.enabled and state.channel in self.settings.active_channels for state in self.hardware_readings):
+            self.closing = True
+            self._start("off")
             return False
         return True

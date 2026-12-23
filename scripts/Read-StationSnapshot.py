@@ -68,7 +68,7 @@ def main(argv=None):
             for entry in snapshot["hmp4040"]:
                 controller, _ = open_hmp(manager, replace(coils, address=entry["address"]), station.timeout_s)
                 try:
-                    entry["channels"] = [asdict(controller.read_state(channel)) for channel in coils.channels]
+                    entry["channels"] = [asdict(controller.read_state(channel)) for channel in range(1, 5)]
                 finally:
                     controller.close()
         except Exception as exc:

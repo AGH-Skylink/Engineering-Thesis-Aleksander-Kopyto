@@ -319,5 +319,57 @@
     "size_bytes": 10903591,
     "downloaded_utc": "2026-12-21T02:00:39.305766+00:00",
     "pages": 20
+  },
+  {
+    "id": "L22",
+    "file": "Pavic_2011_Square_coil_magnetic_field_standard.pdf",
+    "title": "Pavic, Ferkovic, Lenicek (2011), Preparation of the national magnetic field standard in Croatia",
+    "doi": "",
+    "url": "https://www.imeko.org/publications/tc11-2011/IMEKO-TC11-2011-19.pdf",
+    "kind": "conference paper",
+    "download_url": "https://www.imeko.org/publications/tc11-2011/IMEKO-TC11-2011-19.pdf",
+    "sha256": "067c79747b8f78ec6968d887ba77ebbec23e9e07daa3bd922ed80d7ea2136d79",
+    "size_bytes": 409950,
+    "downloaded_utc": "2026-12-21T14:36:55.546080+00:00",
+    "pages": 5
+  },
+  {
+    "id": "L23",
+    "file": "NBS_Copper_wire_tables_Handbook_100.pdf",
+    "title": "National Bureau of Standards, Copper Wire Tables, Handbook 100",
+    "doi": "",
+    "url": "https://nvlpubs.nist.gov/nistpubs/Legacy/HB/nbshandbook100.pdf",
+    "kind": "standards handbook",
+    "download_url": "https://nvlpubs.nist.gov/nistpubs/Legacy/HB/nbshandbook100.pdf",
+    "sha256": "3128aaa9fac5688c4e2c4ea9e1b0bb9e20aead7c71039772790859c7fa571af0",
+    "size_bytes": 4767745,
+    "downloaded_utc": "2026-12-21T14:36:58.498482+00:00",
+    "pages": 52
+  },
+  {
+    "id": "S05",
+    "file": "Rohde_Schwarz_HMP_Series_Datasheet.pdf",
+    "title": "Rohde & Schwarz HMP Power Supply Series, Data Sheet v02.01",
+    "doi": "",
+    "url": "https://scdn.rohde-schwarz.com/ur/pws/dl_downloads/dl_common_library/dl_brochures_and_datasheets/pdf_1/HMP_dat_en_5215-4981-32_v0201.pdf",
+    "kind": "manufacturer datasheet",
+    "download_url": "https://scdn.rohde-schwarz.com/ur/pws/dl_downloads/dl_common_library/dl_brochures_and_datasheets/pdf_1/HMP_dat_en_5215-4981-32_v0201.pdf",
+    "sha256": "29ca082814dfa3f2aa08c036700c2dfa268c31dfa3c1cf3e25454b6958e58e6b",
+    "size_bytes": 10277626,
+    "downloaded_utc": "2026-12-21T23:22:23.328558+00:00",
+    "pages": 12
+  },
+  {
+    "id": "L24",
+    "file": "Chen_2021_Calibration_free_vector_magnetometry.pdf",
+    "title": "Chen et al. (2020), Calibration-free vector magnetometry using nitrogen-vacancy center in diamond integrated with optical vortex beam",
+    "doi": "10.1021/acs.nanolett.0c03377",
+    "url": "https://doi.org/10.1021/acs.nanolett.0c03377",
+    "kind": "author preprint",
+    "download_url": "https://arxiv.org/pdf/2102.02418",
+    "sha256": "547d4057bc7eda0983f61102f95129abde776ba5e4fe30dcd3a6ac857584fcc0",
+    "size_bytes": 3648282,
+    "downloaded_utc": "2026-12-21T23:46:11.004786+00:00",
+    "pages": 16
   }
 ]

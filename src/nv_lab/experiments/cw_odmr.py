@@ -1,4 +1,5 @@
 """Paired RF OFF/ON CW ODMR, identical orchestration for real and simulated devices."""
+from contextlib import nullcontext
 from dataclasses import asdict
 from datetime import datetime, timezone
 import logging
@@ -40,7 +41,7 @@ def _validate_trace(trace, phase):
 
 
 def run_cw(station: CWStation, config: CWConfig, stop: Event | None = None,
-           on_point=None, on_status=None, on_start=None, on_devices=None) -> ODMRRun:
+           on_point=None, on_status=None, on_start=None, on_devices=None, point_context=None) -> ODMRRun:
     """Always attempts all output-off/close actions, including partial-open failures."""
     config.validate()
     station.config.validate(station.simulated)
@@ -57,6 +58,37 @@ def run_cw(station: CWStation, config: CWConfig, stop: Event | None = None,
         logger.info("%s | %s", label, message)
         if on_status:
             on_status(message)
+
+    def measure_point(index, frequency):
+        with point_context(index, frequency) if point_context else nullcontext():
+            station.rf.disable_output()
+            station.rf.configure(frequency, config.power_dbm)
+            off, on = [], []
+            for repetition in range(config.averages):
+                if config.reference:
+                    station.rf.disable_output()
+                    station.pulse.constant(True, False)
+                    checkpoint(config.settling_s)
+                    trace = station.scope.capture()
+                    _validate_trace(trace, "OFF")
+                    off.append(trace)
+                checkpoint()
+                station.pulse.constant(True, True)
+                station.rf.set_output(True)
+                checkpoint(config.settling_s)
+                trace = station.scope.capture()
+                _validate_trace(trace, "ON")
+                on.append(trace)
+            station.rf.disable_output()
+            signal, signal_sem = _mean_and_sem([fmean(trace.samples_v) for trace in on])
+            reference, reference_sem, contrast = None, None, None
+            if off:
+                reference, reference_sem = _mean_and_sem([fmean(trace.samples_v) for trace in off])
+                if abs(reference) < 1e-9:
+                    raise ValueError("Sygnał referencyjny bliski zeru; nie można obliczyć kontrastu.")
+                contrast = (reference - signal) / reference
+            return ODMRPoint(index, frequency, signal, reference, contrast,
+                             signal_sem, reference_sem, on, off)
 
     try:
         if on_start:
@@ -85,38 +117,25 @@ def run_cw(station: CWStation, config: CWConfig, stop: Event | None = None,
         station.pulse.constant(True, False)
         for index, frequency in enumerate(config.frequencies()):
             checkpoint()
-            station.rf.disable_output()
-            station.rf.configure(frequency, config.power_dbm)
-            off, on = [], []
-            for repetition in range(config.averages):
-                if config.reference:
+            for attempt in range(2):
+                try:
+                    point = measure_point(index, frequency)
+                    break
+                except Exception as exc:
+                    from nv_lab.hardware.dsox2014a import recoverable_visa_error
+                    if station.simulated or attempt or not recoverable_visa_error(exc):
+                        raise
                     station.rf.disable_output()
+                    station.pulse.constant(False, False)
+                    status(f"Punkt {index+1}: błąd transportu VISA. Oczyszczam sesję i powtarzam parę RF OFF/ON.")
+                    checkpoint()
+                    station.scope.recover_transport()
+                    station.scope.configure(config.waveform_points, **scope_options)
                     station.pulse.constant(True, False)
-                    checkpoint(config.settling_s)
-                    trace = station.scope.capture()
-                    _validate_trace(trace, "OFF")
-                    off.append(trace)
-                checkpoint()
-                station.pulse.constant(True, True)
-                station.rf.set_output(True)
-                checkpoint(config.settling_s)
-                trace = station.scope.capture()
-                _validate_trace(trace, "ON")
-                on.append(trace)
-            station.rf.disable_output()
-            signal, signal_sem = _mean_and_sem([fmean(t.samples_v) for t in on])
-            reference, reference_sem, contrast = None, None, None
-            if off:
-                reference, reference_sem = _mean_and_sem([fmean(t.samples_v) for t in off])
-                if abs(reference) < 1e-9:
-                    raise ValueError("Sygnał referencyjny bliski zeru; nie można obliczyć kontrastu.")
-                contrast = (reference - signal) / reference
-            point = ODMRPoint(index, frequency, signal, reference, contrast,
-                              signal_sem, reference_sem, on, off)
             result.points.append(point)
             logger.info("%s | %d/%d %.6f MHz: ON=%.6g V OFF=%s V", label,
-                        index + 1, config.points, frequency / 1e6, signal,
-                        f"{reference:.6g}" if reference is not None else "—")
+                        index + 1, config.points, frequency / 1e6, point.signal_v,
+                        f"{point.reference_v:.6g}" if point.reference_v is not None else "—")
             if on_point:
                 on_point(point)
         checkpoint()

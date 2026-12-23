@@ -70,15 +70,17 @@ i jego resztę w JSON. Rekonstrukcję pola z orientacji NV opisują następując
    szeregowego można podać `COM3` albo `ASRL3::INSTR`. Parametry portu
    znajdują się w **Ustawienia → Cewki / HMP4040**.
 3. **Połącz** sprawdza `*IDN?`, model HMP4040 i odczytuje nastawy oraz
-   rzeczywiste prądy, napięcia i stany trzech kanałów. Domyślne mapowanie
-   X/Y/Z to CH1/CH2/CH3, można przypisać dowolne trzy różne kanały 1–4.
+   rzeczywiste prądy, napięcia i stany kanałów. Na stanowisku podłączono
+   cewkę X do CH4 HMP4040 o numerze seryjnym 015386823. Adres działającego
+   interfejsu USB HO720 to `FTDI::014862160::INSTR`. Pozostałe kanały
+   można aktywować w ustawieniach po fizycznym podłączeniu cewek.
 4. Wprowadź prąd zadany i limit napięcia dobrane do danej cewki.
    **Ustaw prądy** przesyła nastawy. **Włącz/Wyłącz** steruje wybranym kanałem.
-   **Wyłącz 3 cewki** wyłącza trzy zmapowane kanały niezależnie od pozostałego kanału.
+   **Wyłącz cewki** wyłącza podłączone kanały.
    W odczycie widoczne są faktyczne wartości `MEAS:CURR?` i `MEAS:VOLT?`.
-5. Zasilacz pracuje jako źródło napięciowo-prądowe z dodatnim prądem
-   zadanym w zakresie 0–10 A i napięciem do 32 V. Otrzymanie zadanego prądu
-   zależy od limitu napięcia, obciążenia i limitów mocy przyrządu.
+5. Zasilacz pracuje jako źródło napięciowo-prądowe. Na stanowisku granica
+   prądu cewki wynosi 3 A, maksymalna nastawa robocza 2,98 A, a limit napięcia
+   CH4 wynosi 5 V. Otrzymanie zadanego prądu zależy od napięcia i obciążenia.
    Sterowanie znakiem prądu wymaga odpowiedniego zewnętrznego układu.
 
 Sterownik HMP4040 korzysta z `INST OUTn`, `APPL`, `APPL?`, `OUTP`, `OUTP?`
@@ -98,7 +100,10 @@ prądu zerowego daje znaki, skale i ewentualne sprzężenia między osiami.
 Na przykład z macierzy diagonalnej `diag(2, −4, 1)` mT/A przy rzeczywistych
 prądach `[0,5; 0,2; 0]` A wynika pole `[1,0; −0,8; 0]` mT. Macierz może
 uwzględnić dowolne znane kierunki cewek w wybranym układzie współrzędnych.
-Program wylicza `B_cewek = K · I_odczytane`, obok pola z widma. Ustawienia są
+Program wylicza `B_cewek = K · I_odczytane`, obok pola z widma. Dla pojedynczej
+cewki CH4 można wyświetlić model geometryczny oraz skalarną kalibrację ODMR.
+Szczegóły pomiaru oporu, rozszczepienia i wspólnego modelu spin-1 znajdują się
+w [KALIBRACJA_CEWKI.md](KALIBRACJA_CEWKI.md). Ustawienia są
 zapisywane w `local_config.json` obok aplikacji, z osobną sekcją `magnetics`.
 
 ## Kampania pomiarowa z CLI
@@ -137,4 +142,61 @@ polecenie działające na istniejących zapisach.
 Wyniki są w [dist/raport_pomiarowy/README.md](../dist/raport_pomiarowy/README.md).
 Zapisany [końcowy odczyt aparatury](../dist/raport_pomiarowy/stanowisko_koncowe.json)
 potwierdził wyłączenie RF SG386 i brak aktywnego streamingu Pulse Streamera.
-HMP4040 nie pojawił się w wykrytych zasobach VISA.
+W kampaniach z 20.12.2026 HMP4040 nie pojawiał się w zasobach VISA. W dniu
+21.12.2026 potwierdzono komunikację przez zainstalowany interfejs HO720/FTDI.
+
+## Kampania w funkcji pola magnetycznego
+
+W menu **Skanowanie → Pole magnetyczne · kampania HMP4040** wybiera się
+prądy, zakres częstotliwości CW, liczbę punktów i uśredniania. Rabi dobiera
+impuls dla rezonansu przy danym prądzie. Osobny proces kontroluje rzeczywisty
+prąd i napięcie, czas zasilania oraz opór cewki. Odczyt ≥3 A blokuje dalsze
+załączanie. Cewka jest wyłączana po każdym skanie.
+
+```powershell
+.\.venv312\Scripts\python.exe -m nv_lab.field_campaign --hardware --output-dir dist\campaign-field-nowy --currents 0 0.5 1 1.5 2 2.5 2.98 --pulse-currents 0 1 2 2.98 --cw-averages 64 --pulse-averages 256 --t1-averages 128 --t2-averages 256 --stop-file build\magnetyka.stop
+```
+
+Te same parametry można przekazać gotowemu EXE z katalogu głównego projektu.
+Argument `--report` wskazuje plik logu procesu bez konsoli.
+
+```powershell
+.\dist\NVLab.exe --field-campaign --report build\magnetyka-cli.log --hardware --output-dir dist\campaign-field-exe --currents 0 0.5 1 1.5 2 2.5 2.98 --pulse-currents 0 1 2 2.98 --cw-averages 64 --pulse-averages 256 --t1-averages 512 --t2-averages 1024 --t1-points 61 --t2-points 101 --relaxation-spacing log --stop-file build\magnetyka-exe.stop
+```
+
+Wznowienie wykorzystuje ukończone CW i kalibracje Rabi. Opcja
+`--repeat-unidentified` ponawia skany relaksacji z nierozpoznanym parametrem.
+`--relaxation-spacing log` zagęszcza krótkie czasy T1 i T2.
+
+```powershell
+.\.venv312\Scripts\python.exe -m nv_lab.field_campaign --hardware --output-dir dist\campaign-field-nowy --resume --repeat-unidentified --t1-averages 512 --t2-averages 1024 --t1-points 61 --t2-points 101 --relaxation-spacing log --stop-file build\magnetyka-resume.stop
+```
+
+Rzeczywista kampania z 22.12.2026 jest w `dist/campaign-field-20261222/`.
+Raport, kalibracja, surowe punkty, odczyty prądu oraz fity są w
+`dist/raport_pomiarowy/magnetyka_20261222/`.
+
+## Osiem pól logarytmicznych · pomiary o większej rozdzielczości
+
+Menu kampanii pozwala wybrać bezpośrednio pole w mT, liczbę dodatnich pól
+i rozkład logarytmiczny. Przeliczenie wykorzystuje współczynnik kalibracji
+ODMR zapisany w profilu cewki. Przy 0 A wykonywane jest dodatkowe widmo CW
+ustalające odniesienie częstotliwości. Pole oznacza przyrost od cewki.
+
+W kampanii `dist/campaign-field-20261222-log8-hires` wybrano pola około
+0,055, 0,090, 0,146, 0,237, 0,385, 0,625, 1,014 i 1,647 mT. Krok CW wynosi
+0,15 MHz. Liczby punktów Rabi, Pulsed ODMR, T1 i T2 wynoszą odpowiednio
+561, 709, 241 i 401. Uśredniania sprzętowe wynoszą 256 dla CW, 512 dla
+Rabi, Pulsed ODMR i T1 oraz 1024 dla T2. Moc RF −10 dBm, granica mierzonego
+prądu 3 A i maksymalna nastawa 2,98 A pozostają takie jak w kalibracji.
+Plan w `plan_pola.csv` obejmuje 21 662 punkty i 41 kombinacji trybu oraz pola.
+
+```powershell
+.\dist\NVLab.exe --field-campaign --report build\magnetyka-log8.log --hardware --output-dir dist\campaign-field-log8 --log-fields 0.05527 1.64713 8 --cw-step-mhz .15 --cw-averages 256 --pulse-averages 512 --t1-averages 512 --t2-averages 1024 --rabi-points 561 --odmr-points 709 --t1-points 241 --t2-points 401 --relaxation-spacing log --minutes 3600 --stop-file build\magnetyka-log8.stop
+```
+
+Raporty i legendy wykorzystują pole w mT, a dodatnie pola logarytmiczną oś.
+Prąd, napięcie i odczyty nadzorcy pozostają dostępne w CSV i audycie kampanii.
+Przeliczony raport z pierwszej kampanii jest w
+`dist/raport_pomiarowy/magnetyka_20261222_mT/`. Raporty cząstkowe i końcowy
+nowej kampanii trafiają do `dist/raport_pomiarowy/magnetyka_20261222_log8_hires/`.

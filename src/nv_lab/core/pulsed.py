@@ -49,6 +49,7 @@ class PulsedConfig:
     reference_origin: str | None = None
     scope_scale_v_div: float | None = None
     scope_offset_v: float = 0.0
+    axis_spacing: str = "linear"
 
     def __post_init__(self):
         fixed_dark = self.mode in FIXED_DARK_MODES
@@ -91,6 +92,8 @@ class PulsedConfig:
             raise ValueError("Punkty, uśrednienia i liczba próbek muszą być całkowite.")
         if self.mode not in ("T1", "T2", "PULSED_ODMR", "RABI"):
             raise ValueError("Nieznany tryb impulsowy.")
+        if self.axis_spacing not in ("linear","log") or (self.axis_spacing=="log" and self.mode not in ("T1","T2")):
+            raise ValueError("Logarytmiczna oś czasu jest dostępna dla T1 i T2.")
         if any(not math.isfinite(v) for v in (self.start, self.stop, self.frequency_hz, self.power_dbm,self.settling_s)):
             raise ValueError("Parametry muszą być skończonymi liczbami.")
         if not 2e9 <= self.frequency_hz <= 3e9 or not -50 <= self.power_dbm <= -10:
@@ -156,13 +159,25 @@ class PulsedConfig:
             raise ValueError("Za dużo surowych próbek.")
         if self.mode in ('T1','T2','RABI') and self.stop-self.start < (self.points-1)*(2 if self.mode=='T2' else 1):
             raise ValueError("Za gęsty sweep dla rozdzielczości ns — punkty powtarzałyby się.")
+        if self.axis_spacing=="log":
+            values=self._axis_values()
+            if any(a>=b for a,b in zip(values,values[1:])):
+                raise ValueError("Za gęsta oś logarytmiczna dla rozdzielczości czasu.")
 
-    def axis(self):
-        self.validate()
-        values=[self.start+(self.stop-self.start)*i/(self.points-1) for i in range(self.points)]
+    def _axis_values(self):
+        if self.axis_spacing=="log":
+            ratio=math.log(self.stop/self.start)
+            values=[self.start*math.exp(ratio*i/(self.points-1)) for i in range(self.points)]
+            values[-1]=self.stop
+        else:
+            values=[self.start+(self.stop-self.start)*i/(self.points-1) for i in range(self.points)]
         if self.mode=="T2":
             return [round(v/2)*2 for v in values]
         return [round(v) for v in values] if self.mode in ("T1", "RABI") else values
+
+    def axis(self):
+        self.validate()
+        return self._axis_values()
 
     def integration_windows_ns(self):
         """Window endpoints on the scope's time axis, relative to D0."""

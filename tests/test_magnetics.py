@@ -1,14 +1,20 @@
 """Numerical field recovery and channel-specific HMP4040 commands."""
 
 import math
+import time
 import unittest
+from dataclasses import replace
 
 import numpy as np
 
 from nv_lab.core.fitting import MeasurementSeries
 from nv_lab.core.magnetics import (GAMMA_MHZ_PER_MT, NV_AXES, ZeemanPair, coil_field_mt,
-                                    estimate_field, fit_spectrum, suggest_pairs)
+                                    estimate_field, fit_spectrum, magnitude_from_pair, suggest_pairs)
 from nv_lab.hardware.hmp4040 import CoilSettings, HMP4040Controller, resource_address
+from nv_lab.core.coil import MU0, SquareCoil
+from nv_lab.core.field_calibration import FieldSpectrum, fit_field_model, spin1_transitions
+from nv_lab.hardware.coil_guard import _CurrentWindow
+from nv_lab.hardware.simulators import SimHMP4040
 
 
 class MagnetometryTests(unittest.TestCase):
@@ -40,6 +46,15 @@ class MagnetometryTests(unittest.TestCase):
         self.assertEqual(suggest_pairs(fit), ())
         self.assertLess(fit.resonances[0].amplitude, 0)
 
+    def test_outer_pair_is_resolved_despite_a_central_group(self):
+        x=np.linspace(2810,2930,241)
+        y=sum(height/(1+4*((x-center)/width)**2) for center,height,width in ((2833.,2.,11.),(2871.,2.8,12.),(2908.,1.9,10.)))
+        model=fit_spectrum(MeasurementSeries("CW_ODMR",x*1e6,y,"%"))
+        self.assertEqual(len(model.resonances),3)
+        pairs=suggest_pairs(model)
+        self.assertEqual(len(pairs),1)
+        self.assertAlmostEqual(estimate_field(pairs).projections_mt[0],75/(2*GAMMA_MHZ_PER_MT),places=3)
+
     def test_four_axes_recover_vector_and_magnitude(self):
         expected = np.array([1.2, -.8, .3])
         strain = 2.0
@@ -58,6 +73,34 @@ class MagnetometryTests(unittest.TestCase):
             estimate_field([ZeemanPair(2869, 2871)], strain)
         with self.assertRaises(ValueError):
             estimate_field([pairs[0], pairs[0]], strain)
+
+    def test_spin_one_magnitude_from_off_axis_pair(self):
+        D,E=2870.,1.5
+        field=np.array([2.4,.7,1.3])
+        sx=np.array([[0,1,0],[1,0,1],[0,1,0]])/math.sqrt(2)
+        sy=np.array([[0,-1j,0],[1j,0,-1j],[0,1j,0]])/math.sqrt(2)
+        sz=np.diag([1,0,-1])
+        hamiltonian=D*(sz@sz)+E*(sx@sx-sy@sy)+GAMMA_MHZ_PER_MT*(field[0]*sx+field[1]*sy+field[2]*sz)
+        energy=np.linalg.eigvalsh(hamiltonian)
+        pair=ZeemanPair(float(energy[1]-energy[0]),float(energy[2]-energy[0]),.02,.02)
+        magnitude,uncertainty=magnitude_from_pair(pair,D,.01,E)
+        self.assertAlmostEqual(magnitude,np.linalg.norm(field),places=9)
+        self.assertGreater(uncertainty,0.)
+
+    def test_joint_field_fit_recovers_magnitude_with_overlapping_orientations(self):
+        currents=np.array([0.,1.,2.,2.98])
+        expected=.55
+        projections=np.array([0.,math.sqrt(2/3)])
+        frequencies=spin1_transitions(currents,expected,projections,np.full(len(currents),2870.))
+        x=np.linspace(2800,2940,181)
+        rng=np.random.default_rng(42)
+        scans=[]
+        for current,lines in zip(currents,frequencies):
+            y=.1+3*np.sum(np.array([.4,.6])[:,None]*np.sum(1/(1+4*((x[None,None,:]-lines[:,:,None])/10.)**2),axis=1),axis=0)
+            scans.append(FieldSpectrum(current,x,y+rng.normal(0,.04,len(x))))
+        model=fit_field_model(scans,2870.,.5,"110")
+        self.assertAlmostEqual(model.magnitude_mt_per_a,expected,places=2)
+        self.assertGreater(min(model.scan_r_squared),.99)
 
     def test_eight_distinct_lines_give_four_projections(self):
         expected = np.array([1.2, -.8, .3])
@@ -79,6 +122,16 @@ class MagnetometryTests(unittest.TestCase):
             CoilSettings(channels=(1, 1, 2))
         with self.assertRaises(ValueError):
             CoilSettings(calibration_mt_per_a=((1, 0, 0),))
+
+    def test_square_coil_field_and_wire_estimate(self):
+        thin = SquareCoil(100,.084999,.085001,.000002)
+        expected = 2*math.sqrt(2)*MU0*100/(math.pi*.085)*1000
+        self.assertAlmostEqual(thin.field_factor_mt_per_a(),expected,places=6)
+        coil = SquareCoil()
+        self.assertAlmostEqual(coil.field_factor_mt_per_a(),1.30271665,places=6)
+        self.assertLess(coil.field_factor_mt_per_a(.02),coil.field_factor_mt_per_a())
+        self.assertAlmostEqual(coil.wire_estimate(.84)["wire_length_m"],34.)
+        self.assertAlmostEqual(coil.wire_estimate(.84)["copper_diameter_mm"],.943,places=2)
 
 
 class SupplyFixture:
@@ -155,3 +208,61 @@ class CoilControlTests(unittest.TestCase):
         self.assertEqual(resource_address("192.168.0.10"), "TCPIP0::192.168.0.10::5025::SOCKET")
         self.assertEqual(resource_address("COM3"), "ASRL3::INSTR")
         self.assertEqual(resource_address("USB0::1::2::SN::INSTR"), "USB0::1::2::SN::INSTR")
+        self.assertEqual(resource_address("FTDI::014862160::INSTR"), "FTDI::014862160::INSTR")
+
+    def test_hameg_legacy_outp_channel_reply(self):
+        resource = SupplyFixture()
+        query = resource.query
+        resource.query = lambda command: f"OUTP{resource.selected}" if command=="INST?" else query(command)
+        supply = HMP4040Controller(resource)
+        self.assertEqual(supply.read_state(1).channel,1)
+        self.assertEqual(resource.selected,4)
+        supply.set_output(4,False)
+        self.assertFalse(resource.enabled[4])
+
+    def test_connected_channel_and_limit(self):
+        settings=CoilSettings(channels=(4,1,2),connected_channels=(4,),max_current_a=3.,resistance_ohm=.84)
+        self.assertEqual(settings.active_channels,(4,))
+        with self.assertRaises(ValueError):
+            CoilSettings(channels=(4,1,2),connected_channels=(3,))
+
+    def test_coil_window_times_out_and_disables_only_owned_channel(self):
+        supply=SimHMP4040(.84)
+        supply.set_output(2,True)
+        window=_CurrentWindow(supply,4,.84,3.)
+        with self.assertRaises(ValueError): window.enable(4.,10.)
+        state=window.enable(.5,10.)
+        self.assertAlmostEqual(state["current_a"],.5)
+        window.expires=time.monotonic()-1
+        with self.assertRaisesRegex(RuntimeError,"czas okna"):
+            window.status()
+        self.assertFalse(supply.read_state(4).enabled)
+        self.assertTrue(supply.read_state(2).enabled)
+
+    def test_coil_window_stops_on_resistance_rise(self):
+        supply=SimHMP4040(.84)
+        window=_CurrentWindow(supply,4,.84,3.)
+        window.enable(1.,10.)
+        supply.resistance_ohm=.92
+        with self.assertRaisesRegex(RuntimeError,"Rezystancja"):
+            window.status()
+        self.assertFalse(supply.read_state(4).enabled)
+
+    def test_coil_window_latches_absolute_current_limit_fault(self):
+        supply=SimHMP4040(.84)
+        window=_CurrentWindow(supply,4,.84,3.)
+        with self.assertRaises(ValueError):
+            window.enable(3.,10.)
+        window.enable(2.98,10.)
+        original_read=supply.read_state
+        def excessive_read(channel):
+            state=original_read(channel)
+            return replace(state,current_a=3.001) if state.enabled else state
+        supply.read_state=excessive_read
+        with self.assertRaisesRegex(RuntimeError,"przekroczony"):
+            window.status()
+        self.assertFalse(supply.read_state(4).enabled)
+        self.assertTrue(window.limit_fault)
+        with self.assertRaisesRegex(RuntimeError,"przekroczony"):
+            window.enable(1.,10.)
+        self.assertFalse(supply.read_state(4).enabled)

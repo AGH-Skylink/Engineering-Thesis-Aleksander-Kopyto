@@ -4,11 +4,24 @@ Keysight 2000 X-Series Programmer's Guide: pp. 177, 737, 744–745, 755.
 """
 import math
 import logging
-from nv_lab.core.odmr import Waveform
+import time
+from nv_lab.core.odmr import CW_AVERAGED_TIME_RANGE_S, Waveform
 from nv_lab.core.ports import PulsedAcquisitionIncomplete
 
 SUPPORTED_MODELS={'DSOX2014A':'DSO-X 2014A','DSOX3034':'DSO-X3034','DSOX3034A':'DSO-X 3034A'}
 logger = logging.getLogger(__name__)
+
+
+def recoverable_visa_error(error):
+    try:
+        from pyvisa.constants import StatusCode
+        from pyvisa.errors import VisaIOError
+    except ImportError:
+        return False
+    return isinstance(error,VisaIOError) and error.error_code in (
+        StatusCode.error_timeout,StatusCode.error_input_protocol_violation,
+        StatusCode.error_output_protocol_violation,StatusCode.error_raw_read_protocol_violation,
+        StatusCode.error_raw_write_protocol_violation)
 
 
 def scope_model(identity):
@@ -58,10 +71,25 @@ class InfiniiVisionScope:
         resource.chunk_size = 1024 * 1024
 
     def identify(self):
-        identity = self.resource.query("*IDN?").strip()
+        try:
+            identity = self.resource.query("*IDN?").strip()
+        except Exception as exc:
+            if not recoverable_visa_error(exc):
+                raise
+            logger.warning("Oscyloskop: błąd transportu VISA podczas identyfikacji, oczyszczam sesję i ponawiam.")
+            self.resource.clear()
+            time.sleep(.25)
+            identity = self.resource.query("*IDN?").strip()
         self.model=scope_model(identity)
         self.identified = True
         return identity
+
+    def recover_transport(self):
+        """Clear the interrupted USBTMC transfer before starting a fresh acquisition."""
+        self.resource.clear()
+        self.resource.write(":STOP")
+        time.sleep(.25)
+        self.identify()
 
     def set_vertical_scale(self, volts_per_div, offset_v):
         if not math.isfinite(volts_per_div) or volts_per_div <= 0 or not math.isfinite(offset_v):
@@ -86,7 +114,7 @@ class InfiniiVisionScope:
         commands += tuple(f":CHAN{channel}:DISP 1" for channel in self.monitor_channels)
         if average_count > 1:
             commands += (":ACQ:TYPE AVER", f":ACQ:COUN {average_count}",
-                         ":WAV:FORM WORD", ":WAV:BYT LSBF", ":TIM:RANG 0.02")
+                         ":WAV:FORM WORD", ":WAV:BYT LSBF", f":TIM:RANG {CW_AVERAGED_TIME_RANGE_S:.12g}")
         for attempt in range(2):
             for command in commands:
                 self.resource.write(command)

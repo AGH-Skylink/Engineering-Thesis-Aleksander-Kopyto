@@ -4,6 +4,10 @@ from dataclasses import dataclass
 import math
 
 
+MAX_COIL_CURRENT_A = 3.0
+MAX_COIL_SETPOINT_A = 2.98
+
+
 @dataclass(frozen=True)
 class CoilSettings:
     address: str = ""
@@ -11,12 +15,30 @@ class CoilSettings:
     baud_rate: int = 9600
     handshake: bool = False
     calibration_mt_per_a: tuple | None = None
+    connected_channels: tuple[int, ...] | None = None
+    max_current_a: float = MAX_COIL_SETPOINT_A
+    resistance_ohm: float | None = None
+    geometry_factor_mt_per_a: float | None = None
+    max_voltage_v: float = 32.
+    odmr_projection_factor_mt_per_a: float | None = None
+    odmr_magnitude_factor_mt_per_a: float | None = None
+    odmr_magnitude_method: str = ""
 
     def __post_init__(self):
         object.__setattr__(self, "channels", tuple(self.channels))
         if self.calibration_mt_per_a is not None:
             object.__setattr__(self, "calibration_mt_per_a", tuple(tuple(row) for row in self.calibration_mt_per_a))
+        if self.connected_channels is not None:
+            object.__setattr__(self, "connected_channels", tuple(self.connected_channels))
         self.validate()
+
+    @property
+    def active_channels(self):
+        return self.channels if self.connected_channels is None else self.connected_channels
+
+    @property
+    def safe_current_limit_a(self):
+        return min(self.max_current_a, MAX_COIL_SETPOINT_A)
 
     def validate(self):
         if not isinstance(self.address, str):
@@ -28,6 +50,18 @@ class CoilSettings:
         matrix = self.calibration_mt_per_a
         if matrix is not None and (len(matrix) != 3 or any(len(row) != 3 or not all(math.isfinite(x) for x in row) for row in matrix)):
             raise ValueError("Macierz kalibracji cewek musi zawierać 3×3 skończonych wartości mT/A.")
+        if len(set(self.active_channels)) != len(self.active_channels) or any(type(c) is not int or c not in self.channels for c in self.active_channels):
+            raise ValueError("Wskaż podłączone kanały spośród przypisanych cewek.")
+        if not math.isfinite(self.max_current_a) or not 0 < self.max_current_a <= 10:
+            raise ValueError("Maksymalny prąd cewek musi mieścić się w zakresie 0…10 A.")
+        if not math.isfinite(self.max_voltage_v) or not 0 < self.max_voltage_v <= 32.:
+            raise ValueError("Maksymalne napięcie cewek musi mieścić się w zakresie 0…32 V.")
+        if not isinstance(self.odmr_magnitude_method,str):
+            raise ValueError("Niepoprawny opis metody kalibracji pola.")
+        for value in (self.resistance_ohm, self.geometry_factor_mt_per_a,
+                      self.odmr_projection_factor_mt_per_a, self.odmr_magnitude_factor_mt_per_a):
+            if value is not None and (not math.isfinite(value) or value <= 0):
+                raise ValueError("Rezystancja i współczynnik pola cewki muszą być dodatnie.")
 
 
 @dataclass(frozen=True)
@@ -49,6 +83,13 @@ def resource_address(address):
     return address if "::" in address else f"TCPIP0::{address}::5025::SOCKET"
 
 
+def _selected_number(reply):
+    value = reply.strip().strip('"').upper().replace("OUTP", "OUT")
+    if value not in ("OUT1", "OUT2", "OUT3", "OUT4"):
+        raise ValueError("HMP4040: nie rozpoznano aktualnie wybranego kanału.")
+    return int(value[-1])
+
+
 class HMP4040Monitor:
     def __init__(self, resource):
         self.resource = resource
@@ -66,14 +107,12 @@ class HMP4040Monitor:
     def selected_channel(self, channel):
         if type(channel) is not int or not 1 <= channel <= 4:
             raise ValueError("HMP4040: kanał 1…4.")
-        selected = self.resource.query("INST?").strip().strip('"')
-        if selected.upper() not in ("OUT1", "OUT2", "OUT3", "OUT4"):
-            raise ValueError("HMP4040: nie rozpoznano aktualnie wybranego kanału.")
+        selected = _selected_number(self.resource.query("INST?"))
         try:
             self.resource.write(f"INST OUT{channel}")
             yield
         finally:
-            self.resource.write(f"INST {selected.upper()}")
+            self.resource.write(f"INST OUT{selected}")
 
     def read_channel(self, channel):
         with self.selected_channel(channel):
@@ -91,8 +130,8 @@ class HMP4040Controller(HMP4040Monitor):
     @contextmanager
     def selected_channel(self, channel):
         with super().selected_channel(channel):
-            actual = self.resource.query("INST?").strip().strip('"').upper()
-            if actual != f"OUT{channel}":
+            actual = _selected_number(self.resource.query("INST?"))
+            if actual != channel:
                 raise RuntimeError(f"HMP4040: wybór CH{channel} nie został potwierdzony.")
             yield
 
@@ -156,9 +195,18 @@ class HMP4040Controller(HMP4040Monitor):
 
 def open_hmp(manager, settings, timeout_s):
     address = resource_address(settings.address)
-    resource = manager.open_resource(address, open_timeout=round(timeout_s*1000))
+    timeout_ms = round(timeout_s*1000)
+    if address.upper().startswith("FTDI::"):
+        from nv_lab.hardware.hameg_usb import HamegUSBResource
+        fields = address.split("::")
+        if len(fields) != 3 or fields[-1].upper() != "INSTR":
+            raise ValueError("Adres HO720 powinien mieć postać FTDI::numer::INSTR.")
+        resource = HamegUSBResource(fields[1], timeout_ms)
+    else:
+        resource = manager.open_resource(address, open_timeout=timeout_ms)
     try:
-        resource.timeout = round(timeout_s*1000)
+        if not address.upper().startswith("FTDI::"):
+            resource.timeout = timeout_ms
         if address.upper().startswith("ASRL"):
             from pyvisa.constants import ControlFlow, Parity, StopBits
             resource.baud_rate = settings.baud_rate
@@ -175,12 +223,14 @@ def open_hmp(manager, settings, timeout_s):
 
 
 def discover_hmp(manager, settings, excluded=()):
+    from nv_lab.hardware.hameg_usb import hameg_usb_addresses
+
     def normalized(address):
         return address.upper().replace("::0::INSTR", "::INSTR")
 
     excluded = {normalized(address) for address in excluded if address}
     found = []
-    for address in manager.list_resources():
+    for address in (*manager.list_resources(), *hameg_usb_addresses()):
         if normalized(address) in excluded or address.upper().endswith("::INTFC"):
             continue
         try:

@@ -13,6 +13,13 @@ from nv_lab.hardware.dsox2014a import DSOX2014A, decode_waveform
 
 
 class PulseTests(unittest.TestCase):
+    def test_log_relaxation_axis_is_dense_and_unique_at_short_times(self):
+        cfg=PulsedConfig(mode="T2",start=2200,stop=250000,points=101,axis_spacing="log")
+        axis=cfg.axis()
+        self.assertEqual((axis[0],axis[-1],len(axis)),(2200,250000,101))
+        self.assertTrue(all(a<b and a%2==0 for a,b in zip(axis,axis[1:])))
+        self.assertGreater(sum(x<20000 for x in axis),40)
+
     def test_echo_has_equal_free_intervals_and_reference_changes_only_final_i_phase(self):
         cfg=replace(PulsedConfig(),mode='T2',start=5000,stop=200000)
         signal=compile_pulsed(cfg,12346,True)

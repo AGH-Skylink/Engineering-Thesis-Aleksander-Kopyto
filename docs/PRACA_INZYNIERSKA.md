@@ -1,6 +1,6 @@
 # Szkielet projektu inżynierskiego — do samodzielnego uzupełnienia
 
-Zaktualizowany plan rozdziałów z materiałami do każdego podrozdziału i odwołaniami do kampanii z 20.12.2026 znajduje się w [SCHEMAT_PRACY_INZYNIERSKIEJ.md](SCHEMAT_PRACY_INZYNIERSKIEJ.md) oraz [PDF](SCHEMAT_PRACY_INZYNIERSKIEJ.pdf).
+Zaktualizowany plan rozdziałów z materiałami do każdego podrozdziału, odwołaniami do kampanii z 20.12.2026 oraz pomiarów magnetycznych z 22.12.2026 znajduje się w [SCHEMAT_PRACY_INZYNIERSKIEJ.md](SCHEMAT_PRACY_INZYNIERSKIEJ.md) oraz [PDF](SCHEMAT_PRACY_INZYNIERSKIEJ_20261222.pdf).
 
 **NIE jest to tekst do oddania jako własna praca.** To propozycja układu rozdziałów, pytań badawczo-inżynierskich i dowodów wykonania. Ostateczny tytuł i strukturę uzgodnij z promotorem i zasadami WFiIS.
 

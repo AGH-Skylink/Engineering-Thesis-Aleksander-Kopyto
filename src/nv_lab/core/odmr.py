@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass, field
 import math
 
 SCOPE_AVERAGES = tuple(2**power for power in range(13))
+CW_AVERAGED_TIME_RANGE_S = .02
 
 
 @dataclass(frozen=True)

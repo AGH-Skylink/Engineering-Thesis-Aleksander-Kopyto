@@ -8,10 +8,11 @@ Praca powinna połączyć fizykę mierzonego układu z własnym projektem inżyn
 
 **Mapa materiałów**
 
-- `literatura/README.md` zawiera identyfikatory [L01]–[L19] publikacji, [S01]–[S04] instrukcji oraz ich pliki PDF i DOI. Numery stron PDF w tym planie są liczone od pierwszej strony pliku.
+- `literatura/README.md` zawiera identyfikatory [L01]–[L24] publikacji, [S01]–[S05] instrukcji i danych katalogowych oraz ich pliki PDF i DOI. Numery stron PDF w tym planie są liczone od pierwszej strony pliku.
 - [K01] to `prace_mrozka/Mikołaj_Kałdan_praca_licencjacka.pdf`, praca z 2020 r. o impulsowej manipulacji spinem. [K02] to `prace_mrozka/DOKTORSKA_MM.pdf`, rozprawa Mariusza Mrózka.
 - `dist/campaign-20261220/`, `dist/campaign-20261220-high-avg/` i `dist/campaign-20261220-controls/` zawierają rzeczywiste kampanie. Manifest każdego katalogu wskazuje wszystkie skany, parametry, CSV, JSON i logi. `analysis/report.pdf` oraz `analysis/campaign_results.csv` zawierają dopasowania poszczególnych serii.
 - `dist/raport_pomiarowy/` zawiera zbiorczy raport, porównanie literaturowe, wykresy i tabele przeznaczone do rozdziału wynikowego. Zrzuty UI znajdują się w `dist/campaign-20261220/screenshots/`.
+- `dist/campaign-field-20261222/` zawiera sprzętową kampanię w funkcji prądu cewki CH4, a `dist/raport_pomiarowy/magnetyka_20261222/` raport, kalibrację pola, dane punktowe i fity wszystkich trybów.
 
 **Tok pracy**
 
@@ -127,9 +128,9 @@ Opisać CH1 trigger, CH2 fotodiodę, CH3 odczyt anteny, CH4 MODULATION OUT, skal
 
 ### 3.5. Cewki i zasilacz HMP4040
 
-Opisać układ trzech cewek, mapowanie X/Y/Z do trzech kanałów, pracę CV/CC, odczyt nastaw i rzeczywistych prądów oraz macierz K wyrażoną w mT/A. Wskazać konieczność pomiaru macierzy dla sprzężonych osi. Faktyczny stan połączenia i testy HMP zaczerpnąć z raportu technicznego.
+Opisać podłączoną cewkę kwadratową na CH4, 100 zwojów, boki 8 i 9 cm, grubość 2 cm, rezystancję i pole z prawa Biota–Savarta. Przedstawić pracę CV/CC, odczyt nastaw i rzeczywistych prądów oraz ograniczenie 2,98 A i 5 V. Rozszerzenie do trzech cewek wymaga zmierzonej macierzy K wyrażonej w mT/A.
 
-**Materiały do napisania.** [S04] rozdz. 2, 8.3–8.7, `src/nv_lab/hardware/hmp4040.py`, `src/nv_lab/ui/coil_panel.py`, `docs/MAGNETYKA.md` i zrzuty nowej Magnetyki. Własny schemat cewek z kierunkami odniesienia i tabelę prąd–pole uzupełnić rzeczywistą kalibracją po podłączeniu.
+**Materiały do napisania.** [S04] rozdz. 2, 8.3–8.7, [S05] s. 9, [L22], [L23], `src/nv_lab/hardware/hmp4040.py`, `hardware/hameg_usb.py`, `hardware/coil_guard.py`, `docs/KALIBRACJA_CEWKI.md`, profil `dist/kalibracja_cewki.json` i raport magnetyczny z 22.12.2026.
 
 ## 4. Projekt systemu oprogramowania (7–9 stron)
 
@@ -249,9 +250,15 @@ Pokazać sekwencję fazową, fit zaniku względem całkowitego czasu 2τ, R², n
 
 Przedstawić dopasowane częstotliwości i FWHM, próbę rozdzielenia linii przy mniejszych mocach, przykład obliczenia projekcji z pary Zeemana oraz warunki uzyskania wektora. Dla nierozdzielonego rezonansu omówić skalę δf/(2γ) i wymagane dane z kalibracji, zamiast przypisywać wartość pola do częstotliwości samego maksimum.
 
-**Materiały do napisania.** Raport magnetometryczny z obu kampanii, `analysis/analysis.json`, `dist/raport_pomiarowy/widma_i_pole.csv` i `ksztalt_linii.csv`, nowa zakładka Interpretacja wyników i Magnetyka, [L12], [L13], [L15], [L14] (temperaturowy dryft D wraz z erratą 2011), [K01] tabela 2. Przykład obliczeniowy kontrolny oznaczyć jako model.
+**Materiały do napisania.** Raport magnetometryczny, `dist/raport_pomiarowy/magnetyka_20261222/kalibracja_odmr.csv`, `model_spin1_pole.csv`, `model_spin1_widma.csv`, `model_spin1_walidacja.csv`, `odmr_pulsed_kontrola_pola.csv` i `kalibracja.json`. [L12], [L13], [L15], [L14], [L24]. Opisać rozszczepienie zewnętrznych grup, wspólne dopasowanie hamiltonianu spinu 1 do siedmiu widm oraz ograniczenia rekonstrukcji orientacji NV.
 
-### 6.7. Zestawienie rezultatów z literaturą i niepewności
+### 6.7. Dynamika spinu w funkcji pola cewki
+
+Zestawić Rabi, π, T1 i echo T2 dla 0, 1, 2 i 2,98 A, odnosząc prądy do doświadczalnej kalibracji pola. Porównać widma CW i Pulsed ODMR, fit każdego zaniku i niepewność. Omówić wpływ przejścia od nierozdzielonych orientacji do wybranej zewnętrznej grupy rezonansowej oraz zmian uśredniania i gęstości osi czasu. Wskazać kontrolę prądu i nagrzewania, błędy VISA oraz powtórzenia.
+
+**Materiały do napisania.** `dist/campaign-field-20261222/campaign.json`, `campaign.log`, `dist/raport_pomiarowy/magnetyka_20261222/parametry_fitow.csv`, `punkty_pola.csv`, `fity_pola.pdf`, `wyniki_i_audyt.csv`, `okna_odczytu_finalne.csv` i `raport_cewki_i_pola.pdf`. [L04]–[L06], [L10]–[L11], [L16]–[L18].
+
+### 6.8. Zestawienie rezultatów z literaturą i niepewności
 
 Ułożyć tabelę zawierającą własny parametr ± SD pomiędzy powtórzeniami, wynik wysokiego AVER ± niepewność fitu, wartość porównawczą, metodę, próbkę i warunki odniesienia. Omówić, które porównania dotyczą podobnej skali fizycznej, a które ilustrują wpływ różnic materiałowych.
 
@@ -267,7 +274,7 @@ Powiązać cele z odpowiednimi funkcjami GUI, CLI, testami, zapisami i pomiarami
 
 ### 7.2. Ograniczenia eksperymentalne i fizyczne
 
-Omówić wpływ kontrastu, szerokości, temperatury, mocy i jakości próbki, dokładność π/π2, zakresów pomiaru oraz niedostępność fizycznego zasilacza cewek w czasie kampanii. W przypadku pola wyjaśnić warunki rozdzielenia linii i kalibracji osi. Odróżnić niepewność statystyczną od systematycznej.
+Omówić wpływ kontrastu, szerokości, temperatury, mocy i jakości próbki, dokładność π/π2, zakresów pomiaru i nagrzewanie cewki. W przypadku pola wyjaśnić różnicę między obliczeniem geometrii środka cewki, rozszczepieniem grup, modelem spin-1 i pełną rekonstrukcją osi. Odróżnić niepewność statystyczną od systematycznej.
 
 **Materiały do napisania.** [L03], [L04], [L07], [L11], [L13], [L14], raport błędów i kontroli, `docs/MAGNETYKA.md`, rzeczywiste porównania z [K01]. Zawrzeć stan identyfikacji próbki i kalibracji, zgodny z dziennikiem laboratorium.
 
@@ -293,10 +300,11 @@ Formularz strony tytułowej i aktualną procedurę złożenia projektu sprawdzi�
 Rysunki w `dist/raport_pomiarowy/figures/` występują w formacie wektorowym PDF i jako PNG 300 dpi. W pracy opisać metodę, jednostkę, parametry nastaw, liczbę punktów i odpowiednie niepewności na podstawie manifestów oraz tabel.
 
 - Rozdziały 3.3, 5.4. `sekwencja_pulsed_odmr`, `sekwencja_rabi`, `sekwencja_t1`, `sekwencja_t2`. Rzeczywiste wzorce TTL/IQ z zapisanych sekwencji. Tabela `sequence_audit.csv` sprawdza zgodność czasów triggera, impulsów, odczytu i faz.
-- Rozdziały 5.4, 6.7. `usrednianie_snr`. Porównanie SNR reszt fitu po ustaleniu okna i zwiększeniu AVER. Dane `usrednianie.csv`, `okno_odczytu.csv`.
+- Rozdziały 5.4, 6.8. `usrednianie_snr`. Porównanie SNR reszt fitu po ustaleniu okna i zwiększeniu AVER. Dane `usrednianie.csv`, `okno_odczytu.csv`.
 - Rozdziały 6.1–6.5. `cw_porownanie`, `pulsed_odmr_porownanie`, `rabi_porownanie`, `t1_porownanie`, `t2_porownanie`. Punkty, fit średniej, rozrzut i pomiary z wysokim AVER. Tabele `wyniki_zbiorcze.csv`, `parametry_fitow.csv`.
 - Rozdział 6.3. `rabi_moc`. Zależność częstotliwości oscylacji od pierwiastka mocy generatora; `rabi_moc.csv`, [K01] rys. 15.
 - Rozdziały 6.4 i 6.5. `kontrole_poza_rezonansem`, `kontrole.csv`. Porównanie zaniku przy rezonansowej i odstrojonej częstotliwości MW.
 - Rozdział 6.6. `widma_pole_magnetyczne` i `ksztalty_linii`. Ocena rozdzielania rezonansów i wrażliwości parametrów na Lorentza, Gaussa oraz Voigta. Tabele `widma_i_pole.csv`, `ksztalt_linii.csv`. `pole_modelowe` przedstawia jawnie teoretyczny przykład czterech projekcji, modułu i wektora B.
-- Rozdział 6.7. `porownanie_literatura.csv`. Każdy wiersz podaje wartość własną, wynik odniesienia, warunki badań i konkretne źródło z biblioteki.
+- Rozdziały 6.6–6.7. `magnetyka_20261222/raport_cewki_i_pola.pdf`, `kalibracja_odmr.csv`, `model_spin1_pole.csv`, `parametry_fitow.csv`, `fity_pola.pdf`. Rzeczywiste widma w funkcji prądu, pole z dopasowania i dynamika spinu w funkcji pola.
+- Rozdział 6.8. `porownanie_literatura.csv`. Każdy wiersz podaje wartość własną, wynik odniesienia, warunki badań i konkretne źródło z biblioteki.
 - Aneks D. `fity_wszystkich_skanow.pdf` oraz `punkty_i_fity.csv`. Kompletny atlas dopasowań, reszt i identyfikatorów pomiarów.

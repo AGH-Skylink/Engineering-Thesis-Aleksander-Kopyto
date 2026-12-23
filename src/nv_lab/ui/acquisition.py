@@ -1,4 +1,5 @@
 """Qt worker around shared simulation/hardware acquisition engines."""
+from contextlib import closing
 from dataclasses import asdict, replace
 from datetime import datetime, timezone
 import json
@@ -18,7 +19,7 @@ from nv_lab.ui.pulse_settings import PulseSettingsDialog
 from nv_lab.ui.fit_dialog import FitDialog
 from nv_lab.experiments.cw_odmr import run_cw
 from nv_lab.experiments.storage import RunJournal, save_csv, save_run
-from nv_lab.hardware.hmp4040 import CoilSettings
+from nv_lab.hardware.hmp4040 import CoilSettings, MAX_COIL_CURRENT_A
 from nv_lab.hardware.simulators import SimStation
 from nv_lab.ui.live_scope import LiveScopeWorker
 from nv_lab.ui.interpretation import InterpretationPanel
@@ -36,23 +37,65 @@ class AcquisitionWorker(QThread):
     scope_frame = Signal(int, object, str)
     failed = Signal(str)
 
-    def __init__(self, config, station_config, simulated, output_dir, parent=None, *, monitor_channels=(), coil_snapshot=None):
+    def __init__(self, config, station_config, simulated, output_dir, parent=None, *, monitor_channels=(), coil_snapshot=None,
+                 coil_settings=None):
         super().__init__(parent)
         self.config, self.station_config = config, station_config
         self.simulated, self.output_dir = simulated, Path(output_dir)
         self.stop_requested = Event()
         self.monitor_channels = () if simulated else tuple(monitor_channels)
         self.coil_snapshot = coil_snapshot
+        self.coil_settings = coil_settings
+
+    def _read_coils(self):
+        import pyvisa
+        from nv_lab.hardware.hmp4040 import open_hmp
+        with closing(pyvisa.ResourceManager(self.station_config.backend)) as manager:
+            supply, identity = open_hmp(manager, self.coil_settings, self.station_config.timeout_s)
+            with closing(supply):
+                states = [supply.read_state(channel) for channel in self.coil_settings.active_channels]
+        return identity, states
+
+    def _off_coils(self, channels):
+        import pyvisa
+        from nv_lab.hardware.hmp4040 import open_hmp
+        with closing(pyvisa.ResourceManager(self.station_config.backend)) as manager:
+            supply, _ = open_hmp(manager, self.coil_settings, self.station_config.timeout_s)
+            with closing(supply):
+                supply.disable_coils(channels)
+                return [asdict(supply.read_state(channel)) for channel in channels]
 
     def run(self):
         journal = None
         base = None
+        coil_guard = None
+        field_at_points = None
+        active_coils = []
         try:
             if self.simulated:
                 station = SimStation(self.station_config)
             else:
                 from nv_lab.hardware.station import RealStation
                 station = RealStation(self.station_config, monitor_channels=self.monitor_channels)
+                settings = self.coil_settings
+                if settings is not None and settings.address and settings.active_channels:
+                    identity, states = self._read_coils()
+                    active_coils = [state.channel for state in states if state.enabled]
+                    self.coil_snapshot = {"identity":identity,"settings":asdict(settings),"channels":[asdict(state) for state in states]}
+                    if any(state.enabled and (state.current_limit_a > settings.safe_current_limit_a or abs(state.current_a) >= MAX_COIL_CURRENT_A) for state in states):
+                        self.coil_snapshot["final"] = self._off_coils(active_coils)
+                        active_coils = []
+                        raise RuntimeError("Przekroczono dopuszczalny prąd lub nastawę cewki. Cewka wyłączona.")
+                    if len(active_coils) == 1 and settings.resistance_ohm is not None:
+                        from nv_lab.hardware.coil_guard import CoilGuard
+                        from nv_lab.field_campaign import FieldAtPoints
+                        state = next(state for state in states if state.enabled)
+                        self._off_coils(active_coils)
+                        coil_guard = CoilGuard(settings,self.station_config.backend,state.channel,
+                                               settings.resistance_ohm,settings.safe_current_limit_a)
+                        field_at_points = FieldAtPoints(coil_guard,state.current_limit_a,self.stop_requested,
+                                                        self.config,self.station_config)
+                        self.coil_snapshot["points"] = field_at_points.records
 
             def started(run):
                 nonlocal journal, base
@@ -64,6 +107,8 @@ class AcquisitionWorker(QThread):
                 journal.write("start", run.document())
 
             def point(data):
+                if field_at_points is not None:
+                    journal.write("coil_point",field_at_points.records[-1])
                 journal.write("point", asdict(data))
                 self.point.emit(data)
                 for channel in self.monitor_channels:
@@ -81,7 +126,18 @@ class AcquisitionWorker(QThread):
                 journal.write('devices',ids)
                 self.devices.emit(ids)
             result = runner(station, self.config, self.stop_requested, point, self.status.emit, started,
-                            on_devices=devices)
+                            on_devices=devices,point_context=field_at_points.point if field_at_points else None)
+            try:
+                if coil_guard is not None:
+                    guard,coil_guard = coil_guard,None
+                    self.coil_snapshot["final"] = guard.close()
+                    active_coils = []
+                elif active_coils:
+                    self.coil_snapshot["final"] = self._off_coils(active_coils)
+                    active_coils = []
+            except Exception as exc:
+                result.state = "ERROR"
+                result.cleanup_errors.append(f"HMP4040 OFF: {exc}")
             if journal:
                 try:
                     journal.write("end", {"state": result.state, "error": result.error,
@@ -106,6 +162,14 @@ class AcquisitionWorker(QThread):
             logger.exception("Nie udało się uruchomić pomiaru")
             self.failed.emit(str(exc))
         finally:
+            try:
+                if coil_guard is not None:
+                    coil_guard.close()
+                elif active_coils:
+                    self._off_coils(active_coils)
+            except Exception as exc:
+                logger.error("Nie potwierdzono wyłączenia cewki: %s",exc)
+                self.failed.emit(f"HMP4040 OFF: {exc}")
             if journal:
                 try:
                     journal.close()
@@ -148,6 +212,7 @@ class CWController(QObject):
         window.settings_panel.cancelled.connect(lambda: window.workspace_tabs.setCurrentIndex(0))
         window.magnetics.coils.settings_changed.connect(self.coil_settings_changed)
         window.magnetics.coils.busy_changed.connect(self.coil_busy_changed)
+        window.field_scan_action.triggered.connect(self.open_field_scan)
         window.environment.currentIndexChanged.connect(self.environment_changed)
         window.start_button.clicked.connect(self.start)
         window.stop_button.clicked.connect(self.stop)
@@ -175,6 +240,30 @@ class CWController(QObject):
             return ()
         return tuple(channel for channel in self.window.MONITOR_LABELS
                      if channel != self.station_config.scope_channel)
+
+    def open_field_scan(self):
+        w = self.window
+        if self.worker is not None or self.live_scope is not None or w.console.busy or w.magnetics.busy:
+            logger.warning("Zakończ bieżący pomiar lub podgląd przed skanowaniem pola.")
+            return
+        from nv_lab.ui.field_scan import FieldScanDialog
+        station = self.station_config
+        if not self.simulated:
+            station = replace(station, backend=w.console.backend.currentData(),
+                              sg_address=w.console.sg_address.text().strip(), scope_address=w.console.scope_address.text().strip())
+        try:
+            dialog = FieldScanDialog(station, self.coil_settings, self.simulated, self.output_dir, w)
+        except (OSError,ValueError,KeyError) as exc:
+            QMessageBox.warning(w,"Profil cewki",str(exc))
+            return
+        self._lock(True)
+        try:
+            dialog.exec()
+        finally:
+            self._lock(False)
+        if dialog.manifest is not None and dialog.manifest.exists():
+            w.workspace_tabs.setCurrentIndex(3)
+            w.interpretation.open_path(dialog.manifest)
 
     def update_scope_view(self, *_args):
         w = self.window
@@ -603,7 +692,8 @@ class CWController(QObject):
             w.monitor_curves[channel].setData([], [])
             w.set_monitor_title(channel, w.MONITOR_LABELS[channel], "Oczekiwanie na pierwszy punkt")
         self.worker = AcquisitionWorker(config, self.station_config, self.simulated, self.output_dir,
-                                        self, monitor_channels=self.monitor_channels(), coil_snapshot=w.magnetics.snapshot())
+                                        self, monitor_channels=self.monitor_channels(), coil_snapshot=w.magnetics.snapshot(),
+                                        coil_settings=self.coil_settings)
         self.worker.point.connect(self._point)
         self.worker.status.connect(self._status)
         self.worker.result.connect(self._result)

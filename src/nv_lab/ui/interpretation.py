@@ -346,10 +346,16 @@ class InterpretationPanel(QWidget):
                 entries = [entry for entry in manifest["scans"] if entry["state"] == "COMPLETED" and entry.get("data")]
                 if not entries:
                     raise ValueError("Kampania nie zawiera ukończonych skanów.")
+                profile=manifest.get("coil_profile") or {}
+                factor=(profile.get("calibration") or {}).get("joint_spin1",{}).get("magnitude_mt_per_a")
                 with QSignalBlocker(self.campaign):
                     self.campaign.clear()
                     for entry in entries:
-                        self.campaign.addItem(entry["name"], str(path.parent / entry["data"]))
+                        label=entry["name"]
+                        if factor is not None and "current_a" in entry:
+                            field=entry.get("measured_current_a",entry["current_a"])*factor
+                            label=f"{field:.3f} mT · {entry['mode']} · {Path(entry['name']).name}"
+                        self.campaign.addItem(label, str(path.parent / entry["data"]))
                 self.campaign.show()
                 self._campaign_selected(0)
             else:

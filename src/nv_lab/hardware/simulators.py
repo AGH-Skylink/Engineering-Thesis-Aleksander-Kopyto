@@ -87,10 +87,11 @@ class SimLaserGate:
 
 class SimHMP4040:
     """Four-channel resistive-load simulator; not used to power the actual station."""
-    def __init__(self):
+    def __init__(self, resistance_ohm=100.0):
         self.voltage = [0.0] * 4
         self.current_limit = [0.1] * 4
         self.enabled = [False] * 4
+        self.resistance_ohm = resistance_ohm
 
     def identify(self):
         return "SIMULATED Rohde & Schwarz,HMP4040,SIM4040,1.0"
@@ -115,7 +116,7 @@ class SimHMP4040:
 
     def read_state(self, channel):
         from nv_lab.hardware.hmp4040 import CoilReading
-        voltage, current = self.measure(channel)
+        voltage, current = self.measure(channel, self.resistance_ohm)
         index = channel - 1
         return CoilReading(channel, self.voltage[index], self.current_limit[index], voltage, current, self.enabled[index])
 
@@ -144,6 +145,9 @@ class SimInfiniiVisionScope:
         self.captures = 0
         self.connected = False
         self.points = 1000
+        self.resonances_hz = (2.864e9, 2.876e9)
+        self.field_model_pi_ns = None
+        self.model_t1_ns = 350_000
 
     def identify(self):
         self.connected = True
@@ -162,8 +166,8 @@ class SimInfiniiVisionScope:
         elif (self.rf.enabled and self.pulse.mw_on and
               (not self.config.sg_iq or math.hypot(*self.pulse.analog) > 0.01)):
             depth = min(0.12, 0.025 * 10 ** ((self.rf.power_dbm + 30) / 40))
-            dips = sum(depth / (1 + ((self.rf.frequency_hz - center) / 2.5e6) ** 2)
-                       for center in (2.864e9, 2.876e9))
+            dips = sum(depth*2/len(self.resonances_hz) / (1 + ((self.rf.frequency_hz - center) / 2.5e6) ** 2)
+                       for center in self.resonances_hz)
             baseline *= 1 - dips
         samples = [baseline + 0.00005 * math.sin(2 * math.pi * i / 73)
                    + self.random.gauss(0, self.config.simulation_noise_v) for i in range(self.points)]
@@ -191,17 +195,19 @@ class SimInfiniiVisionScope:
         dt=cfg.capture_ns*1e-9/self.points
         t0=-cfg.capture_ns*0.1e-9
         dip=0
-        model_pi_ns = 1000 if cfg.mode in ("RABI", "PULSED_ODMR") else 100
+        model_pi_ns = self.field_model_pi_ns or (1000 if cfg.mode in ("RABI", "PULSED_ODMR") else 100)
         if cfg.mode=="T2" and self.rf.enabled:
             coherence=.08*math.exp(-(sequence.metadata['tau_ns']/80000)**1.4)
-            coherence*=math.sin(math.pi*cfg.pi2_ns/100)**2*math.sin(math.pi*cfg.pi_ns/200)**2
+            coherence*=math.sin(math.pi*cfg.pi2_ns/model_pi_ns)**2*math.sin(math.pi*cfg.pi_ns/(2*model_pi_ns))**2
             dip=coherence if sequence.metadata['final_phase_deg']==0 else -coherence
         elif sequence.metadata.get("with_pi") and self.rf.enabled:
-            if cfg.mode=="T1":dip=0.12*math.exp(-sequence.metadata["tau_ns"]/350_000)
+            if cfg.mode=="T1":dip=0.12*math.exp(-sequence.metadata["tau_ns"]/self.model_t1_ns)
             else:
-                dip=sum(0.1/(1+((self.rf.frequency_hz-center)/2e6)**2) for center in (2.864e9,2.876e9))
+                dip=sum(0.2/len(self.resonances_hz)/(1+((self.rf.frequency_hz-center)/2e6)**2) for center in self.resonances_hz)
             pulse_ns = sequence.metadata["pi_end_ns"] - sequence.metadata["pi_start_ns"]
             dip*=math.sin(math.pi*pulse_ns/(2*model_pi_ns))**2
+            if self.field_model_pi_ns is not None and cfg.mode=="RABI":
+                dip*=math.exp(-pulse_ns/700.)
         values=[]
         polarity = -1 if self.config.photodiode_inverted else 1
         before_dark = -sequence.metadata.get("dark_ns", cfg.capture_ns)*1e-9
@@ -216,7 +222,7 @@ class SimInfiniiVisionScope:
             values.append(polarity*level+self.random.gauss(0,self.config.simulation_noise_v/math.sqrt(cfg.average_count)))
         return Waveform(values,dt,t0,metadata={"simulated":True,"trigger_verified":True,
             "waveform_count":cfg.average_count,"profile":"simulated-legacy-trigger-WORD",
-            "model_t1_ns":350000,"model_pi_ns":model_pi_ns,"model_t2_ns":80000})
+            "model_t1_ns":self.model_t1_ns,"model_pi_ns":model_pi_ns,"model_t2_ns":80000})
 
 
 SimDSOX2014A=SimInfiniiVisionScope
@@ -225,12 +231,22 @@ SimDSOX2014A=SimInfiniiVisionScope
 class SimStation:
     simulated = True
 
-    def __init__(self, config: StationConfig):
+    def __init__(self, config: StationConfig, *, bias_field_mt=None):
         self.config = config
         self.rf = SimSG386()
         self.pulse = SimPulseStreamer(config)
         self.laser = SimLaserGate(self.pulse)
         self.scope = SimInfiniiVisionScope(config, self.rf, self.pulse)
+        if bias_field_mt is not None:
+            import numpy as np
+            from nv_lab.core.magnetics import GAMMA_MHZ_PER_MT,NV_AXES
+            direction = np.array([.77,.52,.37])
+            direction /= np.linalg.norm(direction)
+            projection = NV_AXES @ (direction*float(bias_field_mt))
+            shifts = np.hypot(GAMMA_MHZ_PER_MT*projection,2.)
+            self.scope.resonances_hz = tuple(np.r_[2870-shifts,2870+shifts]*1e6)
+            self.scope.field_model_pi_ns = 160
+            self.scope.model_t1_ns = 5_800_000
         self.supply = SimHMP4040()
         self.identities = {}
 
