@@ -258,6 +258,8 @@ Zestawić Rabi, π, T1 i echo T2 dla 0, 1, 2 i 2,98 A, odnosząc prądy do dośw
 
 **Materiały do napisania.** `dist/campaign-field-20261222/campaign.json`, `campaign.log`, `dist/raport_pomiarowy/magnetyka_20261222/parametry_fitow.csv`, `punkty_pola.csv`, `fity_pola.pdf`, `wyniki_i_audyt.csv`, `okna_odczytu_finalne.csv` i `raport_cewki_i_pola.pdf`. [L04]–[L06], [L10]–[L11], [L16]–[L18].
 
+Dodatkowa kampania `dist/campaign-field-20261222-log8-hires/` obejmuje osiem dodatnich pól 0,055–1,647 mT rozmieszczonych logarytmicznie, jedno widmo odniesienia przy 0 A oraz czterokrotnie gęstsze osie pomiarowe. Plan obejmuje 21 662 punkty, 41 kombinacji i moc −10 dBm. Po ukończeniu wykorzystać finalny manifest, wyniki i raport z `dist/raport_pomiarowy/magnetyka_20261222_log8_hires/`. Raport wcześniejszej kampanii z osiami i legendami w mT jest w `dist/raport_pomiarowy/magnetyka_20261222_mT/`.
+
 ### 6.8. Zestawienie rezultatów z literaturą i niepewności
 
 Ułożyć tabelę zawierającą własny parametr ± SD pomiędzy powtórzeniami, wynik wysokiego AVER ± niepewność fitu, wartość porównawczą, metodę, próbkę i warunki odniesienia. Omówić, które porównania dotyczą podobnej skali fizycznej, a które ilustrują wpływ różnic materiałowych.
@@ -308,3 +310,26 @@ Rysunki w `dist/raport_pomiarowy/figures/` występują w formacie wektorowym PDF
 - Rozdziały 6.6–6.7. `magnetyka_20261222/raport_cewki_i_pola.pdf`, `kalibracja_odmr.csv`, `model_spin1_pole.csv`, `parametry_fitow.csv`, `fity_pola.pdf`. Rzeczywiste widma w funkcji prądu, pole z dopasowania i dynamika spinu w funkcji pola.
 - Rozdział 6.8. `porownanie_literatura.csv`. Każdy wiersz podaje wartość własną, wynik odniesienia, warunki badań i konkretne źródło z biblioteki.
 - Aneks D. `fity_wszystkich_skanow.pdf` oraz `punkty_i_fity.csv`. Kompletny atlas dopasowań, reszt i identyfikatorów pomiarów.
+
+## Dane i materiały do uzupełnienia przed napisaniem pracy
+
+Stan 23.12.2026. Fizyczna kampania magnetyczna z 22.12 zawiera 28 poprawnych skanów, 3992 punkty i rozpoznane dopasowania wszystkich 23 kombinacji. Kolejna kampania o większej rozdzielczości jest w toku. Szczegółowe pytania do promotora zawiera `docs/SPOTKANIE_Z_PROMOTOREM.md`.
+
+### Najważniejsze informacje eksperymentalne
+
+- Sygnatura, sposób wytworzenia i wymiary bieżącego diamentu. Dostępne stężenia NV i P1, orientacja kryształu oraz temperatura. Potwierdzenie, czy próbka odpowiada W7 opisanej w [K01].
+- Dokładne modele lasera, AOM, fotodiody i przedwzmacniacza. Długość fali, moc optyczna na próbce, wzmocnienie i pasmo detekcji oraz parametry anteny i tłumienie toru MW.
+- Zmierzone położenie próbki względem cewki CH4 i kierunek jej osi. Jeżeli dostępny, niezależny odczyt pola gaussomierzem dla kilku prądów.
+
+### Dodatkowe pomiary i ocena niepewności
+
+- Ukończenie kampanii ośmiu pól oraz audyt wyników, fitów i stanów aparatury.
+- Dwa lub trzy identyczne niezależne powtórzenia przy wybranych polach (np. niskim, środkowym i wysokim). Porównanie rozrzutu parametrów między pomiarami z niepewnością pojedynczego fitu.
+- Jeżeli promotor uzna za przydatne, porównanie starego i nowego programu przy możliwie tym samym eksperymencie CW. Udokumentować czas akwizycji, uzyskaną krzywą, zapis danych i procedurę zakończenia.
+
+### Materiały inżynierskie i redakcyjne
+
+- Aktualny diagram architektury `docs/ARCHITEKTURA.md`, schemat okablowania i zdjęcia faktycznego stanowiska, przykładowe sekwencje oraz zrzuty GUI.
+- Macierz wymagań i dowodów `docs/WYMAGANIA_I_TESTY.md`, raport testów wersji wykonywalnej, instrukcja użytkownika i opis decyzji projektowych.
+- Tabela wyników z jednostkami i niepewnościami, odniesienia do publikacji, indeks surowych danych i opis własnego wkładu.
+- Ostateczny tytuł, szablon pracy, zasady cytowania kodu historycznego oraz deklaracje wymagane w uzgodnionym trybie złożenia pracy.

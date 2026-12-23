@@ -2,7 +2,7 @@
 
 Uruchom **`dist/NVLab.exe`** dwuklikiem. Python nie musi być zainstalowany.
 Program startuje w trybie symulatora; sam nie łączy się z aparaturą.
-Wersja z 22.12.2026 udostępnia pięć trybów pomiarowych i cztery zakładki główne
+Wersja z 23.12.2026 udostępnia pięć trybów pomiarowych i cztery zakładki główne
 Pomiary, Magnetyka, Ustawienia oraz Interpretacja wyników. Odczytuje dane CSV/JSON,
 fit, reszty i model Zeemana, obsługuje AVER do 4096 oraz trzy cewki HMP4040.
 Domyślna moc RF wynosi −10 dBm. Lokalny `kalibracja_impulsowa.json` zawiera
@@ -27,6 +27,10 @@ Można ustawić oddzielne uśrednianie T1 i T2, liczbę punktów każdego trybu,
 krok częstotliwości CW i logarytmiczną oś czasu relaksacji. Zapisany profil
 stanowiska zawiera współczynniki z przeprowadzonej kalibracji ODMR, w tym
 efektywną projekcję 0,4454 mT/A oraz moduł 0,5527 mT/A z modelu spin-1.
+Domyślna kampania pola korzysta z ośmiu dodatnich wartości rozmieszczonych
+logarytmicznie w mT, dodatkowego widma CW przy 0 A oraz gęstych osi pomiarowych.
+CLI obsługuje `--log-fields B_MIN_MT B_MAX_MT COUNT`. Raporty pola korzystają
+z kalibracji ODMR w mT i logarytmicznej osi dla dodatnich pól.
 Geometria, pomiar rezystancji i składnia CLI są opisane w [KALIBRACJA_CEWKI.md](KALIBRACJA_CEWKI.md).
 Aktualizacja 2026-11-17: obsługiwane są DSO-X 3034A (zgłoszony na stanowisku)
 oraz 2014A. Stara wersja odrzucała IDN 3034A. Przed podmianą EXE zamknij
@@ -94,14 +98,14 @@ sprawdza zapis plików i diagnostykę oscyloskopu z GUI w osobnym procesie oraz
 sterownik SG386 na localhost. Raport i SHA-256 trafiają do `build/exe-check-…`.
 Nie otwiera żadnej sesji z fizyczną aparaturą laboratoryjną.
 
-Wersja z 22.12.2026 po końcowym sprawdzeniu znajduje się w `dist/NVLab.exe`.
-Przeszło 136 testów źródeł. Test gotowego EXE obejmuje pięć trybów i cztery
-zakładki (`build/nvlab-dec22-latest-smoke/report.json`). Kampania symulowana
-gotowego EXE przy 0 A i 2,98 A zakończyła 10/10 skanów, potwierdzając OFF
-oraz maksymalny odczyt 2,98 A w modelu zasilacza. Manifest znajduje się w
-`build/nvlab-dec22-latest-sim/campaign.json`.
+Wersja z 23.12.2026 po końcowym sprawdzeniu znajduje się w `dist/NVLab.exe`.
+Przeszło 139 testów źródeł. Test gotowego EXE obejmuje pięć trybów i cztery
+zakładki (`build/nvlab-dec23-log8-smoke/report.json`). Kampania symulowana
+gotowego EXE wykonała widma CW przy ośmiu dodatnich polach logarytmicznych
+i 0 A, potwierdzając OFF oraz maksymalny odczyt 2,98 A w modelu zasilacza.
+Manifest znajduje się w `build/nvlab-dec23-log8-sim/campaign.json`.
 SHA-256 pliku EXE to
-`EA65E66FABD4D49A1B3377F919BC8C24084983F96FBA8D6F66448229FA05360F`.
+`52232850E2BD2035EE218DE502437A3F32B40DDEF889833853893A4AD79AA28A`.
 
 Raport bezsprzętowy z usuniętym Pythonem z PATH jest w
 `build/exe-check-dec20-uncertainty/report.json`. Dodatkowy rzeczywisty test

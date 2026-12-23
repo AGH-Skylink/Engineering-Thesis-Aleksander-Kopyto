@@ -12,7 +12,7 @@ matplotlib.use("Agg")
 from matplotlib import pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.patches import Rectangle
-from matplotlib.ticker import FixedLocator, FuncFormatter
+from matplotlib.ticker import FixedLocator, FuncFormatter, NullFormatter
 import numpy as np
 
 from nv_lab.campaign_analysis import (Scan, analyze_series, audit_run, audit_csv, compare_readout,
@@ -51,6 +51,7 @@ def field_axis(axis, currents, field_factor, logarithmic=False):
         ticks=values if len(values)<=5 else np.unique(np.r_[values[::2],values[-1]])
         axis.xaxis.set_major_locator(FixedLocator(ticks))
         axis.xaxis.set_major_formatter(FuncFormatter(lambda value,_:f"{value:.3g}"))
+        axis.xaxis.set_minor_formatter(NullFormatter())
 
 
 def field_label(entry,field_factor):
@@ -164,7 +165,10 @@ def fit_slope(rows, key):
 
 def joint_calibration(runs, projection, geometry_factor):
     cw={entry["current_a"]:(entry,series) for entry,_,series,audit in runs if entry["mode"]=="CW" and audit["valid"]}
-    if len(cw)<4 or 0. not in cw:
+    # Unresolved low-field spectra constrain linewidth as well as splitting.
+    # Retain the established calibration until distinct outer groups at
+    # multiple fields provide an independent projection slope.
+    if len(cw)<4 or 0. not in cw or projection is None or projection["slope_mt_per_a"]<=0:
         return None
     entries=[cw[current] for current in sorted(cw)]
     baseline=(cw[0.][0].get("calibration") or {}).get("lines",[])
@@ -315,13 +319,20 @@ def coil_pages(pdf, profile, probe, factor, field_factor):
 def monitor_summary(manifest):
     sessions=[*manifest.get("sessions",[]),manifest]
     monitors=[(session.get("coil_final") or {}).get("monitoring",{}) for session in sessions]
+    if manifest["state"]=="RUNNING" and not monitors[-1]:
+        started=manifest.get("resumed_utc",manifest["started_utc"])
+        for entry in reversed(manifest["scans"]):
+            state=entry.get("coil_final") or {}
+            if state.get("read_at_utc","")>=started and state.get("monitoring"):
+                monitors[-1]=state["monitoring"]
+                break
     return {"readbacks":sum(item.get("readbacks",0) for item in monitors),
             "max_abs_current_a":max((item.get("max_abs_current_a",0) for item in monitors),default=0),
             "max_active_setpoint_a":max((item.get("max_active_setpoint_a",0) for item in monitors),default=0),
             "max_voltage_v":max((item.get("max_voltage_v",0) for item in monitors),default=0)}
 
 
-def summary_page(pdf,manifest,runs,profile,field_factor,page=3):
+def summary_page(pdf,manifest,runs,profile,field_factor,field_source,page=3):
     start=datetime.fromisoformat(manifest["started_utc"]).astimezone()
     end=datetime.fromisoformat(manifest["ended_utc"]).astimezone() if manifest.get("ended_utc") else None
     date=f"{start:%d.%m.%Y %H:%M}"+(f" – {end:%d.%m.%Y %H:%M}" if end else " – w toku")
@@ -350,7 +361,7 @@ def summary_page(pdf,manifest,runs,profile,field_factor,page=3):
     span=np.array([0.,profile["max_current_a"]])*field_factor;axis.plot(span,span,color=GREEN,ls="--",label="B zm. = B zad.")
     axis.axhline(MAX_COIL_CURRENT_A*field_factor,color=ORANGE,ls=":",label=f"Granica {MAX_COIL_CURRENT_A*field_factor:.3f} mT (3 A)")
     axis.set(xlabel="Pole zadane (mT)",ylabel="Pole z odczytu prądu (mT)",xlim=(-.02,3.05*field_factor),ylim=(-.02,3.15*field_factor));axis.legend(frameon=False,fontsize=8,loc="center left");_plot_style(axis)
-    y=_paragraph(fig,.298,f"HMP4040 CH4, moc RF −10 dBm. Maksymalny zarejestrowany prąd {maximum:.4f} A, napięcie {max_voltage:.3f} V, rezystancja {format_value(max_r,4)} Ω. Nastawa ograniczona do {profile['max_current_a']:g} A. Granica 3 A jest sprawdzana w procesie nadzorczym.")
+    y=_paragraph(fig,.298,f"B/I = {field_factor:.4f} mT/A ({field_source}). HMP4040 CH4, RF −10 dBm. Maksymalny zarejestrowany prąd {maximum:.4f} A, napięcie {max_voltage:.3f} V, rezystancja {format_value(max_r,4)} Ω. Nastawa do {profile['max_current_a']:g} A, granica 3 A.",size=9.6)
     y=_paragraph(fig,y,f"Stan końcowy cewki: {'OFF, prąd '+format_value(final.get('current_a'),4)+' A' if final_off else 'pomiar w toku lub brak potwierdzenia OFF'}. Audyt ponownie oblicza sygnał z przebiegów, sprawdza metadane AVER/trigger, pliki CSV i odczyty cewki przed/po każdym punkcie.",size=9.6)
     if monitor["readbacks"]:
         y=_paragraph(fig,y,f"Nadzorca zarejestrował {monitor['readbacks']} odczytów, maksymalny odczyt {monitor['max_abs_current_a']:.4f} A, maksymalna aktywna nastawa {monitor['max_active_setpoint_a']:.4f} A.",size=9.6)
@@ -578,7 +589,7 @@ def write_campaign_index(out,manifest,result):
                   "- [Kalibracja ODMR](kalibracja_odmr.csv), [model spin-1](model_spin1_pole.csv), [walidacja modelu](model_spin1_walidacja.csv), [dane kalibracji JSON](kalibracja.json).",
                   "- [Statusy wszystkich prób](status_skanow.csv) i [porównanie okien odczytu](okna_odczytu_finalne.csv).",
                   f"- Surowe CSV, JSON i dzienniki JSONL znajdują się w kampanii `{result['campaign']}`.",
-                  "- [Publikacje i instrukcje sprzętu](../../../literatura/README.md), [schemat pracy inżynierskiej](../../../docs/SCHEMAT_PRACY_INZYNIERSKIEJ_20261222.pdf).","" ] )
+                  "- [Publikacje i instrukcje sprzętu](../../../literatura/README.md), [schemat pracy inżynierskiej](../../../docs/SCHEMAT_PRACY_INZYNIERSKIEJ_20261223.pdf).","" ] )
     (out/"README.md").write_text("\n".join(lines),encoding="utf-8")
 
 
@@ -756,7 +767,7 @@ def main(argv=None):
                 except (ValueError,RuntimeError) as exc:
                     print(f"Model wspólny pola: {exc}")
                 model_factor=joint["best"].magnitude_mt_per_a if joint else reference_factor
-                field_source="model spin-1 bieżącej kampanii" if joint else "kalibracja profilu cewki"
+                field_source="model spin-1 bieżącej kampanii" if joint else "kalibracja odniesienia z profilu cewki"
                 logarithmic=logarithmic_fields(manifest["currents_a"])
                 coil_pages(pdf,profile,probe,factor,model_factor)
                 joint_summary=None
@@ -801,7 +812,7 @@ def main(argv=None):
                                            "field_geometry_mt":actual*factor,"field_spin1_model_mt":actual*joint["best"].magnitude_mt_per_a if joint else None,
                                            "field_mt":actual*model_factor,"field_source":field_source})
                 write_csv(out/"punkty_pola.csv",point_rows)
-                summary_page(pdf,manifest,runs,profile,model_factor)
+                summary_page(pdf,manifest,runs,profile,model_factor,field_source)
                 page=experiment_pages(pdf,runs,rows,projection,magnitude,trace_fit,factor,fits,limit,model_factor,logarithmic)
                 if joint:
                     joint_model_page(pdf,joint,factor,page,logarithmic);page+=1
