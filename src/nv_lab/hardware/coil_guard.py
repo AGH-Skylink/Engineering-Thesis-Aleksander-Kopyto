@@ -238,6 +238,7 @@ class CoilGuard:
             raise ValueError("Maksymalny prąd podłączonej cewki wynosi 3 A.")
         max_current_a = min(max_current_a, MAX_COIL_SETPOINT_A)
         self.settings, self.backend, self.channel, self.simulated = settings, backend, channel, simulated
+        self.resistance_ohm = resistance_ohm
         self.limit_fault = False
         context = multiprocessing.get_context("spawn")
         self.pipe, worker_pipe = context.Pipe()

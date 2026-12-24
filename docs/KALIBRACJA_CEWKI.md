@@ -104,6 +104,12 @@ Podane niepewności są lokalnymi niepewnościami dopasowania wykładniczego. Cz
 
 Nadzorca zasilacza zarejestrował 41 019 odczytów i maksymalny prąd 2,980 A. Dodatkowy fizyczny odczyt o 17:27 potwierdził CH4 OFF, 0 A, nastawę 5 V i limit 2,98 A oraz OFF RF SG386 i brak streamingu Pulse Streamera. [Odczyt końcowy](../dist/campaign-field-20261222/stanowisko_koncowe.json). Pełny [raport PDF](../dist/raport_pomiarowy/magnetyka_20261222/raport_cewki_i_pola.pdf) i [parametry CSV](../dist/raport_pomiarowy/magnetyka_20261222/parametry_fitow.csv) zawierają wyniki, dopasowania, kontrolę okien oraz porównanie literaturowe.
 
+## Dłuższa kampania i kontrola nagrzewania, 23.12.2026
+
+W kampanii ośmiu pól z AVER CW 256 zachowano pięć pełnych pól, 26 poprawnych skanów i 12 169 punktów. Przy nastawie 1,13 A wzrost rezystancji podczas dłuższej akwizycji osiągnął około 0,868 Ω. Nadzorca wyłączał cewkę i wykonywał próby gotowości po przerwach. Po dłuższym utrzymywaniu się rezystancji ponad progiem 0,84928 Ω przerwano szósty skan na 73/807 punktach o 21:54. Potwierdzono fizycznie OFF i 0 A. Następnie zaplanowano godzinę całkowitego chłodzenia, odczyt U/I przy 0,5 A i wznowienie po potwierdzeniu gotowości.
+
+W implementacji wprowadzono dłuższe przerwy między oknami zasilania zależne od prądu oraz przyrostu rezystancji. Przy wzroście o 2% i 3,5% przerwa wynosi odpowiednio co najmniej 45 s i 120 s. Progi nagrzewania 5% i 8% oraz limit nastawy 2,98 A zachowano. Odczyty przed i po punktach, próby gotowości oraz przerwane skany są dokumentowane w raporcie i CSV `termika_cewki.csv`.
+
 ## Dane i źródła
 
 - [Parametry i profil cewki](../dist/kalibracja_cewki.json), [odczyty przy ustalonych prądach](../dist/hmp4040_coil_stability_20261221.json), [identyfikacja i stan OFF](../dist/hmp4040_snapshot_20261221.json).

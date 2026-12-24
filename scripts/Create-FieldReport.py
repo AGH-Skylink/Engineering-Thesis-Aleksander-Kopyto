@@ -1,10 +1,11 @@
 """Electrical coil characterization and experimental field-campaign report."""
 
 import argparse
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 import math
 from pathlib import Path
+import re
 from textwrap import fill
 
 import matplotlib
@@ -332,7 +333,7 @@ def monitor_summary(manifest):
             "max_voltage_v":max((item.get("max_voltage_v",0) for item in monitors),default=0)}
 
 
-def summary_page(pdf,manifest,runs,profile,field_factor,field_source,page=3):
+def summary_page(pdf,manifest,runs,profile,field_factor,field_source,thermal_rows,page=3):
     start=datetime.fromisoformat(manifest["started_utc"]).astimezone()
     end=datetime.fromisoformat(manifest["ended_utc"]).astimezone() if manifest.get("ended_utc") else None
     date=f"{start:%d.%m.%Y %H:%M}"+(f" – {end:%d.%m.%Y %H:%M}" if end else " – w toku")
@@ -341,7 +342,9 @@ def summary_page(pdf,manifest,runs,profile,field_factor,field_source,page=3):
     monitor=monitor_summary(manifest)
     maximum=max(monitor["max_abs_current_a"],max((audit["max_measured_current_a"] or 0 for _,_,_,audit in runs),default=0))
     max_voltage=max(monitor["max_voltage_v"],max((audit["max_measured_voltage_v"] or 0 for _,_,_,audit in runs),default=0))
-    max_r=max((audit["max_resistance_ohm"] for _,_,_,audit in runs if audit["max_resistance_ohm"] is not None),default=None)
+    resistance_values=[audit["max_resistance_ohm"] for _,_,_,audit in runs if audit["max_resistance_ohm"] is not None]
+    resistance_values.extend(row["resistance_ohm"] for row in thermal_rows)
+    max_r=max(resistance_values,default=None)
     final=manifest.get("coil_final") or {}
     final_off=final.get("enabled") is False and abs(final.get("current_a",float("inf")))<=.01
     expected=len(manifest["currents_a"])+len(manifest["pulse_currents_a"])*(len(manifest["modes"])-1)
@@ -532,6 +535,75 @@ def relaxation_window_page(pdf,rows,page,field_factor):
     pdf.savefig(fig);plt.close(fig)
 
 
+def coil_temperature_rows(manifest,runs,root,field_factor):
+    rows=[]
+    documents={entry["name"]:doc for entry,doc,_,_ in runs}
+    for entry in manifest["scans"]:
+        if entry["current_a"]<=0 or not entry.get("data"):
+            continue
+        doc=documents.get(entry["name"])
+        if doc is None:
+            path=root/entry["data"]
+            if not path.exists():
+                continue
+            doc=json.loads(path.read_text(encoding="utf-8-sig"))
+        for point in (doc.get("coil_snapshot") or {}).get("points",[]):
+            state=point["after"]
+            if state.get("resistance_ohm") is not None and state.get("read_at_utc"):
+                rows.append({"time_utc":state["read_at_utc"],"source":entry["name"],"state":entry["state"],
+                             "kind":"punkt","current_a":state["current_a"],"field_mt":state["current_a"]*field_factor,
+                             "resistance_ohm":state["resistance_ohm"]})
+    log=root/"campaign.log"
+    if log.exists():
+        pattern=re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d+) \| INFO \| Cewka ([\d.]+) A: przerwa na ostygnięcie \(R=([\d.]+) Ω\)")
+        with log.open(encoding="utf-8") as stream:
+            for line in stream:
+                match=pattern.match(line)
+                if match:
+                    stamp=datetime.strptime(match[1],"%Y-%m-%d %H:%M:%S,%f").astimezone(timezone.utc).isoformat()
+                    current=float(match[2])
+                    rows.append({"time_utc":stamp,"source":"campaign.log","state":"COOLING","kind":"próba po chłodzeniu",
+                                 "current_a":current,"field_mt":current*field_factor,"resistance_ohm":float(match[3])})
+    for path in root.glob("cold_probe_*.json"):
+        probe=json.loads(path.read_text(encoding="utf-8"))
+        rows.append({"time_utc":probe["time_utc"],"source":path.name,"state":"COOLING","kind":"kontrola zimnej cewki",
+                     "current_a":probe["target_current_a"],"field_mt":probe["target_current_a"]*field_factor,
+                     "resistance_ohm":probe["resistance_ohm"]})
+    return sorted(rows,key=lambda row:datetime.fromisoformat(row["time_utc"]))
+
+
+def coil_temperature_page(pdf,rows,profile,manifest,page):
+    if not rows:
+        return
+    origin=datetime.fromisoformat(manifest["started_utc"])
+    hours=np.array([(datetime.fromisoformat(row["time_utc"])-origin).total_seconds()/3600 for row in rows])
+    resistance=np.array([row["resistance_ohm"] for row in rows])
+    fields=np.array([row["field_mt"] for row in rows])
+    cold=profile.get("guard_resistance_ohm",profile["resistance_ohm"])
+    change=100*(resistance/cold-1)
+    fig=_page(plt,"Nadzór temperatury uzwojenia","Zależność R = U/I podczas kampanii i przerw chłodzenia",page)
+    axis=fig.add_axes([.12,.48,.73,.34])
+    plot=axis.scatter(hours,change,c=fields,cmap="viridis",s=8,alpha=.72)
+    fig.colorbar(plot,cax=fig.add_axes([.88,.48,.025,.34]),label="Pole (mT)")
+    axis.axhline(5,color=ORANGE,ls="--",label="Przerwa chłodząca +5%")
+    axis.axhline(8,color="#b73342",ls=":",label="Przerwanie +8%")
+    axis.set(xlabel="Czas od początku kampanii (h)",ylabel="Zmiana oporu (%)")
+    axis.legend(frameon=False,fontsize=8,loc="best");_plot_style(axis)
+    cooling=[row for row in rows if row["kind"]!="punkt"]
+    ref=fig.add_axes([.12,.23,.81,.16])
+    if cooling:
+        times=[(datetime.fromisoformat(row["time_utc"])-origin).total_seconds()/3600 for row in cooling]
+        ref.plot(times,[row["resistance_ohm"] for row in cooling],".",color=BLUE,ms=3)
+        ref.axhline(cold*1.05,color=ORANGE,ls="--")
+        ref.set(xlabel="Czas od początku (h)",ylabel="R prób (Ω)",title="Próby gotowości po chłodzeniu")
+        _plot_style(ref)
+    else:
+        ref.axis("off")
+        ref.text(.5,.5,"Brak zarejestrowanych przerw z przekroczeniem progu chłodzenia",ha="center",va="center",fontsize=9)
+    _paragraph(fig,.18,f"Zimny opór odniesienia {cold:.4f} Ω. Wzrost oporu jest wskaźnikiem termicznym uzwojenia. Progi dotyczą pomiaru U/I, a prąd pozostaje ograniczony sprzętowo. Tabela termika_cewki.csv zawiera także próby po przerwach i dane nieukończonych skanów.",size=9.6)
+    pdf.savefig(fig);plt.close(fig)
+
+
 def write_campaign_index(out,manifest,result):
     final=manifest.get("coil_final") or {}
     final_off=final.get("enabled") is False and abs(final.get("current_a",float("inf")))<=.01
@@ -587,9 +659,13 @@ def write_campaign_index(out,manifest,result):
                   "- [Raport PDF](raport_cewki_i_pola.pdf) i [wszystkie dopasowania z resztami](fity_pola.pdf).",
                   "- [Parametry fitów](parametry_fitow.csv), [punkty pomiarowe](punkty_pola.csv), [audyt danych](wyniki_i_audyt.csv).",
                   "- [Kalibracja ODMR](kalibracja_odmr.csv), [model spin-1](model_spin1_pole.csv), [walidacja modelu](model_spin1_walidacja.csv), [dane kalibracji JSON](kalibracja.json).",
-                  "- [Statusy wszystkich prób](status_skanow.csv) i [porównanie okien odczytu](okna_odczytu_finalne.csv).",
+                  "- [Statusy wszystkich prób](status_skanow.csv).",
                   f"- Surowe CSV, JSON i dzienniki JSONL znajdują się w kampanii `{result['campaign']}`.",
                   "- [Publikacje i instrukcje sprzętu](../../../literatura/README.md), [schemat pracy inżynierskiej](../../../docs/SCHEMAT_PRACY_INZYNIERSKIEJ_20261223.pdf).","" ] )
+    if (out/"okna_odczytu_finalne.csv").is_file():
+        lines.append("- [Porównanie okien odczytu](okna_odczytu_finalne.csv).")
+    if (out/"termika_cewki.csv").is_file():
+        lines.append("- [Termika cewki i przerwy chłodzenia](termika_cewki.csv).")
     (out/"README.md").write_text("\n".join(lines),encoding="utf-8")
 
 
@@ -796,6 +872,8 @@ def main(argv=None):
                 write_csv(out/"parametry_fitow.csv",parameters)
                 readout_rows=relaxation_window_rows(runs,fits)
                 write_csv(out/"okna_odczytu_finalne.csv",readout_rows)
+                thermal_rows=coil_temperature_rows(manifest,runs,args.campaign,model_factor)
+                write_csv(out/"termika_cewki.csv",thermal_rows)
                 write_csv(out/"status_skanow.csv",[{"name":entry["name"],"mode":entry["mode"],"current_a":entry["current_a"],"state":entry["state"],"points":entry.get("points"),"expected_points":entry["config"]["points"],"error":entry.get("error"),"fit_error":entry.get("fit_error"),"data":entry.get("data"),"coil_final":entry.get("coil_final")} for entry in manifest["scans"]])
                 write_csv(out/"wyniki_i_audyt.csv",[{"mode":entry["mode"],"current_a":entry["current_a"],"measured_current_a":entry.get("measured_current_a"),"data":entry["data"],**audit,"fit":entry.get("analysis_fit"),"calibration":entry.get("calibration")} for entry,doc,series,audit in runs])
                 point_rows = []
@@ -812,7 +890,7 @@ def main(argv=None):
                                            "field_geometry_mt":actual*factor,"field_spin1_model_mt":actual*joint["best"].magnitude_mt_per_a if joint else None,
                                            "field_mt":actual*model_factor,"field_source":field_source})
                 write_csv(out/"punkty_pola.csv",point_rows)
-                summary_page(pdf,manifest,runs,profile,model_factor,field_source)
+                summary_page(pdf,manifest,runs,profile,model_factor,field_source,thermal_rows)
                 page=experiment_pages(pdf,runs,rows,projection,magnitude,trace_fit,factor,fits,limit,model_factor,logarithmic)
                 if joint:
                     joint_model_page(pdf,joint,factor,page,logarithmic);page+=1
@@ -820,6 +898,7 @@ def main(argv=None):
                 spin_trend_page(pdf,parameters,page,model_factor,logarithmic);page+=1
                 literature_page(pdf,parameters,page);page+=1
                 relaxation_window_page(pdf,readout_rows,page,model_factor)
+                coil_temperature_page(pdf,thermal_rows,profile,manifest,page+int(bool(readout_rows)))
                 fit_pages(out/"fity_pola.pdf",runs,fits,model_factor)
                 monitoring=monitor_summary(manifest)
                 valid=[record for record in runs if record[3]["valid"]]

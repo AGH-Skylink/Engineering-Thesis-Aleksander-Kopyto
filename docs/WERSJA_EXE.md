@@ -31,6 +31,11 @@ Domyślna kampania pola korzysta z ośmiu dodatnich wartości rozmieszczonych
 logarytmicznie w mT, dodatkowego widma CW przy 0 A oraz gęstych osi pomiarowych.
 CLI obsługuje `--log-fields B_MIN_MT B_MAX_MT COUNT`. Raporty pola korzystają
 z kalibracji ODMR w mT i logarytmicznej osi dla dodatnich pól.
+Przy kolejnych oknach zasilania cewki przerwy chłodzące zależą od prądu
+i zmierzonego wzrostu rezystancji. Progi 5% i 8% oraz limit nastawy 2,98 A
+pozostają bez zmian. Przy 256 uśrednieniach CW okno zasilania uwzględnia
+rzeczywisty czas akwizycji oscyloskopu. Błąd transportu VISA powoduje próbę
+ponownego pobrania kompletnej pary RF OFF/ON w świeżym oknie pola.
 Geometria, pomiar rezystancji i składnia CLI są opisane w [KALIBRACJA_CEWKI.md](KALIBRACJA_CEWKI.md).
 Aktualizacja 2026-11-17: obsługiwane są DSO-X 3034A (zgłoszony na stanowisku)
 oraz 2014A. Stara wersja odrzucała IDN 3034A. Przed podmianą EXE zamknij
@@ -99,13 +104,13 @@ sterownik SG386 na localhost. Raport i SHA-256 trafiają do `build/exe-check-…
 Nie otwiera żadnej sesji z fizyczną aparaturą laboratoryjną.
 
 Wersja z 23.12.2026 po końcowym sprawdzeniu znajduje się w `dist/NVLab.exe`.
-Przeszło 139 testów źródeł. Test gotowego EXE obejmuje pięć trybów i cztery
-zakładki (`build/nvlab-dec23-log8-smoke/report.json`). Kampania symulowana
+Przeszło 140 testów źródeł. Test gotowego EXE obejmuje pięć trybów i cztery
+zakładki (`build/nvlab-dec23-cooling-smoke/report.json`). Kampania symulowana
 gotowego EXE wykonała widma CW przy ośmiu dodatnich polach logarytmicznych
 i 0 A, potwierdzając OFF oraz maksymalny odczyt 2,98 A w modelu zasilacza.
-Manifest znajduje się w `build/nvlab-dec23-log8-sim/campaign.json`.
+Manifest znajduje się w `build/nvlab-dec23-cooling-sim/campaign.json`.
 SHA-256 pliku EXE to
-`52232850E2BD2035EE218DE502437A3F32B40DDEF889833853893A4AD79AA28A`.
+`128323FED28A2D479E53209B880D02008234C595DD52595D6E08FEE062C12B48`.
 
 Raport bezsprzętowy z usuniętym Pythonem z PATH jest w
 `build/exe-check-dec20-uncertainty/report.json`. Dodatkowy rzeczywisty test

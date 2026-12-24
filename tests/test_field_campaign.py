@@ -1,6 +1,8 @@
 """The field must be verified before an optical point is accepted."""
 
 from contextlib import contextmanager
+from threading import Event
+from types import SimpleNamespace
 import unittest
 
 from nv_lab.core.odmr import CWConfig, StationConfig
@@ -9,10 +11,16 @@ from nv_lab.core.pulsed import PulsedConfig
 from nv_lab.experiments.cw_odmr import run_cw
 from nv_lab.experiments.pulsed import run_pulsed
 from nv_lab.hardware.simulators import SimStation
-from nv_lab.field_campaign import point_budget
+from nv_lab.field_campaign import FieldAtPoints, point_budget
 
 
 class FieldPointTests(unittest.TestCase):
+    def test_field_cooling_increases_before_warm_limit(self):
+        guard=SimpleNamespace(simulated=False,resistance_ohm=.81)
+        field=FieldAtPoints(guard,2.98,Event(),CWConfig(averages=1,scope_average_count=256),StationConfig())
+        self.assertGreaterEqual(field._cooling_rest({"resistance_ohm":.81}),40.)
+        self.assertGreaterEqual(field._cooling_rest({"resistance_ohm":.81*1.04}),120.)
+
     def test_cw_retries_interrupted_pair_with_new_field_window(self):
         from pyvisa.constants import StatusCode
         from pyvisa.errors import VisaIOError

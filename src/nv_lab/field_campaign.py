@@ -48,6 +48,23 @@ class FieldAtPoints:
         if self.stop.wait(seconds):
             raise Cancelled()
 
+    def _cooling_rest(self, state):
+        if self.guard.simulated:
+            return 0.
+        if self.current<=1.:
+            return 1.
+        measured=state.get("resistance_ohm")
+        rise=(measured/self.guard.resistance_ohm-1.) if measured is not None else 0.
+        # Reduce duty cycle before the guardian reaches its 5% warm limit.
+        # Joule heating scales approximately with I². Longer breaks near the
+        # threshold allow the entire winding to cool between field windows.
+        rest=max(5.,5.*self.current**2)
+        if rise>=.035:
+            rest=max(rest,120.)
+        elif rise>=.02:
+            rest=max(rest,45.)
+        return rest
+
     def _ready(self,budget):
         try:
             state = self.guard.request("status")
@@ -64,14 +81,14 @@ class FieldAtPoints:
             return state
         if state["enabled"]:
             self.guard.request("off")
-            self._wait(0. if self.guard.simulated else (5. if self.current > 1. else 1.))
+            self._wait(self._cooling_rest(state))
         while True:
             self._wait(0)
             state = self.guard.request("enable", self.current, max(30.,budget+5.))
             if not state["warm"]:
                 return state
             logger.info("Cewka %.2f A: przerwa na ostygnięcie (R=%.4f Ω)", self.current, state["resistance_ohm"])
-            self._wait(15.)
+            self._wait(0. if self.guard.simulated else max(60.,self._cooling_rest(state)))
 
     @contextmanager
     def point(self, index, x):

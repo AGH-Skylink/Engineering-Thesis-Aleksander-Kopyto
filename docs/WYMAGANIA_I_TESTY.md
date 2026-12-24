@@ -2,7 +2,7 @@
 
 ## Stan projektu 23.12.2026
 
-139 testów źródeł zakończyło się poprawnie 22.12.2026. Fizyczna kampania
+140 testów źródeł zakończyło się poprawnie 23.12.2026. Fizyczna kampania
 magnetyczna z 22.12 obejmuje 23 zaplanowane kombinacje, 28 poprawnych skanów
 i 3992 punkty. Wszystkie wybrane dopasowania spełniają kryteria rozpoznania
 parametru. Kolejna kampania obejmuje osiem dodatnich pól logarytmicznych
@@ -14,7 +14,7 @@ Kody dowodów używane w tabeli:
 - **B** – [raport w mT](../dist/raport_pomiarowy/magnetyka_20261222_mT/raport_cewki_i_pola.pdf) i [parametry fitów](../dist/raport_pomiarowy/magnetyka_20261222_mT/parametry_fitow.csv).
 - **C** – [odczyt końcowy fizycznych urządzeń](../dist/campaign-field-20261222/stanowisko_koncowe.json).
 - **D** – [manifest kampanii logarytmicznej](../dist/campaign-field-20261222-log8-hires/campaign.json) i [plan](../dist/campaign-field-20261222-log8-hires/plan_pola.csv).
-- **E** – [test gotowego EXE w symulatorze](../build/nvlab-dec23-log8-smoke/report.json) i [kampania testowa ośmiu pól](../build/nvlab-dec23-log8-sim/campaign.json).
+- **E** – [test gotowego EXE w symulatorze](../build/nvlab-dec23-cooling-smoke/report.json) i [kampania testowa ośmiu pól](../build/nvlab-dec23-cooling-sim/campaign.json).
 
 Instrukcja testu stanowiskowego jest w [URUCHOMIENIE_ODMR.md](URUCHOMIENIE_ODMR.md).
 
