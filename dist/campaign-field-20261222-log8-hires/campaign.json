@@ -1,0 +1,4989 @@
+{
+  "state": "RUNNING",
+  "started_utc": "2026-12-22T17:36:27.310447+00:00",
+  "deadline_utc": "2026-12-26T11:24:14.498206+00:00",
+  "simulated": false,
+  "coil_profile": {
+    "address": "FTDI::014862160::INSTR",
+    "identity": "HAMEG,HMP4040,015386823,HW50020001/SW2.21",
+    "channel": 4,
+    "max_current_a": 2.98,
+    "geometry": {
+      "turns": 100,
+      "inner_side_m": 0.08,
+      "outer_side_m": 0.09,
+      "axial_thickness_m": 0.02
+    },
+    "geometry_assumption": "100 turns uniformly distributed over 8-9 cm side length and 2 cm axial thickness; sample at geometric center",
+    "resistance_ohm": 0.8406726727535226,
+    "resistance_sd_ohm": 0.003015290626079924,
+    "resistance_source": "dist\\hmp4040_coil_stability_20261221.json",
+    "field_factor_geometry_mt_per_a": 1.3027166506576622,
+    "wire_estimate": {
+      "wire_length_m": 34.0,
+      "copper_section_mm2": 0.6972916082546037,
+      "copper_diameter_mm": 0.9422416090588129
+    },
+    "power_at_3a_w": 7.566054054781704,
+    "calibration": {
+      "utc": "2026-12-22T10:55:19.688215+00:00",
+      "source": "dist/campaign-field-20261222",
+      "analysis": "dist/raport_pomiarowy/magnetyka_20261222/kalibracja.json",
+      "outer_group_projection": {
+        "slope_mt_per_a": 0.44539386700071676,
+        "slope_std_mt_per_a": 0.00229817247072178,
+        "intercept_mt": 0.005836761353975965,
+        "intercept_std_mt": 0.0053131685811714105,
+        "r_squared": 0.9999467544102462,
+        "points": 4,
+        "current_range_a": [
+          1.4999761904761906,
+          2.9799176072234754
+        ]
+      },
+      "four_resolved_pairs_magnitude": null,
+      "joint_spin1": {
+        "direction": "free",
+        "variable_d": false,
+        "strain_mhz": 0.0,
+        "magnitude_mt_per_a": 0.5527286215939534,
+        "magnitude_std_mt_per_a": 0.003571612187163211,
+        "vector_mt_per_a": [
+          0.39823903067787225,
+          0.3790615534086928,
+          0.0568061818932521
+        ],
+        "projection_factors_mt_per_a": [
+          0.4815717658713357,
+          0.02172494274396525,
+          0.04386918607144265,
+          0.4159776370559278
+        ],
+        "orientation_weights": [
+          0.27197300135987923,
+          0.05946179648732196,
+          0.3592188559461865,
+          0.3093463462066123
+        ],
+        "D_mhz": [
+          2870.0626115300875,
+          2870.0626115300875,
+          2870.0626115300875,
+          2870.0626115300875,
+          2870.0626115300875,
+          2870.0626115300875,
+          2870.0626115300875
+        ],
+        "linewidths_mhz": [
+          10.96185567949348,
+          9.712668511373066,
+          9.803503538748787,
+          8.628111962519375,
+          7.562748405749843,
+          8.055842430101531,
+          8.09614226712274
+        ],
+        "bic": 635.2593264757014,
+        "weighted_rss": 2218.1625789240693,
+        "scan_r_squared": [
+          0.9651427388277377,
+          0.9671699492545999,
+          0.9500400896811225,
+          0.9396440497241489,
+          0.9298563579745094,
+          0.8761861140756073,
+          0.8941160786315389
+        ],
+        "transition_frequencies_mhz": [
+          [
+            [
+              2870.0626115300875,
+              2870.0626115300875
+            ],
+            [
+              2870.0626115300875,
+              2870.0626115300875
+            ],
+            [
+              2870.0626115300875,
+              2870.0626115300875
+            ],
+            [
+              2870.0626115300875,
+              2870.0626115300875
+            ]
+          ],
+          [
+            [
+              2863.3215809282297,
+              2876.818749854582
+            ],
+            [
+              2869.7892954008553,
+              2870.3985433581947
+            ],
+            [
+              2869.4789163055434,
+              2870.7086242928735
+            ],
+            [
+              2864.24684031491,
+              2875.9055757322376
+            ]
+          ],
+          [
+            [
+              2856.5969681742113,
+              2883.5886749737597
+            ],
+            [
+              2869.5775617883874,
+              2870.7980710061875
+            ],
+            [
+              2868.957116438402,
+              2871.4173240180708
+            ],
+            [
+              2858.4594046504917,
+              2881.7745699976217
+            ]
+          ],
+          [
+            [
+              2849.8870160153942,
+              2890.374153063404
+            ],
+            [
+              2869.4262775988823,
+              2871.262339689199
+            ],
+            [
+              2868.496542692785,
+              2872.189392160414
+            ],
+            [
+              2852.698805842021,
+              2887.671106335036
+            ]
+          ],
+          [
+            [
+              2843.1919895201895,
+              2897.174925240466
+            ],
+            [
+              2869.334399683936,
+              2871.7923767574116
+            ],
+            [
+              2868.096697959677,
+              2873.025310364567
+            ],
+            [
+              2846.965289857123,
+              2893.594945330468
+            ]
+          ],
+          [
+            [
+              2836.5122006910215,
+              2903.990681856674
+            ],
+            [
+              2869.300889970711,
+              2872.3891720529264
+            ],
+            [
+              2867.7570761769057,
+              2873.9255370533756
+            ],
+            [
+              2841.259140481001,
+              2899.545801023971
+            ]
+          ],
+          [
+            [
+              2830.115023131099,
+              2910.5467987739
+            ],
+            [
+              2869.3226724283354,
+              2873.0256997833326
+            ],
+            [
+              2867.4872465292483,
+              2874.8505448749793
+            ],
+            [
+              2835.8079207638316,
+              2905.283054180478
+            ]
+          ]
+        ]
+      },
+      "joint_spin1_leave_one_current_out_range_mt_per_a": [
+        0.5513295118234279,
+        0.5643053627987883
+      ],
+      "joint_spin1_sensitivity_range_mt_per_a": [
+        0.5514627272194189,
+        0.5527286215939534
+      ],
+      "joint_spin1_failed_variants": [
+        {
+          "model": "free",
+          "variable_d": false,
+          "strain_mhz": 3.0,
+          "error": "Nie udało się dopasować wspólnego modelu pola."
+        }
+      ],
+      "pulsed_projection_check": [
+        {
+          "current_a": 2.0,
+          "cw_projection_mt": 0.8937867233538966,
+          "cw_std_mt": 0.004710914058152691,
+          "pulsed_projection_mt": 0.9099319456158078,
+          "pulsed_std_mt": 0.008482954121377794,
+          "difference_mt": 0.016145222261911174,
+          "pulsed_low_mhz": 2845.3079360967577,
+          "pulsed_high_mhz": 2896.309530655329,
+          "source": "I_2.000A\\pulsed_odmr\\attempt-1\\HW_PULSED_ODMR_20261222T010748Z_2fb2da96.json"
+        },
+        {
+          "current_a": 2.98,
+          "cw_projection_mt": 1.3341409600713248,
+          "cw_std_mt": 0.006316925618728322,
+          "pulsed_projection_mt": 1.3609127435481387,
+          "pulsed_std_mt": 0.01342984087854731,
+          "difference_mt": 0.02677178347681397,
+          "pulsed_low_mhz": 2832.3218530039553,
+          "pulsed_high_mhz": 2908.600876188554,
+          "source": "I_2.980A\\pulsed_odmr\\attempt-1\\HW_PULSED_ODMR_20261222T023439Z_f5ae2673.json"
+        }
+      ],
+      "magnitude_at_max_current_mt": 1.6471312923499812,
+      "equivalent_axial_model_position_mm": 42.40588669500779,
+      "note": "Model assumes linear coil field, shared D, E=0 and unresolved NV orientation groups. Lab-frame direction and sample axial position are not measured.",
+      "pulsed_joint_spin1": {
+        "direction": "free",
+        "variable_d": false,
+        "strain_mhz": 0.0,
+        "magnitude_mt_per_a": 0.5350066444550573,
+        "magnitude_std_mt_per_a": 0.0037361102405492888,
+        "vector_mt_per_a": [
+          0.3881129351208586,
+          0.36240122294201205,
+          0.06531319019207671
+        ],
+        "projection_factors_mt_per_a": [
+          0.47101813912725243,
+          0.022863923991245476,
+          0.05255325188681196,
+          0.395600963249195
+        ],
+        "orientation_weights": [
+          0.3813624532037958,
+          0.2007750798856743,
+          0.22590309149323679,
+          0.19195937541729305
+        ],
+        "D_mhz": [
+          2870.524464186863,
+          2870.524464186863,
+          2870.524464186863,
+          2870.524464186863
+        ],
+        "linewidths_mhz": [
+          8.561701829848763,
+          7.010353510044212,
+          5.116688607956714,
+          5.081178352430541
+        ],
+        "bic": 73.28763622404541,
+        "weighted_rss": 589.145154839709,
+        "scan_r_squared": [
+          0.9676689009863402,
+          0.899290649870254,
+          0.7948965542663893,
+          0.784777062412491
+        ],
+        "transition_frequencies_mhz": [
+          [
+            [
+              2870.524464186863,
+              2870.524464186863
+            ],
+            [
+              2870.524464186863,
+              2870.524464186863
+            ],
+            [
+              2870.524464186863,
+              2870.524464186863
+            ],
+            [
+              2870.524464186863,
+              2870.524464186863
+            ]
+          ],
+          [
+            [
+              2857.350841848121,
+              2883.750925574363
+            ],
+            [
+              2869.999782483139,
+              2871.2836500096623
+            ],
+            [
+              2869.167524744274,
+              2872.1140700545743
+            ],
+            [
+              2859.491215007493,
+              2881.6641977704944
+            ]
+          ],
+          [
+            [
+              2844.2300528206415,
+              2897.0302450731024
+            ],
+            [
+              2869.7024976731027,
+              2872.284387596658
+            ],
+            [
+              2868.0402555742835,
+              2873.9392805777475
+            ],
+            [
+              2848.5645820264144,
+              2892.91029489563
+            ]
+          ],
+          [
+            [
+              2831.424433171661,
+              2910.0937688763047
+            ],
+            [
+              2869.62499752227,
+              2873.5059145359023
+            ],
+            [
+              2867.155517126712,
+              2875.959086387096
+            ],
+            [
+              2837.9612862839476,
+              2904.033257550754
+            ]
+          ]
+        ]
+      },
+      "pulsed_joint_relative_difference_to_cw": -0.03206270934150224,
+      "campaign_summary": {
+        "state": "COMPLETED",
+        "valid_scans": 28,
+        "valid_points": 3992,
+        "valid_combinations": 23,
+        "expected_combinations": 23,
+        "monitoring": {
+          "readbacks": 41019,
+          "max_abs_current_a": 2.98,
+          "max_active_setpoint_a": 2.98,
+          "max_voltage_v": 2.542
+        },
+        "coil_final": {
+          "channel": 4,
+          "voltage_limit_v": 5.0,
+          "current_limit_a": 2.98,
+          "voltage_v": 0.0,
+          "current_a": 0.0,
+          "enabled": false,
+          "read_at_utc": "2026-12-22T12:17:22.072034+00:00",
+          "monitoring": {
+            "readbacks": 12285,
+            "max_abs_current_a": 2.98,
+            "max_voltage_v": 2.542,
+            "max_active_setpoint_a": 2.98
+          }
+        }
+      },
+      "final_station_verification": "dist\\campaign-field-20261222\\stanowisko_koncowe.json"
+    },
+    "rated_max_current_a": 3.0,
+    "voltage_limit_v": 5.0,
+    "guard_resistance_ohm": 0.8088382323535294,
+    "guard_resistance_source": "dist\\campaign-field-20261222\\I_0.500A\\cw\\attempt-2\\HW_CW_20261221T234013Z_92ad40bc.jsonl",
+    "guard_resistance_measurements": 20,
+    "guard_resistance_sd_ohm": 0.001921574467792322
+  },
+  "power_dbm": -10.0,
+  "currents_a": [
+    0.0,
+    0.1,
+    0.162,
+    0.264,
+    0.428,
+    0.696,
+    1.13,
+    1.835,
+    2.98
+  ],
+  "pulse_currents_a": [
+    0.1,
+    0.162,
+    0.264,
+    0.428,
+    0.696,
+    1.13,
+    1.835,
+    2.98
+  ],
+  "modes": [
+    "CW",
+    "RABI",
+    "PULSED_ODMR",
+    "T1",
+    "T2"
+  ],
+  "scans": [
+    {
+      "name": "I_0.000A/cw/attempt-1",
+      "mode": "CW",
+      "current_a": 0.0,
+      "config": {
+        "start_hz": 2840000000.0,
+        "stop_hz": 2900000000.0,
+        "points": 401,
+        "power_dbm": -10.0,
+        "averages": 1,
+        "settling_s": 0.02,
+        "waveform_points": 1000,
+        "reference": true,
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "scope_average_count": 256
+      },
+      "state": "COMPLETED",
+      "points": 401,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.000A\\cw\\attempt-1\\HW_CW_20261222T173629Z_55e1aab7.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 5.0,
+        "current_limit_a": 2.98,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-22T18:57:24.595836+00:00",
+        "monitoring": {
+          "readbacks": 803,
+          "max_abs_current_a": 0.0,
+          "max_voltage_v": 0.0,
+          "max_active_setpoint_a": 0.0
+        }
+      },
+      "measured_current_a": 0.0,
+      "current_sd_a": 0.0,
+      "max_resistance_ohm": null,
+      "calibration": {
+        "lines": [
+          {
+            "frequency_mhz": 2869.9566297206443,
+            "fwhm_mhz": 11.076867953331337,
+            "amplitude": 6.582752883675083,
+            "center_std_mhz": 0.04722207585355449,
+            "fwhm_std_mhz": 0.18001540651920198,
+            "amplitude_std": 0.055468916078373905
+          }
+        ],
+        "pairs": [],
+        "field": null,
+        "frequency_mhz": 2869.9566297206443,
+        "branch": "dominująca linia",
+        "r_squared": 0.9760470333769077,
+        "sample_step_mhz": 0.15000000000009095,
+        "reference_mhz": 2870.0
+      }
+    },
+    {
+      "name": "I_0.100A/cw/attempt-1",
+      "mode": "CW",
+      "current_a": 0.1,
+      "config": {
+        "start_hz": 2840000000.0,
+        "stop_hz": 2900000000.0,
+        "points": 401,
+        "power_dbm": -10.0,
+        "averages": 1,
+        "settling_s": 0.02,
+        "waveform_points": 1000,
+        "reference": true,
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "scope_average_count": 256
+      },
+      "state": "STOPPED",
+      "points": 0,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.100A\\cw\\attempt-1\\HW_CW_20261222T185725Z_6f412d66.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.5,
+        "current_limit_a": 0.1,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-22T18:57:32.924190+00:00",
+        "monitoring": {
+          "readbacks": 825,
+          "max_abs_current_a": 0.6907,
+          "max_voltage_v": 0.614,
+          "max_active_setpoint_a": 0.1
+        }
+      }
+    },
+    {
+      "name": "I_0.100A/cw/attempt-2",
+      "mode": "CW",
+      "current_a": 0.1,
+      "config": {
+        "start_hz": 2840000000.0,
+        "stop_hz": 2900000000.0,
+        "points": 401,
+        "power_dbm": -10.0,
+        "averages": 1,
+        "settling_s": 0.02,
+        "waveform_points": 1000,
+        "reference": true,
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "scope_average_count": 256
+      },
+      "state": "COMPLETED",
+      "points": 401,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.100A\\cw\\attempt-2\\HW_CW_20261222T185818Z_717daa52.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.5,
+        "current_limit_a": 0.1,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-22T20:33:11.692756+00:00",
+        "monitoring": {
+          "readbacks": 13956,
+          "max_abs_current_a": 0.5207,
+          "max_voltage_v": 0.086,
+          "max_active_setpoint_a": 0.1
+        }
+      },
+      "measured_current_a": 0.09999912718204489,
+      "current_sd_a": 0.00014312764400385282,
+      "max_resistance_ohm": 0.8148893360160966,
+      "calibration": {
+        "lines": [
+          {
+            "frequency_mhz": 2870.0450450786034,
+            "fwhm_mhz": 11.302411116801363,
+            "amplitude": 6.4594662398874485,
+            "center_std_mhz": 0.04855845687938473,
+            "fwhm_std_mhz": 0.18618693324729818,
+            "amplitude_std": 0.05485598619806395
+          }
+        ],
+        "pairs": [],
+        "field": null,
+        "frequency_mhz": 2870.0450450786034,
+        "branch": "dominująca linia",
+        "r_squared": 0.975470891320547,
+        "sample_step_mhz": 0.15000000000009095,
+        "reference_mhz": 2869.9566297206443
+      }
+    },
+    {
+      "name": "I_0.100A/rabi-calibration-1/attempt-1",
+      "mode": "RABI",
+      "current_a": 0.1,
+      "config": {
+        "mode": "RABI",
+        "start": 15,
+        "stop": 1200,
+        "points": 561,
+        "frequency_hz": 2870045045.0786033,
+        "power_dbm": -10.0,
+        "pi_ns": 160,
+        "pi2_ns": 80,
+        "initialization_ns": 3000000,
+        "readout_ns": 3000000,
+        "guard_ns": 500,
+        "trigger_lead_ns": 5400,
+        "trigger_ns": 300,
+        "average_count": 512,
+        "waveform_points": 1000,
+        "capture_ns": 20000,
+        "baseline_start_ns": 5000,
+        "baseline_stop_ns": 5300,
+        "signal_start_ns": 700,
+        "signal_stop_ns": 4500,
+        "reference_start_ns": -1400,
+        "reference_stop_ns": -600,
+        "settling_s": 0.02,
+        "timings_verified": true,
+        "dark_ns": 5000,
+        "mw_delay_ns": 1000,
+        "reference_origin": "laser_off",
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "axis_spacing": "linear"
+      },
+      "state": "COMPLETED",
+      "points": 561,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.100A\\rabi-calibration-1\\attempt-1\\HW_RABI_20261222T203312Z_af087226.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.5,
+        "current_limit_a": 0.1,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-22T21:12:28.905629+00:00",
+        "monitoring": {
+          "readbacks": 20467,
+          "max_abs_current_a": 0.5207,
+          "max_voltage_v": 0.086,
+          "max_active_setpoint_a": 0.1
+        }
+      },
+      "measured_current_a": 0.10000864527629233,
+      "current_sd_a": 0.00013339840486544465,
+      "max_resistance_ohm": 0.8140703517587939,
+      "fit": {
+        "model": "Tłumiona oscylacja z trendem liniowym",
+        "parameters": {
+          "rabi_mhz": 0.9182828603727757,
+          "rabi_std_mhz": 0.03989754307911908,
+          "pi_half_period_ns": 544.4945360267594,
+          "pi_half_period_std_ns": 23.657192293291594,
+          "first_max_ns": 219.65348064638764,
+          "first_max_contrast": 5.0233285641475245,
+          "envelope_ns": 216.99921734809948,
+          "envelope_std_ns": 6.648688032950708,
+          "offset": 2.052146893189783,
+          "amplitude": 8.027019825701835,
+          "components": [
+            {
+              "frequency_mhz": 0.9182828603727757,
+              "frequency_std_mhz": 0.03989754307911908,
+              "amplitude": 8.027019825701835,
+              "amplitude_std": 0.625328280137961,
+              "phase_deg": -101.65737195900535,
+              "decay_ns": 216.99921734809948,
+              "decay_std_ns": 6.648688032950708
+            }
+          ],
+          "slope_per_us": 1.8558941674193359,
+          "measured_max": 5.51087859811366,
+          "comparison": {
+            "selected": "drift",
+            "models": [
+              {
+                "kind": "single",
+                "model": "Jedna tłumiona oscylacja",
+                "parameter_count": 5,
+                "r_squared": 0.8194184057571251,
+                "rmse": 0.33373769645194606,
+                "bic": -1199.6341219933358,
+                "delta_bic": 934.8733212387266,
+                "cv_rmse": 0.5165403985197575,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 1.3151072963831294,
+                  "rabi_std_mhz": 0.02193656572168058,
+                  "pi_half_period_ns": 380.19711499975995,
+                  "pi_half_period_std_ns": 6.341854404825561,
+                  "first_max_ns": 236.74369798411138,
+                  "first_max_contrast": 5.131774888121952,
+                  "envelope_ns": 262.41052416482614,
+                  "envelope_std_ns": 10.526059548298026,
+                  "offset": 3.571833982015418,
+                  "amplitude": 3.9992068617338408,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.3151072963831294,
+                      "frequency_std_mhz": 0.02193656572168058,
+                      "amplitude": 3.9992068617338408,
+                      "amplitude_std": 0.16211757254446965,
+                      "phase_deg": -129.74059977941275,
+                      "decay_ns": 262.41052416482614,
+                      "decay_std_ns": 10.526059548298026
+                    }
+                  ]
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  3.571833982015418,
+                  -2.5567443504879575,
+                  3.075177043551631
+                ],
+                "nonlinear": [
+                  1.5584021462140083,
+                  -1.5075878899681099
+                ]
+              },
+              {
+                "kind": "stretched",
+                "model": "Oscylacja z rozciągniętą obwiednią",
+                "parameter_count": 6,
+                "r_squared": 0.8808709578360109,
+                "rmse": 0.2710674358184967,
+                "bic": -1426.6666160710784,
+                "delta_bic": 1161.9058153164692,
+                "cv_rmse": 0.3353257734909209,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 1.268041463684494,
+                  "rabi_std_mhz": 0.01011746310590934,
+                  "pi_half_period_ns": 394.30887263510397,
+                  "pi_half_period_std_ns": 3.1461159476808622,
+                  "first_max_ns": 245.16041017206183,
+                  "first_max_contrast": 4.975373189422658,
+                  "envelope_ns": 87.8746627910472,
+                  "envelope_std_ns": 12.792599042521418,
+                  "offset": 3.5852276739959463,
+                  "amplitude": 6.893230957604716,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.268041463684494,
+                      "frequency_std_mhz": 0.01011746310590934,
+                      "amplitude": 6.893230957604716,
+                      "amplitude_std": 0.42626370919363865,
+                      "phase_deg": -125.53670773847364,
+                      "decay_ns": 87.8746627910472,
+                      "decay_std_ns": 12.792599042521418
+                    }
+                  ],
+                  "envelope_exponent": 0.4456714067244313,
+                  "envelope_exponent_std": 0.023021964853950694
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  3.5852276739959463,
+                  -4.006514141943491,
+                  5.609320588563898
+                ],
+                "nonlinear": [
+                  1.5026291344661256,
+                  -2.6015865408164944,
+                  0.4456714067244313
+                ]
+              },
+              {
+                "kind": "drift",
+                "model": "Tłumiona oscylacja z trendem liniowym",
+                "parameter_count": 6,
+                "r_squared": 0.9081671549100261,
+                "rmse": 0.23799484064291607,
+                "bic": -1572.6597246724598,
+                "delta_bic": 1307.8989239178504,
+                "cv_rmse": 0.2860086353620767,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 0.9182828603727757,
+                  "rabi_std_mhz": 0.03989754307911908,
+                  "pi_half_period_ns": 544.4945360267594,
+                  "pi_half_period_std_ns": 23.657192293291594,
+                  "first_max_ns": 219.65348064638764,
+                  "first_max_contrast": 5.0233285641475245,
+                  "envelope_ns": 216.99921734809948,
+                  "envelope_std_ns": 6.648688032950708,
+                  "offset": 2.052146893189783,
+                  "amplitude": 8.027019825701835,
+                  "components": [
+                    {
+                      "frequency_mhz": 0.9182828603727757,
+                      "frequency_std_mhz": 0.03989754307911908,
+                      "amplitude": 8.027019825701835,
+                      "amplitude_std": 0.625328280137961,
+                      "phase_deg": -101.65737195900535,
+                      "decay_ns": 216.99921734809948,
+                      "decay_std_ns": 6.648688032950708
+                    }
+                  ],
+                  "slope_per_us": 1.8558941674193359
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  2.052146893189783,
+                  -1.62192917361135,
+                  7.861449805093125,
+                  2.199234588391913
+                ],
+                "nonlinear": [
+                  1.0881651895417392,
+                  -1.697604306726062
+                ]
+              },
+              {
+                "kind": "two_persistent",
+                "model": "Dwie oscylacje, jedna z rozpoznanym zanikiem",
+                "parameter_count": 8,
+                "r_squared": 0.8272237509381929,
+                "rmse": 0.3264453924754147,
+                "bic": -1205.4329248816202,
+                "delta_bic": 940.672124127011,
+                "cv_rmse": 0.5327730425608592,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 1.3127795099280735,
+                  "rabi_std_mhz": 0.019191423155575232,
+                  "pi_half_period_ns": 380.8712706274603,
+                  "pi_half_period_std_ns": 5.567927947636602,
+                  "first_max_ns": 228.18018962867512,
+                  "first_max_contrast": 5.1320415697289095,
+                  "envelope_ns": 301.1640564470607,
+                  "envelope_std_ns": 12.501781346443464,
+                  "offset": 3.5709482443398843,
+                  "amplitude": 3.5479429081651195,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.3127795099280735,
+                      "frequency_std_mhz": 0.019191423155575232,
+                      "amplitude": 3.5479429081651195,
+                      "amplitude_std": 0.1421330282371374,
+                      "phase_deg": -130.43239120213886,
+                      "decay_ns": 301.1640564470607,
+                      "decay_std_ns": 12.501781346443464
+                    },
+                    {
+                      "frequency_mhz": 3.2978045488086645,
+                      "frequency_std_mhz": 0.09242683527458823,
+                      "amplitude": 0.10975620061111213,
+                      "amplitude_std": 0.020649740420664534,
+                      "phase_deg": 174.17974139078893,
+                      "decay_ns": null,
+                      "decay_std_ns": null
+                    }
+                  ]
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  3.5709482443398843,
+                  -2.3010195095040915,
+                  2.7005940265950223,
+                  -0.10919039809096509,
+                  -0.011130163400564124
+                ],
+                "nonlinear": [
+                  1.5556437192647672,
+                  -1.3698428992695322,
+                  3.907898390338268
+                ]
+              }
+            ]
+          }
+        },
+        "r_squared": 0.9081671549100261,
+        "delta_bic": 1307.8989239178504,
+        "field": null,
+        "identifiable": true
+      },
+      "calibrated_pi_ns": 220
+    },
+    {
+      "name": "I_0.100A/pulsed_odmr/attempt-1",
+      "mode": "PULSED_ODMR",
+      "current_a": 0.1,
+      "config": {
+        "mode": "PULSED_ODMR",
+        "start": 2840000000.0,
+        "stop": 2900000000.0,
+        "points": 709,
+        "frequency_hz": 2870045045.0786033,
+        "power_dbm": -10.0,
+        "pi_ns": 220,
+        "pi2_ns": 110,
+        "initialization_ns": 3000000,
+        "readout_ns": 3000000,
+        "guard_ns": 500,
+        "trigger_lead_ns": 3400,
+        "trigger_ns": 300,
+        "average_count": 512,
+        "waveform_points": 1000,
+        "capture_ns": 20000,
+        "baseline_start_ns": 3000,
+        "baseline_stop_ns": 3300,
+        "signal_start_ns": 700,
+        "signal_stop_ns": 4500,
+        "reference_start_ns": -1400,
+        "reference_stop_ns": -600,
+        "settling_s": 0.02,
+        "timings_verified": true,
+        "dark_ns": 3000,
+        "mw_delay_ns": 1880,
+        "reference_origin": "laser_off",
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "axis_spacing": "linear"
+      },
+      "state": "COMPLETED",
+      "points": 709,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.100A\\pulsed_odmr\\attempt-1\\HW_PULSED_ODMR_20261222T211231Z_809c1e29.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.5,
+        "current_limit_a": 0.1,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-22T22:02:10.114977+00:00",
+        "monitoring": {
+          "readbacks": 28706,
+          "max_abs_current_a": 0.5207,
+          "max_voltage_v": 0.087,
+          "max_active_setpoint_a": 0.1
+        }
+      },
+      "measured_current_a": 0.10001622002820874,
+      "current_sd_a": 0.00012025753790917282,
+      "max_resistance_ohm": 0.8132530120481929,
+      "fit": {
+        "model": "Lorentz × 1",
+        "parameters": {
+          "center_mhz": 2870.5702902491375,
+          "center_std_mhz": 0.035748906666075324,
+          "fwhm_mhz": 9.101101577675982,
+          "fwhm_std_mhz": 0.12948362068545816,
+          "height": 5.912707661419707,
+          "height_std": 0.04598363274901058,
+          "measured_max": 5.486094475335748,
+          "measured_min": -0.6194059091681083,
+          "lines": 1
+        },
+        "r_squared": 0.9670151774394327,
+        "delta_bic": 2392.6453696089666,
+        "field": {
+          "lines": [
+            {
+              "frequency_mhz": 2870.5702902491375,
+              "fwhm_mhz": 9.101101577675982,
+              "amplitude": 5.912707661419707,
+              "center_std_mhz": 0.035748906666075324,
+              "fwhm_std_mhz": 0.12948362068545816,
+              "amplitude_std": 0.04598363274901058
+            }
+          ],
+          "pairs": [],
+          "strain_mhz": 0.0,
+          "estimate": null,
+          "resolution_scale_mt": 0.16237498332157563
+        },
+        "identifiable": true
+      }
+    },
+    {
+      "name": "I_0.100A/t1/attempt-1",
+      "mode": "T1",
+      "current_a": 0.1,
+      "config": {
+        "mode": "T1",
+        "start": 20000,
+        "stop": 25000000.0,
+        "points": 241,
+        "frequency_hz": 2870045045.0786033,
+        "power_dbm": -10.0,
+        "pi_ns": 220,
+        "pi2_ns": 110,
+        "initialization_ns": 2000000,
+        "readout_ns": 2000000,
+        "guard_ns": 500,
+        "trigger_lead_ns": 500,
+        "trigger_ns": 300,
+        "average_count": 512,
+        "waveform_points": 1000,
+        "capture_ns": 20000,
+        "baseline_start_ns": 0,
+        "baseline_stop_ns": 200,
+        "signal_start_ns": 700,
+        "signal_stop_ns": 4500,
+        "reference_start_ns": 5000,
+        "reference_stop_ns": 10000,
+        "settling_s": 0.02,
+        "timings_verified": true,
+        "dark_ns": null,
+        "mw_delay_ns": 1000,
+        "reference_origin": "readout",
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "axis_spacing": "log"
+      },
+      "state": "COMPLETED",
+      "points": 241,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.100A\\t1\\attempt-1\\HW_T1_20261222T220211Z_78eef253.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.5,
+        "current_limit_a": 0.1,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-22T22:40:02.499544+00:00",
+        "monitoring": {
+          "readbacks": 34318,
+          "max_abs_current_a": 0.5207,
+          "max_voltage_v": 0.087,
+          "max_active_setpoint_a": 0.1
+        }
+      },
+      "measured_current_a": 0.1000215767634855,
+      "current_sd_a": 9.721859763247003e-05,
+      "max_resistance_ohm": 0.8124373119358075,
+      "fit": {
+        "model": "Zanik wykładniczy + offset",
+        "parameters": {
+          "decay_s": 0.006531514101576957,
+          "decay_std_s": 0.00024779170005489456,
+          "offset": -0.0006103073309403254,
+          "amplitude": 0.06000355322761233,
+          "range_in_tau": 3.827596421167344,
+          "first_in_tau": 0.003062077136933875
+        },
+        "r_squared": 0.9761268769339604,
+        "delta_bic": 889.1658907215166,
+        "field": null,
+        "identifiable": true
+      }
+    },
+    {
+      "name": "I_0.100A/t2/attempt-1",
+      "mode": "T2",
+      "current_a": 0.1,
+      "config": {
+        "mode": "T2",
+        "start": 2200,
+        "stop": 250000.0,
+        "points": 401,
+        "frequency_hz": 2870045045.0786033,
+        "power_dbm": -10.0,
+        "pi_ns": 220,
+        "pi2_ns": 110,
+        "initialization_ns": 2000000,
+        "readout_ns": 2000000,
+        "guard_ns": 500,
+        "trigger_lead_ns": 500,
+        "trigger_ns": 300,
+        "average_count": 1024,
+        "waveform_points": 1000,
+        "capture_ns": 20000,
+        "baseline_start_ns": 0,
+        "baseline_stop_ns": 200,
+        "signal_start_ns": 700,
+        "signal_stop_ns": 4500,
+        "reference_start_ns": 5000,
+        "reference_stop_ns": 10000,
+        "settling_s": 0.02,
+        "timings_verified": true,
+        "dark_ns": null,
+        "mw_delay_ns": 1000,
+        "reference_origin": "readout",
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "axis_spacing": "log"
+      },
+      "state": "COMPLETED",
+      "points": 401,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.100A\\t2\\attempt-1\\HW_T2_20261222T224003Z_8b2bee45.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.5,
+        "current_limit_a": 0.1,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-22T23:49:54.311928+00:00",
+        "monitoring": {
+          "readbacks": 44762,
+          "max_abs_current_a": 0.5207,
+          "max_voltage_v": 0.087,
+          "max_active_setpoint_a": 0.1
+        }
+      },
+      "measured_current_a": 0.10001084788029926,
+      "current_sd_a": 9.757421525709366e-05,
+      "max_resistance_ohm": 0.8124373119358075,
+      "fit": {
+        "model": "Zanik wykładniczy + offset",
+        "parameters": {
+          "decay_s": 8.055312730075022e-05,
+          "decay_std_s": 5.6866297354640985e-06,
+          "offset": 0.004242107839416821,
+          "amplitude": -0.03747023850624871,
+          "range_in_tau": 3.103541828569971,
+          "first_in_tau": 0.027311168091415747,
+          "stretched": {
+            "decay_s": 6.468721511240952e-05,
+            "decay_std_s": 1.8419405193334701e-06,
+            "exponent": 1.9925343494155343,
+            "exponent_std": 0.1277530575121162,
+            "bic_improvement": 85.61194107035021
+          }
+        },
+        "r_squared": 0.8831182257890656,
+        "delta_bic": 848.7956022332345,
+        "field": null,
+        "identifiable": true
+      }
+    },
+    {
+      "name": "I_0.162A/cw/attempt-1",
+      "mode": "CW",
+      "current_a": 0.162,
+      "config": {
+        "start_hz": 2840000000.0,
+        "stop_hz": 2900000000.0,
+        "points": 401,
+        "power_dbm": -10.0,
+        "averages": 1,
+        "settling_s": 0.02,
+        "waveform_points": 1000,
+        "reference": true,
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "scope_average_count": 256
+      },
+      "state": "COMPLETED",
+      "points": 401,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.162A\\cw\\attempt-1\\HW_CW_20261222T234955Z_a322066e.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.5,
+        "current_limit_a": 0.162,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T01:24:50.139726+00:00",
+        "monitoring": {
+          "readbacks": 58725,
+          "max_abs_current_a": 0.5207,
+          "max_voltage_v": 0.135,
+          "max_active_setpoint_a": 0.162
+        }
+      },
+      "measured_current_a": 0.16203553615960098,
+      "current_sd_a": 9.998266340601222e-05,
+      "max_resistance_ohm": 0.8096415327564895,
+      "calibration": {
+        "lines": [
+          {
+            "frequency_mhz": 2870.043205450458,
+            "fwhm_mhz": 12.232842895280482,
+            "amplitude": 6.327692459828921,
+            "center_std_mhz": 0.05428913193138375,
+            "fwhm_std_mhz": 0.21315654826892388,
+            "amplitude_std": 0.0555600803968934
+          }
+        ],
+        "pairs": [],
+        "field": null,
+        "frequency_mhz": 2870.043205450458,
+        "branch": "dominująca linia",
+        "r_squared": 0.9729347458788972,
+        "sample_step_mhz": 0.15000000000009095,
+        "reference_mhz": 2869.9566297206443
+      }
+    },
+    {
+      "name": "I_0.162A/rabi-calibration-1/attempt-1",
+      "mode": "RABI",
+      "current_a": 0.162,
+      "config": {
+        "mode": "RABI",
+        "start": 15,
+        "stop": 1200,
+        "points": 561,
+        "frequency_hz": 2870043205.450458,
+        "power_dbm": -10.0,
+        "pi_ns": 160,
+        "pi2_ns": 80,
+        "initialization_ns": 3000000,
+        "readout_ns": 3000000,
+        "guard_ns": 500,
+        "trigger_lead_ns": 5400,
+        "trigger_ns": 300,
+        "average_count": 512,
+        "waveform_points": 1000,
+        "capture_ns": 20000,
+        "baseline_start_ns": 5000,
+        "baseline_stop_ns": 5300,
+        "signal_start_ns": 700,
+        "signal_stop_ns": 4500,
+        "reference_start_ns": -1400,
+        "reference_stop_ns": -600,
+        "settling_s": 0.02,
+        "timings_verified": true,
+        "dark_ns": 5000,
+        "mw_delay_ns": 1000,
+        "reference_origin": "laser_off",
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "axis_spacing": "linear"
+      },
+      "state": "COMPLETED",
+      "points": 561,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.162A\\rabi-calibration-1\\attempt-1\\HW_RABI_20261223T012450Z_ac8fe048.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.5,
+        "current_limit_a": 0.162,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T02:04:05.628698+00:00",
+        "monitoring": {
+          "readbacks": 65234,
+          "max_abs_current_a": 0.5207,
+          "max_voltage_v": 0.135,
+          "max_active_setpoint_a": 0.162
+        }
+      },
+      "measured_current_a": 0.16202593582887698,
+      "current_sd_a": 0.00011789624800574384,
+      "max_resistance_ohm": 0.8054522924411401,
+      "fit": {
+        "model": "Jedna tłumiona oscylacja",
+        "parameters": {
+          "rabi_mhz": 1.5275574561776275,
+          "rabi_std_mhz": 0.03351753820321093,
+          "pi_half_period_ns": 327.31993024415505,
+          "pi_half_period_std_ns": 7.1820265890902615,
+          "first_max_ns": 201.31731981602155,
+          "first_max_contrast": 4.846064752151716,
+          "envelope_ns": 187.08093248867695,
+          "envelope_std_ns": 7.256584069029833,
+          "offset": 3.397974928065184,
+          "amplitude": 4.487242298753358,
+          "components": [
+            {
+              "frequency_mhz": 1.5275574561776275,
+              "frequency_std_mhz": 0.03351753820321093,
+              "amplitude": 4.487242298753358,
+              "amplitude_std": 0.19534287889054455,
+              "phase_deg": -131.57407022479003,
+              "decay_ns": 187.08093248867695,
+              "decay_std_ns": 7.256584069029833
+            }
+          ],
+          "measured_max": 5.155284241685783,
+          "comparison": {
+            "selected": "single",
+            "models": [
+              {
+                "kind": "single",
+                "model": "Jedna tłumiona oscylacja",
+                "parameter_count": 5,
+                "r_squared": 0.8282416450827604,
+                "rmse": 0.29925030874537023,
+                "bic": -1322.016236429724,
+                "delta_bic": 962.9761369048076,
+                "cv_rmse": 0.30978264955818063,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 1.5275574561776275,
+                  "rabi_std_mhz": 0.03351753820321093,
+                  "pi_half_period_ns": 327.31993024415505,
+                  "pi_half_period_std_ns": 7.1820265890902615,
+                  "first_max_ns": 201.31731981602155,
+                  "first_max_contrast": 4.846064752151716,
+                  "envelope_ns": 187.08093248867695,
+                  "envelope_std_ns": 7.256584069029833,
+                  "offset": 3.397974928065184,
+                  "amplitude": 4.487242298753358,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.5275574561776275,
+                      "frequency_std_mhz": 0.03351753820321093,
+                      "amplitude": 4.487242298753358,
+                      "amplitude_std": 0.19534287889054455,
+                      "phase_deg": -131.57407022479003,
+                      "decay_ns": 187.08093248867695,
+                      "decay_std_ns": 7.256584069029833
+                    }
+                  ]
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  3.397974928065184,
+                  -2.977678891531303,
+                  3.3568991445454883
+                ],
+                "nonlinear": [
+                  1.8101555855704887,
+                  -1.8459567362858833
+                ]
+              },
+              {
+                "kind": "stretched",
+                "model": "Oscylacja z rozciągniętą obwiednią",
+                "parameter_count": 6,
+                "r_squared": 0.8334973391666074,
+                "rmse": 0.29463630562223003,
+                "bic": -1333.1208726624884,
+                "delta_bic": 974.0807731375721,
+                "cv_rmse": 0.368692905325129,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 1.6211124772930214,
+                  "rabi_std_mhz": 0.03722743369135997,
+                  "pi_half_period_ns": 308.43017187488056,
+                  "pi_half_period_std_ns": 7.082829805282815,
+                  "first_max_ns": 202.7212746242344,
+                  "first_max_contrast": 4.941715463333205,
+                  "envelope_ns": 235.6773630124012,
+                  "envelope_std_ns": 11.700776702903257,
+                  "offset": 3.395576413123465,
+                  "amplitude": 3.645590110369369,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.6211124772930214,
+                      "frequency_std_mhz": 0.03722743369135997,
+                      "amplitude": 3.645590110369369,
+                      "amplitude_std": 0.1887340638138802,
+                      "phase_deg": -136.40985184987264,
+                      "decay_ns": 235.6773630124012,
+                      "decay_std_ns": 11.700776702903257
+                    }
+                  ],
+                  "envelope_exponent": 1.3019757618744907,
+                  "envelope_exponent_std": 0.09497262010678281
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  3.395576413123465,
+                  -2.640466024608662,
+                  2.5136162049346904
+                ],
+                "nonlinear": [
+                  1.9210182855922304,
+                  -1.615034289765092,
+                  1.3019757618744907
+                ]
+              },
+              {
+                "kind": "drift",
+                "model": "Tłumiona oscylacja z trendem liniowym",
+                "parameter_count": 6,
+                "r_squared": 0.8744448478517937,
+                "rmse": 0.25585442976058215,
+                "bic": -1491.47219340867,
+                "delta_bic": 1132.4320938837536,
+                "cv_rmse": 0.38249704715808847,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 1.0521591214150616,
+                  "rabi_std_mhz": 0.048935541960295016,
+                  "pi_half_period_ns": 475.21329219438206,
+                  "pi_half_period_std_ns": 22.101999143430348,
+                  "first_max_ns": 198.48794080467655,
+                  "first_max_contrast": 4.749128707961822,
+                  "envelope_ns": 176.07688588928238,
+                  "envelope_std_ns": 6.008187769758081,
+                  "offset": 2.4358694125404097,
+                  "amplitude": 7.531423514270021,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.0521591214150616,
+                      "frequency_std_mhz": 0.048935541960295016,
+                      "amplitude": 7.531423514270021,
+                      "amplitude_std": 0.5917547676253844,
+                      "phase_deg": -107.28271083316402,
+                      "decay_ns": 176.07688588928238,
+                      "decay_std_ns": 6.008187769758081
+                    }
+                  ],
+                  "slope_per_us": 1.1647803409244657
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  2.4358694125404097,
+                  -2.2374862003761513,
+                  7.191383431192199,
+                  1.3802647039954918
+                ],
+                "nonlinear": [
+                  1.246808558876848,
+                  -1.9065773022793289
+                ]
+              },
+              {
+                "kind": "two_shared",
+                "model": "Dwie oscylacje, wspólna obwiednia",
+                "parameter_count": 8,
+                "r_squared": 0.8293274892318255,
+                "rmse": 0.2983028893681645,
+                "bic": -1306.584934118925,
+                "delta_bic": 947.5448345940088,
+                "cv_rmse": 0.31116653031035796,
+                "components_resolved": false,
+                "parameters": {
+                  "rabi_mhz": 1.5275860594413642,
+                  "rabi_std_mhz": 0.03352493972199897,
+                  "pi_half_period_ns": 327.3138013467138,
+                  "pi_half_period_std_ns": 7.183343545528163,
+                  "first_max_ns": 201.4565853891657,
+                  "first_max_contrast": 4.890312602321881,
+                  "envelope_ns": 186.93689094635292,
+                  "envelope_std_ns": 7.263727906526656,
+                  "offset": 3.3978956717416793,
+                  "amplitude": 4.4929771052125504,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.5275860594413642,
+                      "frequency_std_mhz": 0.03352493972199897,
+                      "amplitude": 4.4929771052125504,
+                      "amplitude_std": 0.19624904281684796,
+                      "phase_deg": -131.5795814796076,
+                      "decay_ns": 186.93689094635292,
+                      "decay_std_ns": 7.263727906526656
+                    },
+                    {
+                      "frequency_mhz": 80.51617403668284,
+                      "frequency_std_mhz": 0.9298867311906149,
+                      "amplitude": 0.11833412038946284,
+                      "amplitude_std": 0.06320713267155634,
+                      "phase_deg": -5.2786326152819,
+                      "decay_ns": 186.93689094635292,
+                      "decay_std_ns": 7.263727906526656
+                    }
+                  ]
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  3.3978956717416793,
+                  -2.9818077361528856,
+                  3.360902541369349,
+                  0.11783227447504907,
+                  0.010886649640021609
+                ],
+                "nonlinear": [
+                  1.8101894804380165,
+                  -1.846726975244671,
+                  95.41166623346918
+                ]
+              },
+              {
+                "kind": "two_persistent",
+                "model": "Dwie oscylacje, jedna z rozpoznanym zanikiem",
+                "parameter_count": 8,
+                "r_squared": 0.8323843132723898,
+                "rmse": 0.29561944792095024,
+                "bic": -1316.7237741741862,
+                "delta_bic": 957.68367464927,
+                "cv_rmse": 0.32739655165767706,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 1.5244809091606242,
+                  "rabi_std_mhz": 0.03595480084468784,
+                  "pi_half_period_ns": 327.9804928979392,
+                  "pi_half_period_std_ns": 7.735402412865156,
+                  "first_max_ns": 208.64714567150534,
+                  "first_max_contrast": 4.853164085263655,
+                  "envelope_ns": 181.4755349761326,
+                  "envelope_std_ns": 7.228571754493511,
+                  "offset": 3.3946537100191887,
+                  "amplitude": 4.659662897218016,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.5244809091606242,
+                      "frequency_std_mhz": 0.03595480084468784,
+                      "amplitude": 4.659662897218016,
+                      "amplitude_std": 0.2137581304101558,
+                      "phase_deg": -130.94015215936426,
+                      "decay_ns": 181.4755349761326,
+                      "decay_std_ns": 7.228571754493511
+                    },
+                    {
+                      "frequency_mhz": 3.689566922227118,
+                      "frequency_std_mhz": 0.1343770654326961,
+                      "amplitude": 0.06989931140191875,
+                      "amplitude_std": 0.01914831633288422,
+                      "phase_deg": 14.230246961409419,
+                      "decay_ns": null,
+                      "decay_std_ns": null
+                    }
+                  ]
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  3.3946537100191887,
+                  -3.053338916460689,
+                  3.519883489113932,
+                  0.06775450099711494,
+                  -0.017182587962654504
+                ],
+                "nonlinear": [
+                  1.8065098773553399,
+                  -1.8763772024697196,
+                  4.372136802839135
+                ]
+              },
+              {
+                "kind": "two_decays",
+                "model": "Dwie oscylacje, osobne obwiednie",
+                "parameter_count": 9,
+                "r_squared": 0.8323359212656282,
+                "rmse": 0.29566211870616727,
+                "bic": -1310.232111399345,
+                "delta_bic": 951.1920118744288,
+                "cv_rmse": null,
+                "components_resolved": false,
+                "parameters": {
+                  "rabi_mhz": 1.5246542837846888,
+                  "rabi_std_mhz": 0.0362587292828634,
+                  "pi_half_period_ns": 327.94319690548934,
+                  "pi_half_period_std_ns": 7.799016290588877,
+                  "first_max_ns": 208.73593649441585,
+                  "first_max_contrast": 4.853204508075644,
+                  "envelope_ns": 181.3750293173771,
+                  "envelope_std_ns": 8.27451736678028,
+                  "offset": 3.3947004135154963,
+                  "amplitude": 4.662908433977899,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.5246542837846888,
+                      "frequency_std_mhz": 0.0362587292828634,
+                      "amplitude": 4.662908433977899,
+                      "amplitude_std": 0.24883598666015413,
+                      "phase_deg": -130.9406275876192,
+                      "decay_ns": 181.3750293173771,
+                      "decay_std_ns": 8.27451736678028
+                    },
+                    {
+                      "frequency_mhz": 3.6907904977438593,
+                      "frequency_std_mhz": 0.1356769064213714,
+                      "amplitude": 0.07139090066756243,
+                      "amplitude_std": 0.04751633878701545,
+                      "phase_deg": 13.887335324269717,
+                      "decay_ns": 23699.998373594575,
+                      "decay_std_ns": 526317.9962943974
+                    }
+                  ]
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  3.3947004135154963,
+                  -3.0554948479411665,
+                  3.5223097958395444,
+                  0.06930411308198471,
+                  -0.017134777735507405
+                ],
+                "nonlinear": [
+                  1.8067153262848563,
+                  -1.8769311807253222,
+                  4.373586739826473,
+                  2.995732204929287
+                ]
+              }
+            ]
+          }
+        },
+        "r_squared": 0.8282416450827604,
+        "delta_bic": 962.9761369048076,
+        "field": null,
+        "identifiable": true
+      },
+      "calibrated_pi_ns": 200
+    },
+    {
+      "name": "I_0.162A/pulsed_odmr/attempt-1",
+      "mode": "PULSED_ODMR",
+      "current_a": 0.162,
+      "config": {
+        "mode": "PULSED_ODMR",
+        "start": 2840000000.0,
+        "stop": 2900000000.0,
+        "points": 709,
+        "frequency_hz": 2870043205.450458,
+        "power_dbm": -10.0,
+        "pi_ns": 200,
+        "pi2_ns": 100,
+        "initialization_ns": 3000000,
+        "readout_ns": 3000000,
+        "guard_ns": 500,
+        "trigger_lead_ns": 3400,
+        "trigger_ns": 300,
+        "average_count": 512,
+        "waveform_points": 1000,
+        "capture_ns": 20000,
+        "baseline_start_ns": 3000,
+        "baseline_stop_ns": 3300,
+        "signal_start_ns": 700,
+        "signal_stop_ns": 4500,
+        "reference_start_ns": -1400,
+        "reference_stop_ns": -600,
+        "settling_s": 0.02,
+        "timings_verified": true,
+        "dark_ns": 3000,
+        "mw_delay_ns": 1900,
+        "reference_origin": "laser_off",
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "axis_spacing": "linear"
+      },
+      "state": "COMPLETED",
+      "points": 709,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.162A\\pulsed_odmr\\attempt-1\\HW_PULSED_ODMR_20261223T020408Z_af20ef12.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.5,
+        "current_limit_a": 0.162,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T02:53:46.362301+00:00",
+        "monitoring": {
+          "readbacks": 73483,
+          "max_abs_current_a": 0.5207,
+          "max_voltage_v": 0.135,
+          "max_active_setpoint_a": 0.162
+        }
+      },
+      "measured_current_a": 0.16203088857545836,
+      "current_sd_a": 0.00012469166596851895,
+      "max_resistance_ohm": 0.8044554455445545,
+      "fit": {
+        "model": "Lorentz × 1",
+        "parameters": {
+          "center_mhz": 2870.532334630551,
+          "center_std_mhz": 0.039119596796612296,
+          "fwhm_mhz": 9.912054832757798,
+          "fwhm_std_mhz": 0.144753859832617,
+          "height": 5.6455001906928794,
+          "height_std": 0.044068650978901676,
+          "measured_max": 5.12128095332791,
+          "measured_min": -0.40383623926037043,
+          "lines": 1
+        },
+        "r_squared": 0.9655718375047131,
+        "delta_bic": 2362.2807618883144,
+        "field": {
+          "lines": [
+            {
+              "frequency_mhz": 2870.532334630551,
+              "fwhm_mhz": 9.912054832757798,
+              "amplitude": 5.6455001906928794,
+              "center_std_mhz": 0.039119596796612296,
+              "fwhm_std_mhz": 0.144753859832617,
+              "amplitude_std": 0.044068650978901676
+            }
+          ],
+          "pairs": [],
+          "strain_mhz": 0.0,
+          "estimate": null,
+          "resolution_scale_mt": 0.17684339905615884
+        },
+        "identifiable": true
+      }
+    },
+    {
+      "name": "I_0.162A/t1/attempt-1",
+      "mode": "T1",
+      "current_a": 0.162,
+      "config": {
+        "mode": "T1",
+        "start": 20000,
+        "stop": 25000000.0,
+        "points": 241,
+        "frequency_hz": 2870043205.450458,
+        "power_dbm": -10.0,
+        "pi_ns": 200,
+        "pi2_ns": 100,
+        "initialization_ns": 2000000,
+        "readout_ns": 2000000,
+        "guard_ns": 500,
+        "trigger_lead_ns": 500,
+        "trigger_ns": 300,
+        "average_count": 512,
+        "waveform_points": 1000,
+        "capture_ns": 20000,
+        "baseline_start_ns": 0,
+        "baseline_stop_ns": 200,
+        "signal_start_ns": 700,
+        "signal_stop_ns": 4500,
+        "reference_start_ns": 5000,
+        "reference_stop_ns": 10000,
+        "settling_s": 0.02,
+        "timings_verified": true,
+        "dark_ns": null,
+        "mw_delay_ns": 1000,
+        "reference_origin": "readout",
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "axis_spacing": "log"
+      },
+      "state": "COMPLETED",
+      "points": 241,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.162A\\t1\\attempt-1\\HW_T1_20261223T025347Z_51e84e9a.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.5,
+        "current_limit_a": 0.162,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T03:31:40.095426+00:00",
+        "monitoring": {
+          "readbacks": 79099,
+          "max_abs_current_a": 0.5207,
+          "max_voltage_v": 0.136,
+          "max_active_setpoint_a": 0.162
+        }
+      },
+      "measured_current_a": 0.16203672199170124,
+      "current_sd_a": 0.00010682149327302293,
+      "max_resistance_ohm": 0.8054522924411401,
+      "fit": {
+        "model": "Zanik wykładniczy + offset",
+        "parameters": {
+          "decay_s": 0.005730797766620816,
+          "decay_std_s": 0.00023236786663694483,
+          "offset": 0.00141389132845781,
+          "amplitude": 0.05519288144266057,
+          "range_in_tau": 4.362394385230826,
+          "first_in_tau": 0.0034899155081846607
+        },
+        "r_squared": 0.970444678708619,
+        "delta_bic": 837.7098513187075,
+        "field": null,
+        "identifiable": true
+      }
+    },
+    {
+      "name": "I_0.162A/t2/attempt-1",
+      "mode": "T2",
+      "current_a": 0.162,
+      "config": {
+        "mode": "T2",
+        "start": 2200,
+        "stop": 250000.0,
+        "points": 401,
+        "frequency_hz": 2870043205.450458,
+        "power_dbm": -10.0,
+        "pi_ns": 200,
+        "pi2_ns": 100,
+        "initialization_ns": 2000000,
+        "readout_ns": 2000000,
+        "guard_ns": 500,
+        "trigger_lead_ns": 500,
+        "trigger_ns": 300,
+        "average_count": 1024,
+        "waveform_points": 1000,
+        "capture_ns": 20000,
+        "baseline_start_ns": 0,
+        "baseline_stop_ns": 200,
+        "signal_start_ns": 700,
+        "signal_stop_ns": 4500,
+        "reference_start_ns": 5000,
+        "reference_stop_ns": 10000,
+        "settling_s": 0.02,
+        "timings_verified": true,
+        "dark_ns": null,
+        "mw_delay_ns": 1000,
+        "reference_origin": "readout",
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "axis_spacing": "log"
+      },
+      "state": "COMPLETED",
+      "points": 401,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.162A\\t2\\attempt-1\\HW_T2_20261223T033140Z_ad14447e.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.5,
+        "current_limit_a": 0.162,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T04:41:24.326963+00:00",
+        "monitoring": {
+          "readbacks": 89519,
+          "max_abs_current_a": 0.5207,
+          "max_voltage_v": 0.136,
+          "max_active_setpoint_a": 0.162
+        }
+      },
+      "measured_current_a": 0.16202219451371572,
+      "current_sd_a": 0.00010608034441472854,
+      "max_resistance_ohm": 0.8044554455445545,
+      "fit": {
+        "model": "Zanik wykładniczy + offset",
+        "parameters": {
+          "decay_s": 7.633934666770134e-05,
+          "decay_std_s": 4.452600412857293e-06,
+          "offset": 0.004521211323784791,
+          "amplitude": -0.03662156592364872,
+          "range_in_tau": 3.2748511863512357,
+          "first_in_tau": 0.028818690439890875,
+          "stretched": {
+            "decay_s": 6.261767152292074e-05,
+            "decay_std_s": 1.506998530088006e-06,
+            "exponent": 1.9257415815975991,
+            "exponent_std": 0.10197665904408901,
+            "bic_improvement": 108.91408484358124
+          }
+        },
+        "r_squared": 0.9129569781662242,
+        "delta_bic": 966.9945414112166,
+        "field": null,
+        "identifiable": true
+      }
+    },
+    {
+      "name": "I_0.264A/cw/attempt-1",
+      "mode": "CW",
+      "current_a": 0.264,
+      "config": {
+        "start_hz": 2840000000.0,
+        "stop_hz": 2900000000.0,
+        "points": 401,
+        "power_dbm": -10.0,
+        "averages": 1,
+        "settling_s": 0.02,
+        "waveform_points": 1000,
+        "reference": true,
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "scope_average_count": 256
+      },
+      "state": "COMPLETED",
+      "points": 401,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.264A\\cw\\attempt-1\\HW_CW_20261223T044125Z_1e6fcc8d.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.5,
+        "current_limit_a": 0.264,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T06:16:18.937074+00:00",
+        "monitoring": {
+          "readbacks": 103463,
+          "max_abs_current_a": 0.5207,
+          "max_voltage_v": 0.213,
+          "max_active_setpoint_a": 0.264
+        }
+      },
+      "measured_current_a": 0.2640096009975063,
+      "current_sd_a": 6.621276367753981e-05,
+      "max_resistance_ohm": 0.8045540796963946,
+      "calibration": {
+        "lines": [
+          {
+            "frequency_mhz": 2870.074157571416,
+            "fwhm_mhz": 13.728423716270447,
+            "amplitude": 6.090174975966395,
+            "center_std_mhz": 0.06525272203817044,
+            "fwhm_std_mhz": 0.2659650034656918,
+            "amplitude_std": 0.05753764644848173
+          }
+        ],
+        "pairs": [],
+        "field": null,
+        "frequency_mhz": 2870.074157571416,
+        "branch": "dominująca linia",
+        "r_squared": 0.9673832602074302,
+        "sample_step_mhz": 0.15000000000009095,
+        "reference_mhz": 2869.9566297206443
+      }
+    },
+    {
+      "name": "I_0.264A/rabi-calibration-1/attempt-1",
+      "mode": "RABI",
+      "current_a": 0.264,
+      "config": {
+        "mode": "RABI",
+        "start": 15,
+        "stop": 1200,
+        "points": 561,
+        "frequency_hz": 2870074157.571416,
+        "power_dbm": -10.0,
+        "pi_ns": 160,
+        "pi2_ns": 80,
+        "initialization_ns": 3000000,
+        "readout_ns": 3000000,
+        "guard_ns": 500,
+        "trigger_lead_ns": 5400,
+        "trigger_ns": 300,
+        "average_count": 512,
+        "waveform_points": 1000,
+        "capture_ns": 20000,
+        "baseline_start_ns": 5000,
+        "baseline_stop_ns": 5300,
+        "signal_start_ns": 700,
+        "signal_stop_ns": 4500,
+        "reference_start_ns": -1400,
+        "reference_stop_ns": -600,
+        "settling_s": 0.02,
+        "timings_verified": true,
+        "dark_ns": 5000,
+        "mw_delay_ns": 1000,
+        "reference_origin": "laser_off",
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "axis_spacing": "linear"
+      },
+      "state": "COMPLETED",
+      "points": 561,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.264A\\rabi-calibration-1\\attempt-1\\HW_RABI_20261223T061619Z_80f67ebb.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.5,
+        "current_limit_a": 0.264,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T06:55:38.384154+00:00",
+        "monitoring": {
+          "readbacks": 109987,
+          "max_abs_current_a": 0.5207,
+          "max_voltage_v": 0.216,
+          "max_active_setpoint_a": 0.264
+        }
+      },
+      "measured_current_a": 0.26400632798573975,
+      "current_sd_a": 4.55220392965655e-05,
+      "max_resistance_ohm": 0.803030303030303,
+      "fit": {
+        "model": "Tłumiona oscylacja z trendem liniowym",
+        "parameters": {
+          "rabi_mhz": 0.9569687389372359,
+          "rabi_std_mhz": 0.04602853182020638,
+          "pi_half_period_ns": 522.4831069772209,
+          "pi_half_period_std_ns": 25.130528654184808,
+          "first_max_ns": 208.8129903201573,
+          "first_max_contrast": 4.25059177876043,
+          "envelope_ns": 200.39663867338285,
+          "envelope_std_ns": 7.041545221716198,
+          "offset": 1.9021788653304872,
+          "amplitude": 6.706674245563597,
+          "components": [
+            {
+              "frequency_mhz": 0.9569687389372359,
+              "frequency_std_mhz": 0.04602853182020638,
+              "amplitude": 6.706674245563597,
+              "amplitude_std": 0.5729107403018562,
+              "phase_deg": -102.3711652875073,
+              "decay_ns": 200.39663867338285,
+              "decay_std_ns": 7.041545221716198
+            }
+          ],
+          "slope_per_us": 1.4205104150330492,
+          "measured_max": 4.520965510394516,
+          "comparison": {
+            "selected": "drift",
+            "models": [
+              {
+                "kind": "single",
+                "model": "Jedna tłumiona oscylacja",
+                "parameter_count": 5,
+                "r_squared": 0.7864448213370747,
+                "rmse": 0.2964881129160449,
+                "bic": -1332.4208227945885,
+                "delta_bic": 840.7865941254244,
+                "cv_rmse": 0.44597685119834246,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 1.3622385387763538,
+                  "rabi_std_mhz": 0.02958600771872136,
+                  "pi_half_period_ns": 367.04291191844464,
+                  "pi_half_period_std_ns": 7.971683457785292,
+                  "first_max_ns": 220.23794484440722,
+                  "first_max_contrast": 4.329648213373936,
+                  "envelope_ns": 223.2844835303393,
+                  "envelope_std_ns": 9.937500569144051,
+                  "offset": 3.0574813310718234,
+                  "amplitude": 3.599866408605929,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.3622385387763538,
+                      "frequency_std_mhz": 0.02958600771872136,
+                      "amplitude": 3.599866408605929,
+                      "amplitude_std": 0.17304736063522558,
+                      "phase_deg": -128.27066157715953,
+                      "decay_ns": 223.2844835303393,
+                      "decay_std_ns": 9.937500569144051
+                    }
+                  ]
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  3.0574813310718234,
+                  -2.229674831636233,
+                  2.8262321746412282
+                ],
+                "nonlinear": [
+                  1.6142526684499794,
+                  -1.669051384238493
+                ]
+              },
+              {
+                "kind": "stretched",
+                "model": "Oscylacja z rozciągniętą obwiednią",
+                "parameter_count": 6,
+                "r_squared": 0.8408202697892797,
+                "rmse": 0.2559741528285603,
+                "bic": -1490.9472939040668,
+                "delta_bic": 999.3130652349026,
+                "cv_rmse": 0.3200276578944263,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 1.2901267095861124,
+                  "rabi_std_mhz": 0.01245548529726257,
+                  "pi_half_period_ns": 387.5588314580401,
+                  "pi_half_period_std_ns": 3.741673814813518,
+                  "first_max_ns": 234.41435873890381,
+                  "first_max_contrast": 4.202732629385902,
+                  "envelope_ns": 81.59672245534324,
+                  "envelope_std_ns": 13.537611091752916,
+                  "offset": 3.0607439572555846,
+                  "amplitude": 5.889423273397116,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.2901267095861124,
+                      "frequency_std_mhz": 0.01245548529726257,
+                      "amplitude": 5.889423273397116,
+                      "amplitude_std": 0.4266693086645162,
+                      "phase_deg": -123.68361201275698,
+                      "decay_ns": 81.59672245534324,
+                      "decay_std_ns": 13.537611091752916
+                    }
+                  ],
+                  "envelope_exponent": 0.4536554911828793,
+                  "envelope_exponent_std": 0.02667851109034896
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  3.0607439572555846,
+                  -3.2663121084734037,
+                  4.900664414471943
+                ],
+                "nonlinear": [
+                  1.5288001508595432,
+                  -2.675708958394286,
+                  0.4536554911828793
+                ]
+              },
+              {
+                "kind": "drift",
+                "model": "Tłumiona oscylacja z trendem liniowym",
+                "parameter_count": 6,
+                "r_squared": 0.8790832001098352,
+                "rmse": 0.22309793714087853,
+                "bic": -1645.1837182156391,
+                "delta_bic": 1153.549489546475,
+                "cv_rmse": 0.25371395925305285,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 0.9569687389372359,
+                  "rabi_std_mhz": 0.04602853182020638,
+                  "pi_half_period_ns": 522.4831069772209,
+                  "pi_half_period_std_ns": 25.130528654184808,
+                  "first_max_ns": 208.8129903201573,
+                  "first_max_contrast": 4.25059177876043,
+                  "envelope_ns": 200.39663867338285,
+                  "envelope_std_ns": 7.041545221716198,
+                  "offset": 1.9021788653304872,
+                  "amplitude": 6.706674245563597,
+                  "components": [
+                    {
+                      "frequency_mhz": 0.9569687389372359,
+                      "frequency_std_mhz": 0.04602853182020638,
+                      "amplitude": 6.706674245563597,
+                      "amplitude_std": 0.5729107403018562,
+                      "phase_deg": -102.3711652875073,
+                      "decay_ns": 200.39663867338285,
+                      "decay_std_ns": 7.041545221716198
+                    }
+                  ],
+                  "slope_per_us": 1.4205104150330492
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  1.9021788653304872,
+                  -1.436863236552617,
+                  6.550946761770361,
+                  1.6833048418141634
+                ],
+                "nonlinear": [
+                  1.1340079556406246,
+                  -1.7771994575861036
+                ]
+              },
+              {
+                "kind": "two_shared",
+                "model": "Dwie oscylacje, wspólna obwiednia",
+                "parameter_count": 8,
+                "r_squared": 0.7920740513085311,
+                "rmse": 0.29255436212389735,
+                "bic": -1328.4177916116005,
+                "delta_bic": 836.7835629424363,
+                "cv_rmse": null,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 1.3504389854656138,
+                  "rabi_std_mhz": 0.024844509895265723,
+                  "pi_half_period_ns": 370.24997455002125,
+                  "pi_half_period_std_ns": 6.811621447123951,
+                  "first_max_ns": 263.15667130897566,
+                  "first_max_contrast": 4.273897362901833,
+                  "envelope_ns": 261.8102639943902,
+                  "envelope_std_ns": 12.533530731652101,
+                  "offset": 3.0590657489708577,
+                  "amplitude": 3.0841052142196235,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.3504389854656138,
+                      "frequency_std_mhz": 0.024844509895265723,
+                      "amplitude": 3.0841052142196235,
+                      "amplitude_std": 0.1523294579724017,
+                      "phase_deg": -128.2324493376386,
+                      "decay_ns": 261.8102639943902,
+                      "decay_std_ns": 12.533530731652101
+                    },
+                    {
+                      "frequency_mhz": 5.609534813133085,
+                      "frequency_std_mhz": 0.2817387003219941,
+                      "amplitude": 0.2537056912154658,
+                      "amplitude_std": 0.05702299532845912,
+                      "phase_deg": 146.618334666595,
+                      "decay_ns": 261.8102639943902,
+                      "decay_std_ns": 12.533530731652101
+                    }
+                  ]
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  3.0590657489708577,
+                  -1.9086088881835714,
+                  2.422584794041963,
+                  -0.2118503346365029,
+                  -0.13959231164186306
+                ],
+                "nonlinear": [
+                  1.6002701977767524,
+                  -1.5098779953829926,
+                  6.647298753562707
+                ]
+              },
+              {
+                "kind": "two_persistent",
+                "model": "Dwie oscylacje, jedna z rozpoznanym zanikiem",
+                "parameter_count": 8,
+                "r_squared": 0.7904109323380584,
+                "rmse": 0.29372204621467873,
+                "bic": -1323.9484209747966,
+                "delta_bic": 832.3141923056324,
+                "cv_rmse": 0.47889619733784927,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 1.3567147050868387,
+                  "rabi_std_mhz": 0.02741450411102083,
+                  "pi_half_period_ns": 368.5373189553486,
+                  "pi_half_period_std_ns": 7.446862488985349,
+                  "first_max_ns": 216.42107975486283,
+                  "first_max_contrast": 4.349476745369493,
+                  "envelope_ns": 243.94979505339322,
+                  "envelope_std_ns": 11.548597185162876,
+                  "offset": 3.0571773488578367,
+                  "amplitude": 3.3105831518152247,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.3567147050868387,
+                      "frequency_std_mhz": 0.02741450411102083,
+                      "amplitude": 3.3105831518152247,
+                      "amplitude_std": 0.16156881892504607,
+                      "phase_deg": -128.59319017643537,
+                      "decay_ns": 243.94979505339322,
+                      "decay_std_ns": 11.548597185162876
+                    },
+                    {
+                      "frequency_mhz": 3.3828432127229795,
+                      "frequency_std_mhz": 0.1443162872415753,
+                      "amplitude": 0.06446926953756134,
+                      "amplitude_std": 0.018773773103695098,
+                      "phase_deg": 166.99626008641255,
+                      "decay_ns": null,
+                      "decay_std_ns": null
+                    }
+                  ]
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  3.0571773488578367,
+                  -2.0650977578584953,
+                  2.5875339718679333,
+                  -0.06281597957333984,
+                  -0.014506530424208477
+                ],
+                "nonlinear": [
+                  1.607706925527904,
+                  -1.5805356074250034,
+                  4.008669207076731
+                ]
+              },
+              {
+                "kind": "two_decays",
+                "model": "Dwie oscylacje, osobne obwiednie",
+                "parameter_count": 9,
+                "r_squared": 0.7887738563521713,
+                "rmse": 0.29486692940489173,
+                "bic": -1313.2538185893593,
+                "delta_bic": 821.6195899201952,
+                "cv_rmse": 0.4459005901951882,
+                "components_resolved": false,
+                "parameters": {
+                  "rabi_mhz": 1.3622135485095594,
+                  "rabi_std_mhz": 0.029502034309031342,
+                  "pi_half_period_ns": 367.04964544440605,
+                  "pi_half_period_std_ns": 7.94934923739871,
+                  "first_max_ns": 220.2522643900279,
+                  "first_max_contrast": 4.374073791772324,
+                  "envelope_ns": 223.45294625961796,
+                  "envelope_std_ns": 9.926698621228,
+                  "offset": 3.0574871659759015,
+                  "amplitude": 3.5976192290957747,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.3622135485095594,
+                      "frequency_std_mhz": 0.029502034309031342,
+                      "amplitude": 3.5976192290957747,
+                      "amplitude_std": 0.17254949255160998,
+                      "phase_deg": -128.27930444544938,
+                      "decay_ns": 223.45294625961796,
+                      "decay_std_ns": 9.926698621228
+                    },
+                    {
+                      "frequency_mhz": 118.2735847486788,
+                      "frequency_std_mhz": 0.1891142212111178,
+                      "amplitude": 0.04484102287881413,
+                      "amplitude_std": 0.035877576103761306,
+                      "phase_deg": -99.3261213580285,
+                      "decay_ns": 23699.99999999999,
+                      "decay_std_ns": 663093.0163706483
+                    }
+                  ]
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  3.0574871659759015,
+                  -2.2287090158703866,
+                  2.824131767488502,
+                  -0.007266654362914257,
+                  0.044248311461436256
+                ],
+                "nonlinear": [
+                  1.6142230549838281,
+                  -1.6682971929573056,
+                  140.15419792718438,
+                  2.9957322735539904
+                ]
+              }
+            ]
+          }
+        },
+        "r_squared": 0.8790832001098352,
+        "delta_bic": 1153.549489546475,
+        "field": null,
+        "identifiable": true
+      },
+      "calibrated_pi_ns": 210
+    },
+    {
+      "name": "I_0.264A/pulsed_odmr/attempt-1",
+      "mode": "PULSED_ODMR",
+      "current_a": 0.264,
+      "config": {
+        "mode": "PULSED_ODMR",
+        "start": 2840000000.0,
+        "stop": 2900000000.0,
+        "points": 709,
+        "frequency_hz": 2870074157.571416,
+        "power_dbm": -10.0,
+        "pi_ns": 210,
+        "pi2_ns": 105,
+        "initialization_ns": 3000000,
+        "readout_ns": 3000000,
+        "guard_ns": 500,
+        "trigger_lead_ns": 3400,
+        "trigger_ns": 300,
+        "average_count": 512,
+        "waveform_points": 1000,
+        "capture_ns": 20000,
+        "baseline_start_ns": 3000,
+        "baseline_stop_ns": 3300,
+        "signal_start_ns": 700,
+        "signal_stop_ns": 4500,
+        "reference_start_ns": -1400,
+        "reference_stop_ns": -600,
+        "settling_s": 0.02,
+        "timings_verified": true,
+        "dark_ns": 3000,
+        "mw_delay_ns": 1890,
+        "reference_origin": "laser_off",
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "axis_spacing": "linear"
+      },
+      "state": "COMPLETED",
+      "points": 709,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.264A\\pulsed_odmr\\attempt-1\\HW_PULSED_ODMR_20261223T065540Z_b01266db.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.5,
+        "current_limit_a": 0.264,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T07:45:17.702624+00:00",
+        "monitoring": {
+          "readbacks": 118212,
+          "max_abs_current_a": 0.5207,
+          "max_voltage_v": 0.216,
+          "max_active_setpoint_a": 0.264
+        }
+      },
+      "measured_current_a": 0.2640010578279267,
+      "current_sd_a": 4.7418650241953305e-05,
+      "max_resistance_ohm": 0.8033345964380446,
+      "fit": {
+        "model": "Lorentz × 1",
+        "parameters": {
+          "center_mhz": 2870.5904629624906,
+          "center_std_mhz": 0.052548108554334415,
+          "fwhm_mhz": 11.683950337750712,
+          "fwhm_std_mhz": 0.2035904673531124,
+          "height": 5.289707633174386,
+          "height_std": 0.04704144048939901,
+          "measured_max": 4.831306092107177,
+          "measured_min": -0.46093806619148475,
+          "lines": 1
+        },
+        "r_squared": 0.952606566104807,
+        "delta_bic": 2135.6781318676767,
+        "field": {
+          "lines": [
+            {
+              "frequency_mhz": 2870.5904629624906,
+              "fwhm_mhz": 11.683950337750712,
+              "amplitude": 5.289707633174386,
+              "center_std_mhz": 0.052548108554334415,
+              "fwhm_std_mhz": 0.2035904673531124,
+              "amplitude_std": 0.04704144048939901
+            }
+          ],
+          "pairs": [],
+          "strain_mhz": 0.0,
+          "estimate": null,
+          "resolution_scale_mt": 0.2084562209343944
+        },
+        "identifiable": true
+      }
+    },
+    {
+      "name": "I_0.264A/t1/attempt-1",
+      "mode": "T1",
+      "current_a": 0.264,
+      "config": {
+        "mode": "T1",
+        "start": 20000,
+        "stop": 25000000.0,
+        "points": 241,
+        "frequency_hz": 2870074157.571416,
+        "power_dbm": -10.0,
+        "pi_ns": 210,
+        "pi2_ns": 105,
+        "initialization_ns": 2000000,
+        "readout_ns": 2000000,
+        "guard_ns": 500,
+        "trigger_lead_ns": 500,
+        "trigger_ns": 300,
+        "average_count": 512,
+        "waveform_points": 1000,
+        "capture_ns": 20000,
+        "baseline_start_ns": 0,
+        "baseline_stop_ns": 200,
+        "signal_start_ns": 700,
+        "signal_stop_ns": 4500,
+        "reference_start_ns": 5000,
+        "reference_stop_ns": 10000,
+        "settling_s": 0.02,
+        "timings_verified": true,
+        "dark_ns": null,
+        "mw_delay_ns": 1000,
+        "reference_origin": "readout",
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "axis_spacing": "log"
+      },
+      "state": "COMPLETED",
+      "points": 241,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.264A\\t1\\attempt-1\\HW_T1_20261223T074519Z_4b8cf55c.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.5,
+        "current_limit_a": 0.264,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T08:23:10.375902+00:00",
+        "monitoring": {
+          "readbacks": 123817,
+          "max_abs_current_a": 0.5207,
+          "max_voltage_v": 0.216,
+          "max_active_setpoint_a": 0.264
+        }
+      },
+      "measured_current_a": 0.26401390041493783,
+      "current_sd_a": 4.813680409563195e-05,
+      "max_resistance_ohm": 0.803030303030303,
+      "fit": {
+        "model": "Zanik wykładniczy + offset",
+        "parameters": {
+          "decay_s": 0.006101146979211921,
+          "decay_std_s": 0.0003092237058615296,
+          "offset": 0.00046707779367556005,
+          "amplitude": 0.04960105433872411,
+          "range_in_tau": 4.09759018839917,
+          "first_in_tau": 0.0032780721507193362
+        },
+        "r_squared": 0.9562475164162998,
+        "delta_bic": 743.1692690721334,
+        "field": null,
+        "identifiable": true
+      }
+    },
+    {
+      "name": "I_0.264A/t2/attempt-1",
+      "mode": "T2",
+      "current_a": 0.264,
+      "config": {
+        "mode": "T2",
+        "start": 2200,
+        "stop": 250000.0,
+        "points": 401,
+        "frequency_hz": 2870074157.571416,
+        "power_dbm": -10.0,
+        "pi_ns": 210,
+        "pi2_ns": 105,
+        "initialization_ns": 2000000,
+        "readout_ns": 2000000,
+        "guard_ns": 500,
+        "trigger_lead_ns": 500,
+        "trigger_ns": 300,
+        "average_count": 1024,
+        "waveform_points": 1000,
+        "capture_ns": 20000,
+        "baseline_start_ns": 0,
+        "baseline_stop_ns": 200,
+        "signal_start_ns": 700,
+        "signal_stop_ns": 4500,
+        "reference_start_ns": 5000,
+        "reference_stop_ns": 10000,
+        "settling_s": 0.02,
+        "timings_verified": true,
+        "dark_ns": null,
+        "mw_delay_ns": 1000,
+        "reference_origin": "readout",
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "axis_spacing": "log"
+      },
+      "state": "COMPLETED",
+      "points": 401,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.264A\\t2\\attempt-1\\HW_T2_20261223T082310Z_585d0d5f.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.5,
+        "current_limit_a": 0.264,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T09:33:06.877086+00:00",
+        "monitoring": {
+          "readbacks": 134281,
+          "max_abs_current_a": 0.5207,
+          "max_voltage_v": 0.216,
+          "max_active_setpoint_a": 0.264
+        }
+      },
+      "measured_current_a": 0.26400224438902753,
+      "current_sd_a": 7.716905123504463e-05,
+      "max_resistance_ohm": 0.803030303030303,
+      "fit": {
+        "model": "Zanik wykładniczy + offset",
+        "parameters": {
+          "decay_s": 5.686909251380658e-05,
+          "decay_std_s": 3.0238646012580674e-06,
+          "offset": 0.0030028519769744817,
+          "amplitude": -0.031116483006244974,
+          "range_in_tau": 4.396061005181425,
+          "first_in_tau": 0.03868533684559654,
+          "stretched": {
+            "decay_s": 5.131357624496517e-05,
+            "decay_std_s": 1.3219582041957934e-06,
+            "exponent": 1.8477819187595885,
+            "exponent_std": 0.10664204286037297,
+            "bic_improvement": 89.41171014182282
+          }
+        },
+        "r_squared": 0.9081264744296249,
+        "delta_bic": 945.3363674317841,
+        "field": null,
+        "identifiable": true
+      }
+    },
+    {
+      "name": "I_0.428A/cw/attempt-1",
+      "mode": "CW",
+      "current_a": 0.428,
+      "config": {
+        "start_hz": 2837811765.715342,
+        "stop_hz": 2902188234.284658,
+        "points": 431,
+        "power_dbm": -10.0,
+        "averages": 1,
+        "settling_s": 0.02,
+        "waveform_points": 1000,
+        "reference": true,
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "scope_average_count": 256
+      },
+      "state": "COMPLETED",
+      "points": 431,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.428A\\cw\\attempt-1\\HW_CW_20261223T093307Z_d12ef939.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.583,
+        "current_limit_a": 0.428,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T11:15:08.015644+00:00",
+        "monitoring": {
+          "readbacks": 149284,
+          "max_abs_current_a": 0.5207,
+          "max_voltage_v": 0.348,
+          "max_active_setpoint_a": 0.428
+        }
+      },
+      "measured_current_a": 0.4280104408352668,
+      "current_sd_a": 5.391873754303562e-05,
+      "max_resistance_ohm": 0.8037383177570093,
+      "calibration": {
+        "lines": [
+          {
+            "frequency_mhz": 2869.9233505053103,
+            "fwhm_mhz": 17.773216857836797,
+            "amplitude": 5.496345124673286,
+            "center_std_mhz": 0.09726886527857552,
+            "fwhm_std_mhz": 0.4245464945849227,
+            "amplitude_std": 0.06125363984494862
+          }
+        ],
+        "pairs": [],
+        "field": null,
+        "frequency_mhz": 2869.9233505053103,
+        "branch": "dominująca linia",
+        "r_squared": 0.9498283823876933,
+        "sample_step_mhz": 0.14971271760305171,
+        "reference_mhz": 2869.9566297206443
+      }
+    },
+    {
+      "name": "I_0.428A/rabi-calibration-1/attempt-1",
+      "mode": "RABI",
+      "current_a": 0.428,
+      "config": {
+        "mode": "RABI",
+        "start": 15,
+        "stop": 1200,
+        "points": 561,
+        "frequency_hz": 2869923350.50531,
+        "power_dbm": -10.0,
+        "pi_ns": 160,
+        "pi2_ns": 80,
+        "initialization_ns": 3000000,
+        "readout_ns": 3000000,
+        "guard_ns": 500,
+        "trigger_lead_ns": 5400,
+        "trigger_ns": 300,
+        "average_count": 512,
+        "waveform_points": 1000,
+        "capture_ns": 20000,
+        "baseline_start_ns": 5000,
+        "baseline_stop_ns": 5300,
+        "signal_start_ns": 700,
+        "signal_stop_ns": 4500,
+        "reference_start_ns": -1400,
+        "reference_stop_ns": -600,
+        "settling_s": 0.02,
+        "timings_verified": true,
+        "dark_ns": 5000,
+        "mw_delay_ns": 1000,
+        "reference_origin": "laser_off",
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "axis_spacing": "linear"
+      },
+      "state": "COMPLETED",
+      "points": 561,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.428A\\rabi-calibration-1\\attempt-1\\HW_RABI_20261223T111508Z_dc00e0a6.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.583,
+        "current_limit_a": 0.428,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T11:54:24.741893+00:00",
+        "monitoring": {
+          "readbacks": 155802,
+          "max_abs_current_a": 0.5207,
+          "max_voltage_v": 0.348,
+          "max_active_setpoint_a": 0.428
+        }
+      },
+      "measured_current_a": 0.428007486631016,
+      "current_sd_a": 6.0722861131956086e-05,
+      "max_resistance_ohm": 0.8039261509698526,
+      "fit": {
+        "model": "Tłumiona oscylacja z trendem liniowym",
+        "parameters": {
+          "rabi_mhz": 1.109310625407469,
+          "rabi_std_mhz": 0.05545689227246243,
+          "pi_half_period_ns": 450.7303802452459,
+          "pi_half_period_std_ns": 22.53300885133515,
+          "first_max_ns": 186.6757405677489,
+          "first_max_contrast": 3.320999459599672,
+          "envelope_ns": 173.8138398949084,
+          "envelope_std_ns": 7.729553189893575,
+          "offset": 1.7953257411514647,
+          "amplitude": 4.66785562285793,
+          "components": [
+            {
+              "frequency_mhz": 1.109310625407469,
+              "frequency_std_mhz": 0.05545689227246243,
+              "amplitude": 4.66785562285793,
+              "amplitude_std": 0.42354962305017774,
+              "phase_deg": -105.28522718321753,
+              "decay_ns": 173.8138398949084,
+              "decay_std_ns": 7.729553189893575
+            }
+          ],
+          "slope_per_us": 0.7705952113118704,
+          "measured_max": 3.767447113012274,
+          "comparison": {
+            "selected": "drift",
+            "models": [
+              {
+                "kind": "single",
+                "model": "Jedna tłumiona oscylacja",
+                "parameter_count": 5,
+                "r_squared": 0.7346079262428447,
+                "rmse": 0.2398291752841462,
+                "bic": -1570.3748363937757,
+                "delta_bic": 718.8739961691072,
+                "cv_rmse": 0.35070049508350504,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 1.484675105932785,
+                  "rabi_std_mhz": 0.04242636090076437,
+                  "pi_half_period_ns": 336.7740174277808,
+                  "pi_half_period_std_ns": 9.623718986258934,
+                  "first_max_ns": 191.90413367883255,
+                  "first_max_contrast": 3.363971891202169,
+                  "envelope_ns": 181.92694148135584,
+                  "envelope_std_ns": 9.397490141919244,
+                  "offset": 2.4079978770422215,
+                  "amplitude": 2.934044337518127,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.484675105932785,
+                      "frequency_std_mhz": 0.04242636090076437,
+                      "amplitude": 2.934044337518127,
+                      "amplitude_std": 0.1748829392509331,
+                      "phase_deg": -125.0605212432403,
+                      "decay_ns": 181.92694148135584,
+                      "decay_std_ns": 9.397490141919244
+                    }
+                  ]
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  2.4079978770422215,
+                  -1.6854364852112653,
+                  2.401649439206497
+                ],
+                "nonlinear": [
+                  1.7593400005303503,
+                  -1.8738928675152966
+                ]
+              },
+              {
+                "kind": "stretched",
+                "model": "Oscylacja z rozciągniętą obwiednią",
+                "parameter_count": 6,
+                "r_squared": 0.7637072364110986,
+                "rmse": 0.22629932098355546,
+                "bic": -1629.197802105697,
+                "delta_bic": 777.6969618810285,
+                "cv_rmse": 0.287124236976508,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 1.3456359312409432,
+                  "rabi_std_mhz": 0.018183883159043124,
+                  "pi_half_period_ns": 371.5715286666735,
+                  "pi_half_period_std_ns": 5.021130237114653,
+                  "first_max_ns": 207.0912655487193,
+                  "first_max_contrast": 3.2577455038992573,
+                  "envelope_ns": 67.36931701585854,
+                  "envelope_std_ns": 13.172411940615087,
+                  "offset": 2.4037010839767867,
+                  "amplitude": 4.914357762615758,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.3456359312409432,
+                      "frequency_std_mhz": 0.018183883159043124,
+                      "amplitude": 4.914357762615758,
+                      "amplitude_std": 0.4507719807655586,
+                      "phase_deg": -118.77401838623697,
+                      "decay_ns": 67.36931701585854,
+                      "decay_std_ns": 13.172411940615087
+                    }
+                  ],
+                  "envelope_exponent": 0.47539345272517586,
+                  "envelope_exponent_std": 0.033102348030346514
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  2.4037010839767867,
+                  -2.3655568259014332,
+                  4.307557674879455
+                ],
+                "nonlinear": [
+                  1.5945785785205178,
+                  -2.867308376456296,
+                  0.47539345272517586
+                ]
+              },
+              {
+                "kind": "drift",
+                "model": "Tłumiona oscylacja z trendem liniowym",
+                "parameter_count": 6,
+                "r_squared": 0.8080308245598187,
+                "rmse": 0.20397351958278928,
+                "bic": -1745.7381162397073,
+                "delta_bic": 894.2372760150388,
+                "cv_rmse": 0.22448510350507497,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 1.109310625407469,
+                  "rabi_std_mhz": 0.05545689227246243,
+                  "pi_half_period_ns": 450.7303802452459,
+                  "pi_half_period_std_ns": 22.53300885133515,
+                  "first_max_ns": 186.6757405677489,
+                  "first_max_contrast": 3.320999459599672,
+                  "envelope_ns": 173.8138398949084,
+                  "envelope_std_ns": 7.729553189893575,
+                  "offset": 1.7953257411514647,
+                  "amplitude": 4.66785562285793,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.109310625407469,
+                      "frequency_std_mhz": 0.05545689227246243,
+                      "amplitude": 4.66785562285793,
+                      "amplitude_std": 0.42354962305017774,
+                      "phase_deg": -105.28522718321753,
+                      "decay_ns": 173.8138398949084,
+                      "decay_std_ns": 7.729553189893575
+                    }
+                  ],
+                  "slope_per_us": 0.7705952113118704
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  1.7953257411514647,
+                  -1.2305603821456388,
+                  4.5027321996472285,
+                  0.9131553254045665
+                ],
+                "nonlinear": [
+                  1.3145330911078508,
+                  -1.9195132127523573
+                ]
+              },
+              {
+                "kind": "two_shared",
+                "model": "Dwie oscylacje, wspólna obwiednia",
+                "parameter_count": 8,
+                "r_squared": 0.736380350463423,
+                "rmse": 0.2390269826322895,
+                "bic": -1555.1448860522667,
+                "delta_bic": 703.6440458275981,
+                "cv_rmse": 0.34998309379723325,
+                "components_resolved": false,
+                "parameters": {
+                  "rabi_mhz": 1.484375691565324,
+                  "rabi_std_mhz": 0.04171093598662093,
+                  "pi_half_period_ns": 336.84194832962623,
+                  "pi_half_period_std_ns": 9.465253994808771,
+                  "first_max_ns": 169.31404691404882,
+                  "first_max_contrast": 3.3633346655809455,
+                  "envelope_ns": 184.40786351086805,
+                  "envelope_std_ns": 9.774338404194184,
+                  "offset": 2.408208571835937,
+                  "amplitude": 2.8905619247848406,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.484375691565324,
+                      "frequency_std_mhz": 0.04171093598662093,
+                      "amplitude": 2.8905619247848406,
+                      "amplitude_std": 0.1770223190316814,
+                      "phase_deg": -125.10360673980027,
+                      "decay_ns": 184.40786351086805,
+                      "decay_std_ns": 9.774338404194184
+                    },
+                    {
+                      "frequency_mhz": 17.003001031447372,
+                      "frequency_std_mhz": 0.943579573871044,
+                      "amplitude": 0.09865981710082934,
+                      "amplitude_std": 0.05083414534852299,
+                      "phase_deg": 172.16032902319512,
+                      "decay_ns": 184.40786351086805,
+                      "decay_std_ns": 9.774338404194184
+                    }
+                  ]
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  2.408208571835937,
+                  -1.6622371548328925,
+                  2.3648077896752824,
+                  -0.09773770643974403,
+                  -0.013457349303169502
+                ],
+                "nonlinear": [
+                  1.7589851945049089,
+                  -1.8603480995876929,
+                  20.148556222265135
+                ]
+              },
+              {
+                "kind": "two_persistent",
+                "model": "Dwie oscylacje, jedna z rozpoznanym zanikiem",
+                "parameter_count": 8,
+                "r_squared": 0.7383001962933307,
+                "rmse": 0.23815501898307628,
+                "bic": -1559.2453940346888,
+                "delta_bic": 707.7445538100203,
+                "cv_rmse": 0.35030209402149126,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 1.4848520772115785,
+                  "rabi_std_mhz": 0.04232421987823059,
+                  "pi_half_period_ns": 336.7338792015943,
+                  "pi_half_period_std_ns": 9.598261646737104,
+                  "first_max_ns": 192.06577654519563,
+                  "first_max_contrast": 3.404390463114035,
+                  "envelope_ns": 181.63177227889096,
+                  "envelope_std_ns": 9.335443305390822,
+                  "offset": 2.4079202448053647,
+                  "amplitude": 2.93971386346347,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.4848520772115785,
+                      "frequency_std_mhz": 0.04232421987823059,
+                      "amplitude": 2.93971386346347,
+                      "amplitude_std": 0.1745427250170715,
+                      "phase_deg": -125.07100241834974,
+                      "decay_ns": 181.63177227889096,
+                      "decay_std_ns": 9.335443305390822
+                    },
+                    {
+                      "frequency_mhz": 103.530905811082,
+                      "frequency_std_mhz": 0.16510073682968834,
+                      "amplitude": 0.04015636211384335,
+                      "amplitude_std": 0.014376495382171705,
+                      "phase_deg": -119.49834141980742,
+                      "decay_ns": null,
+                      "decay_std_ns": null
+                    }
+                  ]
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  2.4079202448053647,
+                  -1.6891334523852795,
+                  2.405981250773228,
+                  -0.019772927053798094,
+                  0.03495089088912174
+                ],
+                "nonlinear": [
+                  1.7595497114957206,
+                  -1.8755166452224346,
+                  122.68412338613217
+                ]
+              },
+              {
+                "kind": "two_decays",
+                "model": "Dwie oscylacje, osobne obwiednie",
+                "parameter_count": 9,
+                "r_squared": 0.7383159460712596,
+                "rmse": 0.23814785247961542,
+                "bic": -1552.9494365908856,
+                "delta_bic": 701.4485963662171,
+                "cv_rmse": 0.35052072397900774,
+                "components_resolved": false,
+                "parameters": {
+                  "rabi_mhz": 1.4848860030204944,
+                  "rabi_std_mhz": 0.04237005506207,
+                  "pi_half_period_ns": 336.72618570241787,
+                  "pi_half_period_std_ns": 9.60821706180184,
+                  "first_max_ns": 192.06732198606812,
+                  "first_max_contrast": 3.4073157256134103,
+                  "envelope_ns": 181.60282547158002,
+                  "envelope_std_ns": 9.342963806922235,
+                  "offset": 2.4079283903437614,
+                  "amplitude": 2.94020396796878,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.4848860030204944,
+                      "frequency_std_mhz": 0.04237005506207,
+                      "amplitude": 2.94020396796878,
+                      "amplitude_std": 0.17476405530178987,
+                      "phase_deg": -125.07314609333163,
+                      "decay_ns": 181.60282547158002,
+                      "decay_std_ns": 9.342963806922235
+                    },
+                    {
+                      "frequency_mhz": 103.53161748587658,
+                      "frequency_std_mhz": 0.16559400078239386,
+                      "amplitude": 0.04438969856564972,
+                      "amplitude_std": 0.030202078802509327,
+                      "phase_deg": -119.61434548135006,
+                      "decay_ns": 5833.361738436935,
+                      "decay_std_ns": 35665.08755338048
+                    }
+                  ]
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  2.4079283903437614,
+                  -1.689505093733552,
+                  2.406319162436218,
+                  -0.02193559354152351,
+                  0.03859112689116913
+                ],
+                "nonlinear": [
+                  1.759589913579286,
+                  -1.8756760287588679,
+                  122.68496672076375,
+                  1.5938506871087403
+                ]
+              }
+            ]
+          }
+        },
+        "r_squared": 0.8080308245598187,
+        "delta_bic": 894.2372760150388,
+        "field": null,
+        "identifiable": true
+      },
+      "calibrated_pi_ns": 185
+    },
+    {
+      "name": "I_0.428A/pulsed_odmr/attempt-1",
+      "mode": "PULSED_ODMR",
+      "current_a": 0.428,
+      "config": {
+        "mode": "PULSED_ODMR",
+        "start": 2837811765.715342,
+        "stop": 2902188234.284658,
+        "points": 709,
+        "frequency_hz": 2869923350.50531,
+        "power_dbm": -10.0,
+        "pi_ns": 185,
+        "pi2_ns": 92,
+        "initialization_ns": 3000000,
+        "readout_ns": 3000000,
+        "guard_ns": 500,
+        "trigger_lead_ns": 3400,
+        "trigger_ns": 300,
+        "average_count": 512,
+        "waveform_points": 1000,
+        "capture_ns": 20000,
+        "baseline_start_ns": 3000,
+        "baseline_stop_ns": 3300,
+        "signal_start_ns": 700,
+        "signal_stop_ns": 4500,
+        "reference_start_ns": -1400,
+        "reference_stop_ns": -600,
+        "settling_s": 0.02,
+        "timings_verified": true,
+        "dark_ns": 3000,
+        "mw_delay_ns": 1915,
+        "reference_origin": "laser_off",
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "axis_spacing": "linear"
+      },
+      "state": "COMPLETED",
+      "points": 709,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.428A\\pulsed_odmr\\attempt-1\\HW_PULSED_ODMR_20261223T115427Z_45b94a3c.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.583,
+        "current_limit_a": 0.428,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T12:44:06.829870+00:00",
+        "monitoring": {
+          "readbacks": 164041,
+          "max_abs_current_a": 0.5207,
+          "max_voltage_v": 0.348,
+          "max_active_setpoint_a": 0.428
+        }
+      },
+      "measured_current_a": 0.4280080394922426,
+      "current_sd_a": 5.9785404842501995e-05,
+      "max_resistance_ohm": 0.8043020808978255,
+      "fit": {
+        "model": "Lorentz × 2",
+        "parameters": {
+          "center_mhz": 2866.8863980729684,
+          "center_std_mhz": 0.08366002523834652,
+          "fwhm_mhz": 8.263875405255256,
+          "fwhm_std_mhz": 0.2524384454475178,
+          "height": 3.1803891103006574,
+          "height_std": 0.0583085471061873,
+          "measured_max": 4.037547662019826,
+          "measured_min": -0.5842232116466367,
+          "lines": 2
+        },
+        "r_squared": 0.9753299923376251,
+        "delta_bic": 2578.889441147139,
+        "field": {
+          "lines": [
+            {
+              "frequency_mhz": 2866.8863980729684,
+              "fwhm_mhz": 8.263875405255256,
+              "amplitude": 3.1803891103006574,
+              "center_std_mhz": 0.08366002523834652,
+              "fwhm_std_mhz": 0.2524384454475178,
+              "amplitude_std": 0.0583085471061873
+            },
+            {
+              "frequency_mhz": 2874.354119685494,
+              "fwhm_mhz": 8.233159658098106,
+              "amplitude": 3.125928008262225,
+              "center_std_mhz": 0.08466345388965701,
+              "fwhm_std_mhz": 0.25807895311432083,
+              "amplitude_std": 0.05844838331854246
+            }
+          ],
+          "pairs": [],
+          "strain_mhz": 0.0,
+          "estimate": null,
+          "resolution_scale_mt": 0.1474378260310055
+        },
+        "identifiable": true
+      }
+    },
+    {
+      "name": "I_0.428A/t1/attempt-1",
+      "mode": "T1",
+      "current_a": 0.428,
+      "config": {
+        "mode": "T1",
+        "start": 20000,
+        "stop": 25000000.0,
+        "points": 241,
+        "frequency_hz": 2869923350.50531,
+        "power_dbm": -10.0,
+        "pi_ns": 185,
+        "pi2_ns": 92,
+        "initialization_ns": 2000000,
+        "readout_ns": 2000000,
+        "guard_ns": 500,
+        "trigger_lead_ns": 500,
+        "trigger_ns": 300,
+        "average_count": 512,
+        "waveform_points": 1000,
+        "capture_ns": 20000,
+        "baseline_start_ns": 0,
+        "baseline_stop_ns": 200,
+        "signal_start_ns": 700,
+        "signal_stop_ns": 4500,
+        "reference_start_ns": 5000,
+        "reference_stop_ns": 10000,
+        "settling_s": 0.02,
+        "timings_verified": true,
+        "dark_ns": null,
+        "mw_delay_ns": 1000,
+        "reference_origin": "readout",
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "axis_spacing": "log"
+      },
+      "state": "COMPLETED",
+      "points": 241,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.428A\\t1\\attempt-1\\HW_T1_20261223T124408Z_1db407a0.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.583,
+        "current_limit_a": 0.428,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T13:21:56.771134+00:00",
+        "monitoring": {
+          "readbacks": 169647,
+          "max_abs_current_a": 0.5207,
+          "max_voltage_v": 0.348,
+          "max_active_setpoint_a": 0.428
+        }
+      },
+      "measured_current_a": 0.42801244813278005,
+      "current_sd_a": 3.932287888198338e-05,
+      "max_resistance_ohm": 0.8039261509698526,
+      "fit": {
+        "model": "Zanik wykładniczy + offset",
+        "parameters": {
+          "decay_s": 0.00681496131288981,
+          "decay_std_s": 0.0005145005120031657,
+          "offset": -0.0011295296443510606,
+          "amplitude": 0.03984093432188939,
+          "range_in_tau": 3.66839940128714,
+          "first_in_tau": 0.002934719521029712
+        },
+        "r_squared": 0.9142210092823368,
+        "delta_bic": 580.921867115561,
+        "field": null,
+        "identifiable": true
+      }
+    },
+    {
+      "name": "I_0.428A/t2/attempt-1",
+      "mode": "T2",
+      "current_a": 0.428,
+      "config": {
+        "mode": "T2",
+        "start": 2200,
+        "stop": 250000.0,
+        "points": 401,
+        "frequency_hz": 2869923350.50531,
+        "power_dbm": -10.0,
+        "pi_ns": 185,
+        "pi2_ns": 92,
+        "initialization_ns": 2000000,
+        "readout_ns": 2000000,
+        "guard_ns": 500,
+        "trigger_lead_ns": 500,
+        "trigger_ns": 300,
+        "average_count": 1024,
+        "waveform_points": 1000,
+        "capture_ns": 20000,
+        "baseline_start_ns": 0,
+        "baseline_stop_ns": 200,
+        "signal_start_ns": 700,
+        "signal_stop_ns": 4500,
+        "reference_start_ns": 5000,
+        "reference_stop_ns": 10000,
+        "settling_s": 0.02,
+        "timings_verified": true,
+        "dark_ns": null,
+        "mw_delay_ns": 1000,
+        "reference_origin": "readout",
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "axis_spacing": "log"
+      },
+      "state": "COMPLETED",
+      "points": 401,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.428A\\t2\\attempt-1\\HW_T2_20261223T132157Z_d472cfe2.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.583,
+        "current_limit_a": 0.428,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T14:31:43.158302+00:00",
+        "monitoring": {
+          "readbacks": 180079,
+          "max_abs_current_a": 0.5207,
+          "max_voltage_v": 0.348,
+          "max_active_setpoint_a": 0.428
+        }
+      },
+      "measured_current_a": 0.42802331670822935,
+      "current_sd_a": 7.922613202188294e-05,
+      "max_resistance_ohm": 0.8041140719962598,
+      "fit": {
+        "model": "Zanik wykładniczy + offset",
+        "parameters": {
+          "decay_s": 3.870697392635596e-05,
+          "decay_std_s": 2.050577623613895e-06,
+          "offset": 0.0012917505599142984,
+          "amplitude": -0.023160411737344535,
+          "range_in_tau": 6.458784416359981,
+          "first_in_tau": 0.056837302863967834,
+          "stretched": {
+            "decay_s": 3.857249785574698e-05,
+            "decay_std_s": 1.1613451921666457e-06,
+            "exponent": 1.7861941156820673,
+            "exponent_std": 0.12549336226963176,
+            "bic_improvement": 48.84639576952975
+          }
+        },
+        "r_squared": 0.8908110402410425,
+        "delta_bic": 876.0968812236146,
+        "field": null,
+        "identifiable": true
+      }
+    },
+    {
+      "name": "I_0.696A/cw/attempt-1",
+      "mode": "CW",
+      "current_a": 0.696,
+      "config": {
+        "start_hz": 2827049039.5744815,
+        "stop_hz": 2912950960.4255185,
+        "points": 574,
+        "power_dbm": -10.0,
+        "averages": 1,
+        "settling_s": 0.02,
+        "waveform_points": 1000,
+        "reference": true,
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "scope_average_count": 256
+      },
+      "state": "COMPLETED",
+      "points": 574,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.696A\\cw\\attempt-1\\HW_CW_20261223T143144Z_67ab5643.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.854,
+        "current_limit_a": 0.696,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T16:47:27.260643+00:00",
+        "monitoring": {
+          "readbacks": 200028,
+          "max_abs_current_a": 0.7003,
+          "max_voltage_v": 0.563,
+          "max_active_setpoint_a": 0.696
+        }
+      },
+      "measured_current_a": 0.6960118466898954,
+      "current_sd_a": 8.060574793738103e-05,
+      "max_resistance_ohm": 0.8089080459770115,
+      "calibration": {
+        "lines": [
+          {
+            "frequency_mhz": 2869.94951660189,
+            "fwhm_mhz": 25.26670702264675,
+            "amplitude": 4.343385627625389,
+            "center_std_mhz": 0.1438236164945454,
+            "fwhm_std_mhz": 0.6439390943135884,
+            "amplitude_std": 0.05116751018158264
+          }
+        ],
+        "pairs": [],
+        "field": null,
+        "frequency_mhz": 2869.94951660189,
+        "branch": "dominująca linia",
+        "r_squared": 0.9270035747922171,
+        "sample_step_mhz": 0.14991609223579871,
+        "reference_mhz": 2869.9566297206443
+      }
+    },
+    {
+      "name": "I_0.696A/rabi-calibration-1/attempt-1",
+      "mode": "RABI",
+      "current_a": 0.696,
+      "config": {
+        "mode": "RABI",
+        "start": 15,
+        "stop": 1200,
+        "points": 561,
+        "frequency_hz": 2869949516.60189,
+        "power_dbm": -10.0,
+        "pi_ns": 160,
+        "pi2_ns": 80,
+        "initialization_ns": 3000000,
+        "readout_ns": 3000000,
+        "guard_ns": 500,
+        "trigger_lead_ns": 5400,
+        "trigger_ns": 300,
+        "average_count": 512,
+        "waveform_points": 1000,
+        "capture_ns": 20000,
+        "baseline_start_ns": 5000,
+        "baseline_stop_ns": 5300,
+        "signal_start_ns": 700,
+        "signal_stop_ns": 4500,
+        "reference_start_ns": -1400,
+        "reference_stop_ns": -600,
+        "settling_s": 0.02,
+        "timings_verified": true,
+        "dark_ns": 5000,
+        "mw_delay_ns": 1000,
+        "reference_origin": "laser_off",
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "axis_spacing": "linear"
+      },
+      "state": "COMPLETED",
+      "points": 561,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.696A\\rabi-calibration-1\\attempt-1\\HW_RABI_20261223T164728Z_917e7c9f.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.854,
+        "current_limit_a": 0.696,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T17:26:44.618346+00:00",
+        "monitoring": {
+          "readbacks": 206553,
+          "max_abs_current_a": 0.7003,
+          "max_voltage_v": 0.563,
+          "max_active_setpoint_a": 0.696
+        }
+      },
+      "measured_current_a": 0.6960114081996435,
+      "current_sd_a": 8.291682925968837e-05,
+      "max_resistance_ohm": 0.8087918402528371,
+      "fit": {
+        "model": "Jedna tłumiona oscylacja",
+        "parameters": {
+          "rabi_mhz": 1.6683687316674398,
+          "rabi_std_mhz": 0.04065586421779497,
+          "pi_half_period_ns": 299.69394085939166,
+          "pi_half_period_std_ns": 7.303131457215559,
+          "first_max_ns": 189.35441642328271,
+          "first_max_contrast": 2.8151756532333416,
+          "envelope_ns": 195.77852163122603,
+          "envelope_std_ns": 10.549355780064415,
+          "offset": 1.988448309761722,
+          "amplitude": 2.2407386842213906,
+          "components": [
+            {
+              "frequency_mhz": 1.6683687316674398,
+              "frequency_std_mhz": 0.04065586421779497,
+              "amplitude": 2.2407386842213906,
+              "amplitude_std": 0.12497471972090388,
+              "phase_deg": -130.6977253701777,
+              "decay_ns": 195.77852163122603,
+              "decay_std_ns": 10.549355780064415
+            }
+          ],
+          "measured_max": 3.2354648607855947,
+          "comparison": {
+            "selected": "single",
+            "models": [
+              {
+                "kind": "single",
+                "model": "Jedna tłumiona oscylacja",
+                "parameter_count": 5,
+                "r_squared": 0.7162251096467889,
+                "rmse": 0.21670010313137253,
+                "bic": -1684.1596791263003,
+                "delta_bic": 681.3021274198496,
+                "cv_rmse": 0.22664071234575675,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 1.6683687316674398,
+                  "rabi_std_mhz": 0.04065586421779497,
+                  "pi_half_period_ns": 299.69394085939166,
+                  "pi_half_period_std_ns": 7.303131457215559,
+                  "first_max_ns": 189.35441642328271,
+                  "first_max_contrast": 2.8151756532333416,
+                  "envelope_ns": 195.77852163122603,
+                  "envelope_std_ns": 10.549355780064415,
+                  "offset": 1.988448309761722,
+                  "amplitude": 2.2407386842213906,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.6683687316674398,
+                      "frequency_std_mhz": 0.04065586421779497,
+                      "amplitude": 2.2407386842213906,
+                      "amplitude_std": 0.12497471972090388,
+                      "phase_deg": -130.6977253701777,
+                      "decay_ns": 195.77852163122603,
+                      "decay_std_ns": 10.549355780064415
+                    }
+                  ]
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  1.988448309761722,
+                  -1.4611146770015213,
+                  1.698838942224056
+                ],
+                "nonlinear": [
+                  1.9770169470259162,
+                  -1.800514024938091
+                ]
+              },
+              {
+                "kind": "stretched",
+                "model": "Oscylacja z rozciągniętą obwiednią",
+                "parameter_count": 6,
+                "r_squared": 0.7290714883809664,
+                "rmse": 0.21173833384042412,
+                "bic": -1703.819008559524,
+                "delta_bic": 700.9614568530734,
+                "cv_rmse": 0.23614281440756033,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 1.8400048538776175,
+                  "rabi_std_mhz": 0.044706771422123336,
+                  "pi_half_period_ns": 271.73841359510675,
+                  "pi_half_period_std_ns": 6.602453856360791,
+                  "first_max_ns": 195.55227518415907,
+                  "first_max_contrast": 2.9017377757289586,
+                  "envelope_ns": 289.74496038283866,
+                  "envelope_std_ns": 16.959201839646916,
+                  "offset": 1.987771935655474,
+                  "amplitude": 1.547753502886299,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.8400048538776175,
+                      "frequency_std_mhz": 0.044706771422123336,
+                      "amplitude": 1.547753502886299,
+                      "amplitude_std": 0.10270752430417174,
+                      "phase_deg": -139.42135486196435,
+                      "decay_ns": 289.74496038283866,
+                      "decay_std_ns": 16.959201839646916
+                    }
+                  ],
+                  "envelope_exponent": 1.6158220263597816,
+                  "envelope_exponent_std": 0.17207764700637415
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  1.987771935655474,
+                  -1.175540154310565,
+                  1.0068000056119895
+                ],
+                "nonlinear": [
+                  2.180405751844977,
+                  -1.4084969644847936,
+                  1.6158220263597816
+                ]
+              },
+              {
+                "kind": "drift",
+                "model": "Tłumiona oscylacja z trendem liniowym",
+                "parameter_count": 6,
+                "r_squared": 0.7433874553804307,
+                "rmse": 0.20606824735149962,
+                "bic": -1734.2743816064951,
+                "delta_bic": 731.4168299000445,
+                "cv_rmse": 0.25178560892019874,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 1.4183783591230532,
+                  "rabi_std_mhz": 0.04610094951293741,
+                  "pi_half_period_ns": 352.515248688042,
+                  "pi_half_period_std_ns": 11.457653437659436,
+                  "first_max_ns": 187.22837336609118,
+                  "first_max_contrast": 2.7820557424700776,
+                  "envelope_ns": 190.8100955134248,
+                  "envelope_std_ns": 9.73685064044608,
+                  "offset": 1.7230850277217464,
+                  "amplitude": 2.8122469886944623,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.4183783591230532,
+                      "frequency_std_mhz": 0.04610094951293741,
+                      "amplitude": 2.8122469886944623,
+                      "amplitude_std": 0.19660076310397212,
+                      "phase_deg": -116.72311347964697,
+                      "decay_ns": 190.8100955134248,
+                      "decay_std_ns": 9.73685064044608
+                    }
+                  ],
+                  "slope_per_us": 0.3452145057884155
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  1.7230850277217464,
+                  -1.2646094083524617,
+                  2.511871049581867,
+                  0.4090791893592724
+                ],
+                "nonlinear": [
+                  1.6807783555608182,
+                  -1.826219384458872
+                ]
+              },
+              {
+                "kind": "two_shared",
+                "model": "Dwie oscylacje, wspólna obwiednia",
+                "parameter_count": 8,
+                "r_squared": 0.7168770014385216,
+                "rmse": 0.2164510567117712,
+                "bic": -1666.4607362659394,
+                "delta_bic": 663.6031845594888,
+                "cv_rmse": 0.22716401323151375,
+                "components_resolved": false,
+                "parameters": {
+                  "rabi_mhz": 1.6693982154439362,
+                  "rabi_std_mhz": 0.040729310619940284,
+                  "pi_half_period_ns": 299.50912572830146,
+                  "pi_half_period_std_ns": 7.307303974834286,
+                  "first_max_ns": 187.57789048206473,
+                  "first_max_contrast": 2.83685008082484,
+                  "envelope_ns": 195.67750547036584,
+                  "envelope_std_ns": 10.70644738665471,
+                  "offset": 1.9884451312232039,
+                  "amplitude": 2.2435463718790816,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.6693982154439362,
+                      "frequency_std_mhz": 0.040729310619940284,
+                      "amplitude": 2.2435463718790816,
+                      "amplitude_std": 0.1278061674363046,
+                      "phase_deg": -130.765271338431,
+                      "decay_ns": 195.67750547036584,
+                      "decay_std_ns": 10.70644738665471
+                    },
+                    {
+                      "frequency_mhz": 25.409164288003264,
+                      "frequency_std_mhz": 1.4368037166250385,
+                      "amplitude": 0.05128716099643412,
+                      "amplitude_std": 0.045612042392358706,
+                      "phase_deg": -137.02494269713173,
+                      "decay_ns": 195.67750547036584,
+                      "decay_std_ns": 10.70644738665471
+                    }
+                  ]
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  1.9884451312232039,
+                  -1.4649497340149558,
+                  1.6992417719622184,
+                  -0.037524278430254486,
+                  0.03496142747890726
+                ],
+                "nonlinear": [
+                  1.9782368853010646,
+                  -1.8010301297167064,
+                  30.10985968128387
+                ]
+              },
+              {
+                "kind": "two_persistent",
+                "model": "Dwie oscylacje, jedna z rozpoznanym zanikiem",
+                "parameter_count": 8,
+                "r_squared": 0.7203497706937176,
+                "rmse": 0.21511947317035768,
+                "bic": -1673.3844781393132,
+                "delta_bic": 670.5269264328625,
+                "cv_rmse": 0.24701393779600425,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 1.6766277457119478,
+                  "rabi_std_mhz": 0.04377099019614603,
+                  "pi_half_period_ns": 298.2176582003804,
+                  "pi_half_period_std_ns": 7.785438495092811,
+                  "first_max_ns": 195.1517767357736,
+                  "first_max_contrast": 2.8076966025255765,
+                  "envelope_ns": 190.16708731606423,
+                  "envelope_std_ns": 10.616595165035719,
+                  "offset": 1.9882936214727187,
+                  "amplitude": 2.3209367669587153,
+                  "components": [
+                    {
+                      "frequency_mhz": 1.6766277457119478,
+                      "frequency_std_mhz": 0.04377099019614603,
+                      "amplitude": 2.3209367669587153,
+                      "amplitude_std": 0.1353830338940005,
+                      "phase_deg": -130.64616557770455,
+                      "decay_ns": 190.16708731606423,
+                      "decay_std_ns": 10.616595165035719
+                    },
+                    {
+                      "frequency_mhz": 3.8151337662712996,
+                      "frequency_std_mhz": 0.18149394095685356,
+                      "amplitude": 0.03885666076697213,
+                      "amplitude_std": 0.013740171344038328,
+                      "phase_deg": -1.090168870783929,
+                      "decay_ns": null,
+                      "decay_std_ns": null
+                    }
+                  ]
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  1.9882936214727187,
+                  -1.511825211444079,
+                  1.7610031250008729,
+                  0.038849627377505615,
+                  0.0007392824822201491
+                ],
+                "nonlinear": [
+                  1.9868038786686584,
+                  -1.829594960933814,
+                  4.5209335130314905
+                ]
+              },
+              {
+                "kind": "two_decays",
+                "model": "Dwie oscylacje, osobne obwiednie",
+                "parameter_count": 9,
+                "r_squared": 0.8240101496937589,
+                "rmse": 0.17065379347392906,
+                "bic": -1926.8613278365904,
+                "delta_bic": 924.0037761301397,
+                "cv_rmse": null,
+                "components_resolved": true,
+                "parameters": {
+                  "rabi_mhz": 2.100206075743603,
+                  "rabi_std_mhz": 0.11016199338827495,
+                  "pi_half_period_ns": 238.07187579103115,
+                  "pi_half_period_std_ns": 12.48757096254947,
+                  "first_max_ns": 197.0287733155046,
+                  "first_max_contrast": 2.883755725713477,
+                  "envelope_ns": 564.02038217698,
+                  "envelope_std_ns": 141.03940038128556,
+                  "offset": 1.9744412502579385,
+                  "amplitude": 1.2106309490091636,
+                  "components": [
+                    {
+                      "frequency_mhz": 2.100206075743603,
+                      "frequency_std_mhz": 0.11016199338827495,
+                      "amplitude": 1.2106309490091636,
+                      "amplitude_std": 0.41823667710501733,
+                      "phase_deg": -109.20292193509584,
+                      "decay_ns": 564.02038217698,
+                      "decay_std_ns": 141.03940038128556
+                    },
+                    {
+                      "frequency_mhz": 1.6161301014195946,
+                      "frequency_std_mhz": 0.10214899232493785,
+                      "amplitude": 0.8449324264963449,
+                      "amplitude_std": 0.40478500561033237,
+                      "phase_deg": 175.4199946176791,
+                      "decay_ns": 999.5663185126187,
+                      "decay_std_ns": 428.0470066107491
+                    }
+                  ]
+                },
+                "origin_s": 1.5000000000000002e-08,
+                "span_s": 1.185e-06,
+                "coefficients": [
+                  1.9744412502579385,
+                  -0.842234392440122,
+                  -0.06746875970417565,
+                  -0.39819444498883994,
+                  1.1432709559325198
+                ],
+                "nonlinear": [
+                  1.9151141701822196,
+                  -0.17017655014148966,
+                  2.4887441997561695,
+                  -0.74240766411249
+                ]
+              }
+            ]
+          }
+        },
+        "r_squared": 0.7162251096467889,
+        "delta_bic": 681.3021274198496,
+        "field": null,
+        "identifiable": true
+      },
+      "calibrated_pi_ns": 190
+    },
+    {
+      "name": "I_0.696A/pulsed_odmr/attempt-1",
+      "mode": "PULSED_ODMR",
+      "current_a": 0.696,
+      "config": {
+        "mode": "PULSED_ODMR",
+        "start": 2827049039.5744815,
+        "stop": 2912950960.4255185,
+        "points": 709,
+        "frequency_hz": 2869949516.60189,
+        "power_dbm": -10.0,
+        "pi_ns": 190,
+        "pi2_ns": 95,
+        "initialization_ns": 3000000,
+        "readout_ns": 3000000,
+        "guard_ns": 500,
+        "trigger_lead_ns": 3400,
+        "trigger_ns": 300,
+        "average_count": 512,
+        "waveform_points": 1000,
+        "capture_ns": 20000,
+        "baseline_start_ns": 3000,
+        "baseline_stop_ns": 3300,
+        "signal_start_ns": 700,
+        "signal_stop_ns": 4500,
+        "reference_start_ns": -1400,
+        "reference_stop_ns": -600,
+        "settling_s": 0.02,
+        "timings_verified": true,
+        "dark_ns": 3000,
+        "mw_delay_ns": 1910,
+        "reference_origin": "laser_off",
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "axis_spacing": "linear"
+      },
+      "state": "COMPLETED",
+      "points": 709,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.696A\\pulsed_odmr\\attempt-1\\HW_PULSED_ODMR_20261223T172647Z_c0ea8f0a.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.854,
+        "current_limit_a": 0.696,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T18:16:25.355625+00:00",
+        "monitoring": {
+          "readbacks": 214791,
+          "max_abs_current_a": 0.7003,
+          "max_voltage_v": 0.563,
+          "max_active_setpoint_a": 0.696
+        }
+      },
+      "measured_current_a": 0.6960086741889984,
+      "current_sd_a": 5.457430769299234e-05,
+      "max_resistance_ohm": 0.8089080459770115,
+      "fit": {
+        "model": "Lorentz × 1",
+        "parameters": {
+          "center_mhz": 2870.543235932996,
+          "center_std_mhz": 0.1315594702042684,
+          "fwhm_mhz": 22.680649285552573,
+          "fwhm_std_mhz": 0.5647374880873394,
+          "height": 3.3386954054498834,
+          "height_std": 0.03911511705153923,
+          "measured_max": 3.102152281838295,
+          "measured_min": -0.4883696769856613,
+          "lines": 1
+        },
+        "r_squared": 0.9124939598805972,
+        "delta_bic": 1700.9022256619514,
+        "field": {
+          "lines": [
+            {
+              "frequency_mhz": 2870.543235932996,
+              "fwhm_mhz": 22.680649285552573,
+              "amplitude": 3.3386954054498834,
+              "center_std_mhz": 0.1315594702042684,
+              "fwhm_std_mhz": 0.5647374880873394,
+              "amplitude_std": 0.03911511705153923
+            }
+          ],
+          "pairs": [],
+          "strain_mhz": 0.0,
+          "estimate": null,
+          "resolution_scale_mt": 0.40465102142113674
+        },
+        "identifiable": true
+      }
+    },
+    {
+      "name": "I_0.696A/t1/attempt-1",
+      "mode": "T1",
+      "current_a": 0.696,
+      "config": {
+        "mode": "T1",
+        "start": 20000,
+        "stop": 25000000.0,
+        "points": 241,
+        "frequency_hz": 2869949516.60189,
+        "power_dbm": -10.0,
+        "pi_ns": 190,
+        "pi2_ns": 95,
+        "initialization_ns": 2000000,
+        "readout_ns": 2000000,
+        "guard_ns": 500,
+        "trigger_lead_ns": 500,
+        "trigger_ns": 300,
+        "average_count": 512,
+        "waveform_points": 1000,
+        "capture_ns": 20000,
+        "baseline_start_ns": 0,
+        "baseline_stop_ns": 200,
+        "signal_start_ns": 700,
+        "signal_stop_ns": 4500,
+        "reference_start_ns": 5000,
+        "reference_stop_ns": 10000,
+        "settling_s": 0.02,
+        "timings_verified": true,
+        "dark_ns": null,
+        "mw_delay_ns": 1000,
+        "reference_origin": "readout",
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "axis_spacing": "log"
+      },
+      "state": "COMPLETED",
+      "points": 241,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.696A\\t1\\attempt-1\\HW_T1_20261223T181627Z_e584df29.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.854,
+        "current_limit_a": 0.696,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T18:54:19.891476+00:00",
+        "monitoring": {
+          "readbacks": 220411,
+          "max_abs_current_a": 0.7003,
+          "max_voltage_v": 0.563,
+          "max_active_setpoint_a": 0.696
+        }
+      },
+      "measured_current_a": 0.6960078838174273,
+      "current_sd_a": 6.22876724277488e-05,
+      "max_resistance_ohm": 0.8089080459770115,
+      "fit": {
+        "model": "Zanik wykładniczy + offset",
+        "parameters": {
+          "decay_s": 0.005986612392170681,
+          "decay_std_s": 0.00042446837644015547,
+          "offset": -0.0009504886720833806,
+          "amplitude": 0.03415718070983873,
+          "range_in_tau": 4.175984406923541,
+          "first_in_tau": 0.003340787525538833
+        },
+        "r_squared": 0.9168842977902019,
+        "delta_bic": 588.5231212229613,
+        "field": null,
+        "identifiable": true
+      }
+    },
+    {
+      "name": "I_0.696A/t2/attempt-1",
+      "mode": "T2",
+      "current_a": 0.696,
+      "config": {
+        "mode": "T2",
+        "start": 2200,
+        "stop": 250000.0,
+        "points": 401,
+        "frequency_hz": 2869949516.60189,
+        "power_dbm": -10.0,
+        "pi_ns": 190,
+        "pi2_ns": 95,
+        "initialization_ns": 2000000,
+        "readout_ns": 2000000,
+        "guard_ns": 500,
+        "trigger_lead_ns": 500,
+        "trigger_ns": 300,
+        "average_count": 1024,
+        "waveform_points": 1000,
+        "capture_ns": 20000,
+        "baseline_start_ns": 0,
+        "baseline_stop_ns": 200,
+        "signal_start_ns": 700,
+        "signal_stop_ns": 4500,
+        "reference_start_ns": 5000,
+        "reference_stop_ns": 10000,
+        "settling_s": 0.02,
+        "timings_verified": true,
+        "dark_ns": null,
+        "mw_delay_ns": 1000,
+        "reference_origin": "readout",
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "axis_spacing": "log"
+      },
+      "state": "COMPLETED",
+      "points": 401,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_0.696A\\t2\\attempt-1\\HW_T2_20261223T185420Z_d743d9e4.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 0.854,
+        "current_limit_a": 0.696,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T20:04:00.360622+00:00",
+        "monitoring": {
+          "readbacks": 230822,
+          "max_abs_current_a": 0.7024,
+          "max_voltage_v": 0.564,
+          "max_active_setpoint_a": 0.696
+        }
+      },
+      "measured_current_a": 0.6960079800498753,
+      "current_sd_a": 6.384332131717299e-05,
+      "max_resistance_ohm": 0.8104612731714327,
+      "fit": {
+        "model": "Zanik wykładniczy + offset",
+        "parameters": {
+          "decay_s": 2.8892980687159274e-05,
+          "decay_std_s": 1.676299714545235e-06,
+          "offset": 0.0011290389118260439,
+          "amplitude": -0.020062666312662965,
+          "range_in_tau": 8.652620603837732,
+          "first_in_tau": 0.07614306131377205,
+          "stretched": {
+            "decay_s": 3.032574549600806e-05,
+            "decay_std_s": 1.0279338156471972e-06,
+            "exponent": 1.864529689481192,
+            "exponent_std": 0.1602074158683645,
+            "bic_improvement": 31.93093286057183
+          }
+        },
+        "r_squared": 0.8620042034222459,
+        "delta_bic": 782.2054307473878,
+        "field": null,
+        "identifiable": true
+      }
+    },
+    {
+      "name": "I_1.130A/cw/attempt-1",
+      "mode": "CW",
+      "current_a": 1.13,
+      "config": {
+        "start_hz": 2809619848.7344313,
+        "stop_hz": 2930380151.2655687,
+        "points": 807,
+        "power_dbm": -10.0,
+        "averages": 1,
+        "settling_s": 0.02,
+        "waveform_points": 1000,
+        "reference": true,
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "scope_average_count": 256
+      },
+      "state": "STOPPED",
+      "points": 73,
+      "error": null,
+      "cleanup_errors": [],
+      "data": "I_1.130A\\cw\\attempt-1\\HW_CW_20261223T200401Z_fdf118dd.json",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 1.292,
+        "current_limit_a": 1.13,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T20:54:02.183365+00:00",
+        "monitoring": {
+          "readbacks": 234090,
+          "max_abs_current_a": 1.136,
+          "max_voltage_v": 0.987,
+          "max_active_setpoint_a": 1.13
+        }
+      },
+      "measured_current_a": 1.1299109589041094,
+      "current_sd_a": 0.0002848030532368425,
+      "max_resistance_ohm": 0.8681415929203541
+    },
+    {
+      "name": "I_1.130A/cw/attempt-2",
+      "mode": "CW",
+      "current_a": 1.13,
+      "config": {
+        "start_hz": 2809619848.7344313,
+        "stop_hz": 2930380151.2655687,
+        "points": 807,
+        "power_dbm": -10.0,
+        "averages": 1,
+        "settling_s": 0.02,
+        "waveform_points": 1000,
+        "reference": true,
+        "scope_scale_v_div": 0.05,
+        "scope_offset_v": 0.0,
+        "scope_average_count": 256
+      },
+      "state": "RUNNING"
+    }
+  ],
+  "supply_identity": "HAMEG,HMP4040,015386823,HW50020001/SW2.21",
+  "sessions": [
+    {
+      "state": "STOPPED",
+      "ended_utc": "2026-12-22T18:57:33.402099+00:00",
+      "deadline_utc": "2026-12-25T05:36:27.310447+00:00",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 5.0,
+        "current_limit_a": 2.98,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-22T18:57:33.112230+00:00",
+        "monitoring": {
+          "readbacks": 827,
+          "max_abs_current_a": 0.6907,
+          "max_voltage_v": 0.614,
+          "max_active_setpoint_a": 0.1
+        }
+      },
+      "error": null,
+      "coil_profile": {
+        "address": "FTDI::014862160::INSTR",
+        "identity": "HAMEG,HMP4040,015386823,HW50020001/SW2.21",
+        "channel": 4,
+        "max_current_a": 2.98,
+        "geometry": {
+          "turns": 100,
+          "inner_side_m": 0.08,
+          "outer_side_m": 0.09,
+          "axial_thickness_m": 0.02
+        },
+        "geometry_assumption": "100 turns uniformly distributed over 8-9 cm side length and 2 cm axial thickness; sample at geometric center",
+        "resistance_ohm": 0.8406726727535226,
+        "resistance_sd_ohm": 0.003015290626079924,
+        "resistance_source": "dist\\hmp4040_coil_stability_20261221.json",
+        "field_factor_geometry_mt_per_a": 1.3027166506576622,
+        "wire_estimate": {
+          "wire_length_m": 34.0,
+          "copper_section_mm2": 0.6972916082546037,
+          "copper_diameter_mm": 0.9422416090588129
+        },
+        "power_at_3a_w": 7.566054054781704,
+        "calibration": {
+          "utc": "2026-12-22T10:55:19.688215+00:00",
+          "source": "dist/campaign-field-20261222",
+          "analysis": "dist/raport_pomiarowy/magnetyka_20261222/kalibracja.json",
+          "outer_group_projection": {
+            "slope_mt_per_a": 0.44539386700071676,
+            "slope_std_mt_per_a": 0.00229817247072178,
+            "intercept_mt": 0.005836761353975965,
+            "intercept_std_mt": 0.0053131685811714105,
+            "r_squared": 0.9999467544102462,
+            "points": 4,
+            "current_range_a": [
+              1.4999761904761906,
+              2.9799176072234754
+            ]
+          },
+          "four_resolved_pairs_magnitude": null,
+          "joint_spin1": {
+            "direction": "free",
+            "variable_d": false,
+            "strain_mhz": 0.0,
+            "magnitude_mt_per_a": 0.5527286215939534,
+            "magnitude_std_mt_per_a": 0.003571612187163211,
+            "vector_mt_per_a": [
+              0.39823903067787225,
+              0.3790615534086928,
+              0.0568061818932521
+            ],
+            "projection_factors_mt_per_a": [
+              0.4815717658713357,
+              0.02172494274396525,
+              0.04386918607144265,
+              0.4159776370559278
+            ],
+            "orientation_weights": [
+              0.27197300135987923,
+              0.05946179648732196,
+              0.3592188559461865,
+              0.3093463462066123
+            ],
+            "D_mhz": [
+              2870.0626115300875,
+              2870.0626115300875,
+              2870.0626115300875,
+              2870.0626115300875,
+              2870.0626115300875,
+              2870.0626115300875,
+              2870.0626115300875
+            ],
+            "linewidths_mhz": [
+              10.96185567949348,
+              9.712668511373066,
+              9.803503538748787,
+              8.628111962519375,
+              7.562748405749843,
+              8.055842430101531,
+              8.09614226712274
+            ],
+            "bic": 635.2593264757014,
+            "weighted_rss": 2218.1625789240693,
+            "scan_r_squared": [
+              0.9651427388277377,
+              0.9671699492545999,
+              0.9500400896811225,
+              0.9396440497241489,
+              0.9298563579745094,
+              0.8761861140756073,
+              0.8941160786315389
+            ],
+            "transition_frequencies_mhz": [
+              [
+                [
+                  2870.0626115300875,
+                  2870.0626115300875
+                ],
+                [
+                  2870.0626115300875,
+                  2870.0626115300875
+                ],
+                [
+                  2870.0626115300875,
+                  2870.0626115300875
+                ],
+                [
+                  2870.0626115300875,
+                  2870.0626115300875
+                ]
+              ],
+              [
+                [
+                  2863.3215809282297,
+                  2876.818749854582
+                ],
+                [
+                  2869.7892954008553,
+                  2870.3985433581947
+                ],
+                [
+                  2869.4789163055434,
+                  2870.7086242928735
+                ],
+                [
+                  2864.24684031491,
+                  2875.9055757322376
+                ]
+              ],
+              [
+                [
+                  2856.5969681742113,
+                  2883.5886749737597
+                ],
+                [
+                  2869.5775617883874,
+                  2870.7980710061875
+                ],
+                [
+                  2868.957116438402,
+                  2871.4173240180708
+                ],
+                [
+                  2858.4594046504917,
+                  2881.7745699976217
+                ]
+              ],
+              [
+                [
+                  2849.8870160153942,
+                  2890.374153063404
+                ],
+                [
+                  2869.4262775988823,
+                  2871.262339689199
+                ],
+                [
+                  2868.496542692785,
+                  2872.189392160414
+                ],
+                [
+                  2852.698805842021,
+                  2887.671106335036
+                ]
+              ],
+              [
+                [
+                  2843.1919895201895,
+                  2897.174925240466
+                ],
+                [
+                  2869.334399683936,
+                  2871.7923767574116
+                ],
+                [
+                  2868.096697959677,
+                  2873.025310364567
+                ],
+                [
+                  2846.965289857123,
+                  2893.594945330468
+                ]
+              ],
+              [
+                [
+                  2836.5122006910215,
+                  2903.990681856674
+                ],
+                [
+                  2869.300889970711,
+                  2872.3891720529264
+                ],
+                [
+                  2867.7570761769057,
+                  2873.9255370533756
+                ],
+                [
+                  2841.259140481001,
+                  2899.545801023971
+                ]
+              ],
+              [
+                [
+                  2830.115023131099,
+                  2910.5467987739
+                ],
+                [
+                  2869.3226724283354,
+                  2873.0256997833326
+                ],
+                [
+                  2867.4872465292483,
+                  2874.8505448749793
+                ],
+                [
+                  2835.8079207638316,
+                  2905.283054180478
+                ]
+              ]
+            ]
+          },
+          "joint_spin1_leave_one_current_out_range_mt_per_a": [
+            0.5513295118234279,
+            0.5643053627987883
+          ],
+          "joint_spin1_sensitivity_range_mt_per_a": [
+            0.5514627272194189,
+            0.5527286215939534
+          ],
+          "joint_spin1_failed_variants": [
+            {
+              "model": "free",
+              "variable_d": false,
+              "strain_mhz": 3.0,
+              "error": "Nie udało się dopasować wspólnego modelu pola."
+            }
+          ],
+          "pulsed_projection_check": [
+            {
+              "current_a": 2.0,
+              "cw_projection_mt": 0.8937867233538966,
+              "cw_std_mt": 0.004710914058152691,
+              "pulsed_projection_mt": 0.9099319456158078,
+              "pulsed_std_mt": 0.008482954121377794,
+              "difference_mt": 0.016145222261911174,
+              "pulsed_low_mhz": 2845.3079360967577,
+              "pulsed_high_mhz": 2896.309530655329,
+              "source": "I_2.000A\\pulsed_odmr\\attempt-1\\HW_PULSED_ODMR_20261222T010748Z_2fb2da96.json"
+            },
+            {
+              "current_a": 2.98,
+              "cw_projection_mt": 1.3341409600713248,
+              "cw_std_mt": 0.006316925618728322,
+              "pulsed_projection_mt": 1.3609127435481387,
+              "pulsed_std_mt": 0.01342984087854731,
+              "difference_mt": 0.02677178347681397,
+              "pulsed_low_mhz": 2832.3218530039553,
+              "pulsed_high_mhz": 2908.600876188554,
+              "source": "I_2.980A\\pulsed_odmr\\attempt-1\\HW_PULSED_ODMR_20261222T023439Z_f5ae2673.json"
+            }
+          ],
+          "magnitude_at_max_current_mt": 1.6471312923499812,
+          "equivalent_axial_model_position_mm": 42.40588669500779,
+          "note": "Model assumes linear coil field, shared D, E=0 and unresolved NV orientation groups. Lab-frame direction and sample axial position are not measured.",
+          "pulsed_joint_spin1": {
+            "direction": "free",
+            "variable_d": false,
+            "strain_mhz": 0.0,
+            "magnitude_mt_per_a": 0.5350066444550573,
+            "magnitude_std_mt_per_a": 0.0037361102405492888,
+            "vector_mt_per_a": [
+              0.3881129351208586,
+              0.36240122294201205,
+              0.06531319019207671
+            ],
+            "projection_factors_mt_per_a": [
+              0.47101813912725243,
+              0.022863923991245476,
+              0.05255325188681196,
+              0.395600963249195
+            ],
+            "orientation_weights": [
+              0.3813624532037958,
+              0.2007750798856743,
+              0.22590309149323679,
+              0.19195937541729305
+            ],
+            "D_mhz": [
+              2870.524464186863,
+              2870.524464186863,
+              2870.524464186863,
+              2870.524464186863
+            ],
+            "linewidths_mhz": [
+              8.561701829848763,
+              7.010353510044212,
+              5.116688607956714,
+              5.081178352430541
+            ],
+            "bic": 73.28763622404541,
+            "weighted_rss": 589.145154839709,
+            "scan_r_squared": [
+              0.9676689009863402,
+              0.899290649870254,
+              0.7948965542663893,
+              0.784777062412491
+            ],
+            "transition_frequencies_mhz": [
+              [
+                [
+                  2870.524464186863,
+                  2870.524464186863
+                ],
+                [
+                  2870.524464186863,
+                  2870.524464186863
+                ],
+                [
+                  2870.524464186863,
+                  2870.524464186863
+                ],
+                [
+                  2870.524464186863,
+                  2870.524464186863
+                ]
+              ],
+              [
+                [
+                  2857.350841848121,
+                  2883.750925574363
+                ],
+                [
+                  2869.999782483139,
+                  2871.2836500096623
+                ],
+                [
+                  2869.167524744274,
+                  2872.1140700545743
+                ],
+                [
+                  2859.491215007493,
+                  2881.6641977704944
+                ]
+              ],
+              [
+                [
+                  2844.2300528206415,
+                  2897.0302450731024
+                ],
+                [
+                  2869.7024976731027,
+                  2872.284387596658
+                ],
+                [
+                  2868.0402555742835,
+                  2873.9392805777475
+                ],
+                [
+                  2848.5645820264144,
+                  2892.91029489563
+                ]
+              ],
+              [
+                [
+                  2831.424433171661,
+                  2910.0937688763047
+                ],
+                [
+                  2869.62499752227,
+                  2873.5059145359023
+                ],
+                [
+                  2867.155517126712,
+                  2875.959086387096
+                ],
+                [
+                  2837.9612862839476,
+                  2904.033257550754
+                ]
+              ]
+            ]
+          },
+          "pulsed_joint_relative_difference_to_cw": -0.03206270934150224,
+          "campaign_summary": {
+            "state": "COMPLETED",
+            "valid_scans": 28,
+            "valid_points": 3992,
+            "valid_combinations": 23,
+            "expected_combinations": 23,
+            "monitoring": {
+              "readbacks": 41019,
+              "max_abs_current_a": 2.98,
+              "max_active_setpoint_a": 2.98,
+              "max_voltage_v": 2.542
+            },
+            "coil_final": {
+              "channel": 4,
+              "voltage_limit_v": 5.0,
+              "current_limit_a": 2.98,
+              "voltage_v": 0.0,
+              "current_a": 0.0,
+              "enabled": false,
+              "read_at_utc": "2026-12-22T12:17:22.072034+00:00",
+              "monitoring": {
+                "readbacks": 12285,
+                "max_abs_current_a": 2.98,
+                "max_voltage_v": 2.542,
+                "max_active_setpoint_a": 2.98
+              }
+            }
+          },
+          "final_station_verification": "dist\\campaign-field-20261222\\stanowisko_koncowe.json"
+        },
+        "rated_max_current_a": 3.0,
+        "voltage_limit_v": 5.0,
+        "guard_resistance_ohm": 0.8088382323535294,
+        "guard_resistance_source": "dist\\campaign-field-20261222\\I_0.500A\\cw\\attempt-2\\HW_CW_20261221T234013Z_92ad40bc.jsonl",
+        "guard_resistance_measurements": 20,
+        "guard_resistance_sd_ohm": 0.001921574467792322
+      }
+    },
+    {
+      "state": "STOPPED",
+      "ended_utc": "2026-12-23T20:54:02.789855+00:00",
+      "deadline_utc": "2026-12-25T06:58:16.558135+00:00",
+      "coil_final": {
+        "channel": 4,
+        "voltage_limit_v": 5.0,
+        "current_limit_a": 2.98,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false,
+        "read_at_utc": "2026-12-23T20:54:02.520619+00:00",
+        "monitoring": {
+          "readbacks": 234092,
+          "max_abs_current_a": 1.136,
+          "max_voltage_v": 0.987,
+          "max_active_setpoint_a": 1.13
+        }
+      },
+      "error": null,
+      "coil_profile": {
+        "address": "FTDI::014862160::INSTR",
+        "identity": "HAMEG,HMP4040,015386823,HW50020001/SW2.21",
+        "channel": 4,
+        "max_current_a": 2.98,
+        "geometry": {
+          "turns": 100,
+          "inner_side_m": 0.08,
+          "outer_side_m": 0.09,
+          "axial_thickness_m": 0.02
+        },
+        "geometry_assumption": "100 turns uniformly distributed over 8-9 cm side length and 2 cm axial thickness; sample at geometric center",
+        "resistance_ohm": 0.8406726727535226,
+        "resistance_sd_ohm": 0.003015290626079924,
+        "resistance_source": "dist\\hmp4040_coil_stability_20261221.json",
+        "field_factor_geometry_mt_per_a": 1.3027166506576622,
+        "wire_estimate": {
+          "wire_length_m": 34.0,
+          "copper_section_mm2": 0.6972916082546037,
+          "copper_diameter_mm": 0.9422416090588129
+        },
+        "power_at_3a_w": 7.566054054781704,
+        "calibration": {
+          "utc": "2026-12-22T10:55:19.688215+00:00",
+          "source": "dist/campaign-field-20261222",
+          "analysis": "dist/raport_pomiarowy/magnetyka_20261222/kalibracja.json",
+          "outer_group_projection": {
+            "slope_mt_per_a": 0.44539386700071676,
+            "slope_std_mt_per_a": 0.00229817247072178,
+            "intercept_mt": 0.005836761353975965,
+            "intercept_std_mt": 0.0053131685811714105,
+            "r_squared": 0.9999467544102462,
+            "points": 4,
+            "current_range_a": [
+              1.4999761904761906,
+              2.9799176072234754
+            ]
+          },
+          "four_resolved_pairs_magnitude": null,
+          "joint_spin1": {
+            "direction": "free",
+            "variable_d": false,
+            "strain_mhz": 0.0,
+            "magnitude_mt_per_a": 0.5527286215939534,
+            "magnitude_std_mt_per_a": 0.003571612187163211,
+            "vector_mt_per_a": [
+              0.39823903067787225,
+              0.3790615534086928,
+              0.0568061818932521
+            ],
+            "projection_factors_mt_per_a": [
+              0.4815717658713357,
+              0.02172494274396525,
+              0.04386918607144265,
+              0.4159776370559278
+            ],
+            "orientation_weights": [
+              0.27197300135987923,
+              0.05946179648732196,
+              0.3592188559461865,
+              0.3093463462066123
+            ],
+            "D_mhz": [
+              2870.0626115300875,
+              2870.0626115300875,
+              2870.0626115300875,
+              2870.0626115300875,
+              2870.0626115300875,
+              2870.0626115300875,
+              2870.0626115300875
+            ],
+            "linewidths_mhz": [
+              10.96185567949348,
+              9.712668511373066,
+              9.803503538748787,
+              8.628111962519375,
+              7.562748405749843,
+              8.055842430101531,
+              8.09614226712274
+            ],
+            "bic": 635.2593264757014,
+            "weighted_rss": 2218.1625789240693,
+            "scan_r_squared": [
+              0.9651427388277377,
+              0.9671699492545999,
+              0.9500400896811225,
+              0.9396440497241489,
+              0.9298563579745094,
+              0.8761861140756073,
+              0.8941160786315389
+            ],
+            "transition_frequencies_mhz": [
+              [
+                [
+                  2870.0626115300875,
+                  2870.0626115300875
+                ],
+                [
+                  2870.0626115300875,
+                  2870.0626115300875
+                ],
+                [
+                  2870.0626115300875,
+                  2870.0626115300875
+                ],
+                [
+                  2870.0626115300875,
+                  2870.0626115300875
+                ]
+              ],
+              [
+                [
+                  2863.3215809282297,
+                  2876.818749854582
+                ],
+                [
+                  2869.7892954008553,
+                  2870.3985433581947
+                ],
+                [
+                  2869.4789163055434,
+                  2870.7086242928735
+                ],
+                [
+                  2864.24684031491,
+                  2875.9055757322376
+                ]
+              ],
+              [
+                [
+                  2856.5969681742113,
+                  2883.5886749737597
+                ],
+                [
+                  2869.5775617883874,
+                  2870.7980710061875
+                ],
+                [
+                  2868.957116438402,
+                  2871.4173240180708
+                ],
+                [
+                  2858.4594046504917,
+                  2881.7745699976217
+                ]
+              ],
+              [
+                [
+                  2849.8870160153942,
+                  2890.374153063404
+                ],
+                [
+                  2869.4262775988823,
+                  2871.262339689199
+                ],
+                [
+                  2868.496542692785,
+                  2872.189392160414
+                ],
+                [
+                  2852.698805842021,
+                  2887.671106335036
+                ]
+              ],
+              [
+                [
+                  2843.1919895201895,
+                  2897.174925240466
+                ],
+                [
+                  2869.334399683936,
+                  2871.7923767574116
+                ],
+                [
+                  2868.096697959677,
+                  2873.025310364567
+                ],
+                [
+                  2846.965289857123,
+                  2893.594945330468
+                ]
+              ],
+              [
+                [
+                  2836.5122006910215,
+                  2903.990681856674
+                ],
+                [
+                  2869.300889970711,
+                  2872.3891720529264
+                ],
+                [
+                  2867.7570761769057,
+                  2873.9255370533756
+                ],
+                [
+                  2841.259140481001,
+                  2899.545801023971
+                ]
+              ],
+              [
+                [
+                  2830.115023131099,
+                  2910.5467987739
+                ],
+                [
+                  2869.3226724283354,
+                  2873.0256997833326
+                ],
+                [
+                  2867.4872465292483,
+                  2874.8505448749793
+                ],
+                [
+                  2835.8079207638316,
+                  2905.283054180478
+                ]
+              ]
+            ]
+          },
+          "joint_spin1_leave_one_current_out_range_mt_per_a": [
+            0.5513295118234279,
+            0.5643053627987883
+          ],
+          "joint_spin1_sensitivity_range_mt_per_a": [
+            0.5514627272194189,
+            0.5527286215939534
+          ],
+          "joint_spin1_failed_variants": [
+            {
+              "model": "free",
+              "variable_d": false,
+              "strain_mhz": 3.0,
+              "error": "Nie udało się dopasować wspólnego modelu pola."
+            }
+          ],
+          "pulsed_projection_check": [
+            {
+              "current_a": 2.0,
+              "cw_projection_mt": 0.8937867233538966,
+              "cw_std_mt": 0.004710914058152691,
+              "pulsed_projection_mt": 0.9099319456158078,
+              "pulsed_std_mt": 0.008482954121377794,
+              "difference_mt": 0.016145222261911174,
+              "pulsed_low_mhz": 2845.3079360967577,
+              "pulsed_high_mhz": 2896.309530655329,
+              "source": "I_2.000A\\pulsed_odmr\\attempt-1\\HW_PULSED_ODMR_20261222T010748Z_2fb2da96.json"
+            },
+            {
+              "current_a": 2.98,
+              "cw_projection_mt": 1.3341409600713248,
+              "cw_std_mt": 0.006316925618728322,
+              "pulsed_projection_mt": 1.3609127435481387,
+              "pulsed_std_mt": 0.01342984087854731,
+              "difference_mt": 0.02677178347681397,
+              "pulsed_low_mhz": 2832.3218530039553,
+              "pulsed_high_mhz": 2908.600876188554,
+              "source": "I_2.980A\\pulsed_odmr\\attempt-1\\HW_PULSED_ODMR_20261222T023439Z_f5ae2673.json"
+            }
+          ],
+          "magnitude_at_max_current_mt": 1.6471312923499812,
+          "equivalent_axial_model_position_mm": 42.40588669500779,
+          "note": "Model assumes linear coil field, shared D, E=0 and unresolved NV orientation groups. Lab-frame direction and sample axial position are not measured.",
+          "pulsed_joint_spin1": {
+            "direction": "free",
+            "variable_d": false,
+            "strain_mhz": 0.0,
+            "magnitude_mt_per_a": 0.5350066444550573,
+            "magnitude_std_mt_per_a": 0.0037361102405492888,
+            "vector_mt_per_a": [
+              0.3881129351208586,
+              0.36240122294201205,
+              0.06531319019207671
+            ],
+            "projection_factors_mt_per_a": [
+              0.47101813912725243,
+              0.022863923991245476,
+              0.05255325188681196,
+              0.395600963249195
+            ],
+            "orientation_weights": [
+              0.3813624532037958,
+              0.2007750798856743,
+              0.22590309149323679,
+              0.19195937541729305
+            ],
+            "D_mhz": [
+              2870.524464186863,
+              2870.524464186863,
+              2870.524464186863,
+              2870.524464186863
+            ],
+            "linewidths_mhz": [
+              8.561701829848763,
+              7.010353510044212,
+              5.116688607956714,
+              5.081178352430541
+            ],
+            "bic": 73.28763622404541,
+            "weighted_rss": 589.145154839709,
+            "scan_r_squared": [
+              0.9676689009863402,
+              0.899290649870254,
+              0.7948965542663893,
+              0.784777062412491
+            ],
+            "transition_frequencies_mhz": [
+              [
+                [
+                  2870.524464186863,
+                  2870.524464186863
+                ],
+                [
+                  2870.524464186863,
+                  2870.524464186863
+                ],
+                [
+                  2870.524464186863,
+                  2870.524464186863
+                ],
+                [
+                  2870.524464186863,
+                  2870.524464186863
+                ]
+              ],
+              [
+                [
+                  2857.350841848121,
+                  2883.750925574363
+                ],
+                [
+                  2869.999782483139,
+                  2871.2836500096623
+                ],
+                [
+                  2869.167524744274,
+                  2872.1140700545743
+                ],
+                [
+                  2859.491215007493,
+                  2881.6641977704944
+                ]
+              ],
+              [
+                [
+                  2844.2300528206415,
+                  2897.0302450731024
+                ],
+                [
+                  2869.7024976731027,
+                  2872.284387596658
+                ],
+                [
+                  2868.0402555742835,
+                  2873.9392805777475
+                ],
+                [
+                  2848.5645820264144,
+                  2892.91029489563
+                ]
+              ],
+              [
+                [
+                  2831.424433171661,
+                  2910.0937688763047
+                ],
+                [
+                  2869.62499752227,
+                  2873.5059145359023
+                ],
+                [
+                  2867.155517126712,
+                  2875.959086387096
+                ],
+                [
+                  2837.9612862839476,
+                  2904.033257550754
+                ]
+              ]
+            ]
+          },
+          "pulsed_joint_relative_difference_to_cw": -0.03206270934150224,
+          "campaign_summary": {
+            "state": "COMPLETED",
+            "valid_scans": 28,
+            "valid_points": 3992,
+            "valid_combinations": 23,
+            "expected_combinations": 23,
+            "monitoring": {
+              "readbacks": 41019,
+              "max_abs_current_a": 2.98,
+              "max_active_setpoint_a": 2.98,
+              "max_voltage_v": 2.542
+            },
+            "coil_final": {
+              "channel": 4,
+              "voltage_limit_v": 5.0,
+              "current_limit_a": 2.98,
+              "voltage_v": 0.0,
+              "current_a": 0.0,
+              "enabled": false,
+              "read_at_utc": "2026-12-22T12:17:22.072034+00:00",
+              "monitoring": {
+                "readbacks": 12285,
+                "max_abs_current_a": 2.98,
+                "max_voltage_v": 2.542,
+                "max_active_setpoint_a": 2.98
+              }
+            }
+          },
+          "final_station_verification": "dist\\campaign-field-20261222\\stanowisko_koncowe.json"
+        },
+        "rated_max_current_a": 3.0,
+        "voltage_limit_v": 5.0,
+        "guard_resistance_ohm": 0.8088382323535294,
+        "guard_resistance_source": "dist\\campaign-field-20261222\\I_0.500A\\cw\\attempt-2\\HW_CW_20261221T234013Z_92ad40bc.jsonl",
+        "guard_resistance_measurements": 20,
+        "guard_resistance_sd_ohm": 0.001921574467792322
+      }
+    }
+  ],
+  "resumed_utc": "2026-12-23T23:24:14.498206+00:00"
+}

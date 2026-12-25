@@ -1,0 +1,63 @@
+{
+  "station": {
+    "scope_address": "USB0::0x0957::0x17A4::MY53160630::INSTR",
+    "sg_address": "TCPIP0::192.168.0.6::inst0::INSTR",
+    "pulse_address": "192.168.0.5",
+    "scope_channel": 2,
+    "scope_trigger_channel": 1,
+    "trigger_channel": 0,
+    "laser_channel": 3,
+    "mw_channel": 1,
+    "laser_active_high": false,
+    "mw_active_high": true,
+    "sg_iq": true,
+    "photodiode_inverted": false
+  },
+  "frequency_mhz": 2870.1,
+  "power_dbm": -10.0,
+  "pi_ns": 160,
+  "pi2_ns": 80,
+  "odmr_start_mhz": 2840,
+  "odmr_stop_mhz": 2900,
+  "odmr_points": 121,
+  "odmr_averages": 128,
+  "odmr_readout_window_ns": [
+    700,
+    4500
+  ],
+  "odmr_near_readout": true,
+  "rabi_start_ns": 15,
+  "rabi_stop_ns": 900,
+  "rabi_points": 80,
+  "rabi_averages": 128,
+  "calibration_runs": [
+    "pulsed-repair/HW_RABI_110802.json",
+    "pulsed-repair/HW_RABI_111142.json",
+    "pulsed-repair/mm-20261220/rabi/HW_RABI_20261220T152141Z_e462d23e.json",
+    "campaign-20261220/round-01\\cw\\attempt-1\\HW_CW_20261220T160144Z_d7d1c146.json",
+    "campaign-20261220/round-01\\rabi\\attempt-1\\HW_RABI_20261220T161244Z_568d4813.json",
+    "campaign-20261220/round-02\\cw\\attempt-1\\HW_CW_20261220T162619Z_e1b112ba.json",
+    "campaign-20261220/round-02\\rabi\\attempt-1\\HW_RABI_20261220T163720Z_57e83df3.json",
+    "campaign-20261220/round-03\\cw\\attempt-1\\HW_CW_20261220T165054Z_15642b76.json",
+    "campaign-20261220/round-03\\rabi\\attempt-1\\HW_RABI_20261220T170153Z_771cd5df.json",
+    "campaign-20261220-high-avg/round-01/rabi/attempt-1/HW_RABI_20261220T205414Z_671cf44a.json"
+  ],
+  "pi2_note": "Robocza połowa t_pi = 160 ns wybranego z pierwszego maksimum Rabiego. Wysokie AVER 1024 daje pierwsze maksimum 155,6 ns, połowę okresu 228,5 ns. Szczegóły w raporcie kampanii.",
+  "rabi_readout_window_ns": [
+    700,
+    4500
+  ],
+  "relaxation_readout_window_ns": [
+    700,
+    4500
+  ],
+  "t1_start_us": 20,
+  "t1_stop_us": 25000,
+  "t1_points": 61,
+  "t1_averages": 128,
+  "t2_start_us": 2.2,
+  "t2_stop_us": 250,
+  "t2_points": 101,
+  "t2_averages": 256,
+  "readout_note": "Okno 0,7–4,5 µs wybrane na pierwszej serii i potwierdzone przez powtórną integrację przebiegów z serii II oraz III. Analiza w campaign-20261220/analysis/window_comparison.csv."
+}

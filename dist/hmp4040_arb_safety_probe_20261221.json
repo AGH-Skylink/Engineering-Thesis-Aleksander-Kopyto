@@ -1,0 +1,148 @@
+{
+  "identity": "HAMEG,HMP4040,015386823,HW50020001/SW2.21",
+  "records": [
+    {
+      "channel": 4,
+      "voltage_limit_v": 24.0,
+      "current_limit_a": 3.0,
+      "voltage_v": 0.053,
+      "current_a": 0.0666,
+      "enabled": true,
+      "elapsed_s": 0.45300000021234155
+    },
+    {
+      "channel": 4,
+      "voltage_limit_v": 24.0,
+      "current_limit_a": 3.0,
+      "voltage_v": 0.082,
+      "current_a": 0.0984,
+      "enabled": true,
+      "elapsed_s": 0.8590000001713634
+    },
+    {
+      "channel": 4,
+      "voltage_limit_v": 24.0,
+      "current_limit_a": 3.0,
+      "voltage_v": 0.082,
+      "current_a": 0.0984,
+      "enabled": true,
+      "elapsed_s": 1.2809999999590218
+    },
+    {
+      "channel": 4,
+      "voltage_limit_v": 24.0,
+      "current_limit_a": 3.0,
+      "voltage_v": 0.082,
+      "current_a": 0.0984,
+      "enabled": true,
+      "elapsed_s": 1.7030000002123415
+    },
+    {
+      "channel": 4,
+      "voltage_limit_v": 24.0,
+      "current_limit_a": 3.0,
+      "voltage_v": 0.082,
+      "current_a": 0.0984,
+      "enabled": true,
+      "elapsed_s": 2.1090000001713634
+    },
+    {
+      "channel": 4,
+      "voltage_limit_v": 24.0,
+      "current_limit_a": 3.0,
+      "voltage_v": 0.082,
+      "current_a": 0.0984,
+      "enabled": true,
+      "elapsed_s": 2.530999999959022
+    },
+    {
+      "channel": 4,
+      "voltage_limit_v": 24.0,
+      "current_limit_a": 3.0,
+      "voltage_v": 0.082,
+      "current_a": 0.0984,
+      "enabled": true,
+      "elapsed_s": 2.9530000002123415
+    },
+    {
+      "channel": 4,
+      "voltage_limit_v": 24.0,
+      "current_limit_a": 3.0,
+      "voltage_v": 0.001,
+      "current_a": 0.0984,
+      "enabled": true,
+      "elapsed_s": 3.3590000001713634
+    },
+    {
+      "channel": 4,
+      "voltage_limit_v": 24.0,
+      "current_limit_a": 3.0,
+      "voltage_v": 0.001,
+      "current_a": 0.0003,
+      "enabled": true,
+      "elapsed_s": 3.765000000130385
+    },
+    {
+      "channel": 4,
+      "voltage_limit_v": 24.0,
+      "current_limit_a": 3.0,
+      "voltage_v": 0.001,
+      "current_a": 0.0003,
+      "enabled": true,
+      "elapsed_s": 4.17200000025332
+    },
+    {
+      "channel": 4,
+      "voltage_limit_v": 24.0,
+      "current_limit_a": 3.0,
+      "voltage_v": 0.71,
+      "current_a": 0.9296,
+      "enabled": true,
+      "elapsed_s": 4.561999999918044
+    },
+    {
+      "channel": 4,
+      "voltage_limit_v": 24.0,
+      "current_limit_a": 3.0,
+      "voltage_v": 0.833,
+      "current_a": 0.9991,
+      "enabled": true,
+      "elapsed_s": 4.9530000002123415
+    },
+    {
+      "channel": 4,
+      "voltage_limit_v": 24.0,
+      "current_limit_a": 3.0,
+      "voltage_v": 0.833,
+      "current_a": 0.9992,
+      "enabled": true,
+      "elapsed_s": 5.3280000002123415
+    },
+    {
+      "channel": 4,
+      "voltage_limit_v": 24.0,
+      "current_limit_a": 3.0,
+      "voltage_v": 0.833,
+      "current_a": 0.9992,
+      "enabled": true,
+      "elapsed_s": 5.719000000040978
+    },
+    {
+      "channel": 4,
+      "voltage_limit_v": 24.0,
+      "current_limit_a": 3.0,
+      "voltage_v": 0.833,
+      "current_a": 0.9991,
+      "enabled": true,
+      "elapsed_s": 6.125
+    }
+  ],
+  "final": {
+    "channel": 4,
+    "voltage_limit_v": 24.0,
+    "current_limit_a": 3.0,
+    "voltage_v": 0.0,
+    "current_a": 0.0,
+    "enabled": false
+  }
+}

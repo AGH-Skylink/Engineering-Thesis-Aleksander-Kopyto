@@ -1,0 +1,44 @@
+{
+  "identity": "HAMEG,HMP4040,015386823,HW50020001/SW2.21",
+  "address": "FTDI::014862160::INSTR",
+  "coil_channel": 4,
+  "time_utc": "2026-12-21T14:17:05.008338+00:00",
+  "channels": [
+    {
+      "channel": 1,
+      "voltage_limit_v": 24.0,
+      "current_limit_a": 0.161,
+      "voltage_v": 0.0,
+      "current_a": 0.0,
+      "enabled": false
+    },
+    {
+      "channel": 2,
+      "voltage_limit_v": 12.0,
+      "current_limit_a": 3.0,
+      "voltage_v": 0.0,
+      "current_a": 0.0,
+      "enabled": false
+    },
+    {
+      "channel": 3,
+      "voltage_limit_v": 0.1,
+      "current_limit_a": 3.0,
+      "voltage_v": 0.0,
+      "current_a": 0.0,
+      "enabled": false
+    },
+    {
+      "channel": 4,
+      "voltage_limit_v": 24.0,
+      "current_limit_a": 3.0,
+      "voltage_v": 0.0,
+      "current_a": 0.0,
+      "enabled": false
+    }
+  ],
+  "arb_timer_test": {
+    "result": "FAILED",
+    "reason": "At finite ARB completion the firmware returned to roughly 1 A even with static APPL 0 V / 0.001 A. Software confirmed OUTP 0 after both tests. Do not rely on ARB as an independent current cutoff."
+  }
+}

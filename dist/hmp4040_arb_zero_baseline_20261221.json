@@ -1,0 +1,89 @@
+{
+  "identity": "HAMEG,HMP4040,015386823,HW50020001/SW2.21",
+  "channel": 4,
+  "static_voltage_v": 0.0,
+  "static_current_limit_a": 0.001,
+  "arb_commands": [
+    "ARB:DATA 2,0.1000,3.00,0,0,1.00",
+    "ARB:REP 1",
+    "ARB:TRAN 4",
+    "ARB:STAR 4"
+  ],
+  "observations_transcribed_from_console": [
+    {
+      "elapsed_s": 0.44,
+      "voltage_v": 0.082,
+      "current_a": 0.0006,
+      "enabled": true
+    },
+    {
+      "elapsed_s": 0.86,
+      "voltage_v": 0.082,
+      "current_a": 0.0984,
+      "enabled": true
+    },
+    {
+      "elapsed_s": 1.27,
+      "voltage_v": 0.082,
+      "current_a": 0.0984,
+      "enabled": true
+    },
+    {
+      "elapsed_s": 1.7,
+      "voltage_v": 0.082,
+      "current_a": 0.0984,
+      "enabled": true
+    },
+    {
+      "elapsed_s": 2.12,
+      "voltage_v": 0.082,
+      "current_a": 0.0984,
+      "enabled": true
+    },
+    {
+      "elapsed_s": 2.53,
+      "voltage_v": 0.082,
+      "current_a": 0.0984,
+      "enabled": true
+    },
+    {
+      "elapsed_s": 2.97,
+      "voltage_v": 0.082,
+      "current_a": 0.0984,
+      "enabled": true
+    },
+    {
+      "elapsed_s": 3.39,
+      "voltage_v": 0.032,
+      "current_a": 0.0003,
+      "enabled": true
+    },
+    {
+      "elapsed_s": 3.8,
+      "voltage_v": 0.001,
+      "current_a": 0.0003,
+      "enabled": true
+    },
+    {
+      "elapsed_s": 4.19,
+      "voltage_v": 0.001,
+      "current_a": 0.0003,
+      "enabled": true
+    },
+    {
+      "elapsed_s": 4.58,
+      "voltage_v": 0.832,
+      "current_a": 0.5844,
+      "enabled": true
+    }
+  ],
+  "result": "Unexpected return of current after finite sequence; stopped immediately",
+  "final_readback": {
+    "channel": 4,
+    "voltage_limit_v": 24.0,
+    "current_limit_a": 3.0,
+    "voltage_v": 0.0,
+    "current_a": 0.0,
+    "enabled": false
+  }
+}

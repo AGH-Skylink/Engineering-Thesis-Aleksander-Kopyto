@@ -1,0 +1,44 @@
+{
+  "time_utc": "2026-12-23T21:54:05.064025+00:00",
+  "target_current_a": 0.5,
+  "resistance_ohm": 0.8590308370044053,
+  "warm_threshold_ohm": 0.8492801439712059,
+  "ready": false,
+  "readings": [
+    {
+      "channel": 4,
+      "voltage_limit_v": 0.656,
+      "current_limit_a": 0.5,
+      "voltage_v": 0.429,
+      "current_a": 0.4994,
+      "enabled": true,
+      "read_at_utc": "2026-12-23T21:54:04.573808+00:00",
+      "monitoring": {
+        "readbacks": 6,
+        "max_abs_current_a": 0.4995,
+        "max_voltage_v": 0.429,
+        "max_active_setpoint_a": 0.5
+      },
+      "resistance_ohm": 0.8590308370044053,
+      "power_w": 0.2142426,
+      "remaining_s": 11.07799999974668,
+      "warm": true
+    }
+  ],
+  "final": {
+    "channel": 4,
+    "voltage_limit_v": 5.0,
+    "current_limit_a": 2.98,
+    "voltage_v": 0.0,
+    "current_a": 0.0,
+    "enabled": false,
+    "read_at_utc": "2026-12-23T21:54:04.783208+00:00",
+    "monitoring": {
+      "readbacks": 9,
+      "max_abs_current_a": 0.4995,
+      "max_voltage_v": 0.429,
+      "max_active_setpoint_a": 0.5
+    }
+  },
+  "limit_fault": false
+}

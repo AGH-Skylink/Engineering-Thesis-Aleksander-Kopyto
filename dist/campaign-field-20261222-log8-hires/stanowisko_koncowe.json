@@ -1,0 +1,59 @@
+{
+  "time_utc": "2026-12-23T20:54:45.286728+00:00",
+  "campaign_state": "STOPPED",
+  "read_only": true,
+  "errors": {},
+  "hmp4040": {
+    "identity": "HAMEG,HMP4040,015386823,HW50020001/SW2.21",
+    "address": "FTDI::014862160::INSTR",
+    "channels": [
+      {
+        "channel": 1,
+        "voltage_limit_v": 24.0,
+        "current_limit_a": 0.161,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false
+      },
+      {
+        "channel": 2,
+        "voltage_limit_v": 12.0,
+        "current_limit_a": 3.0,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false
+      },
+      {
+        "channel": 3,
+        "voltage_limit_v": 0.1,
+        "current_limit_a": 3.0,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false
+      },
+      {
+        "channel": 4,
+        "voltage_limit_v": 5.0,
+        "current_limit_a": 2.98,
+        "voltage_v": 0.0,
+        "current_a": 0.0,
+        "enabled": false
+      }
+    ]
+  },
+  "sg386": {
+    "*IDN?": "Stanford Research Systems,SG386,s/n001740,ver1.24.26",
+    "FREQ?": "2820407369.556000",
+    "AMPR?": "-10.00",
+    "ENBR?": "0"
+  },
+  "scope": {
+    "*IDN?": "AGILENT TECHNOLOGIES,DSO-X 3034A,MY53160630,02.66.2024012316",
+    ":SYST:ERR?": "+0,\"No error\""
+  },
+  "pulse_streamer": {
+    "serial": "00:26:32:F0:6F:14",
+    "streaming": false
+  },
+  "verified_off": true
+}
