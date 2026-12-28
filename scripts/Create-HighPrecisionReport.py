@@ -16,6 +16,7 @@ from scipy.optimize import brentq, curve_fit, least_squares
 from scipy.signal import find_peaks, lombscargle
 from scipy.special import roots_hermitenorm, voigt_profile
 
+from nv_lab.plot_style import apply_origin_style
 from nv_lab.campaign_analysis import audit_csv, audit_run, _page, _paragraph, _plot_style, _table, write_csv
 from nv_lab.core.fitting import measurement_series
 from nv_lab.core.pulsed import PulsedConfig, compile_pulsed
@@ -437,7 +438,7 @@ def main(argv=None):
                "near_peak_99_percent_ns": [float(near.min()), float(near.max())]}
     (out/"analysis.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
 
-    plt.rcParams.update({"font.family": "DejaVu Sans", "pdf.fonttype": 42, "font.size": 10})
+    apply_origin_style(plt)
     for name, plot, new, old, models in (("rabi_8x", rabi_plot, rabi, old_rabi, comparison),
                                         ("pulsed_odmr_8x", spectrum_plot, pulse, old_pulse, lines)):
         fig, axes = plt.subplots(2, 1, figsize=(9, 6), sharex=True, gridspec_kw={"height_ratios": [3, 1.2]}, layout="constrained")

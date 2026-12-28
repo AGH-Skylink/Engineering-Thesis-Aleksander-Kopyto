@@ -177,6 +177,8 @@ class OfflineWindowTests(unittest.TestCase):
         deadline = time.monotonic() + timeout
         while not condition() and time.monotonic() < deadline:
             QTest.qWait(10)
+            # qWait keeps the GIL; sleeping lets Python worker threads (fits) progress.
+            time.sleep(.01)
         self.assertTrue(condition(), "Asynchronous diagnostic did not finish in time")
 
     def test_magnetic_workspace_connects_simulated_coils_and_calculates_field(self):
@@ -214,6 +216,39 @@ class OfflineWindowTests(unittest.TestCase):
         self.assertTrue(spectrum.save_button.isEnabled())
         spectrum.strain.setValue(20.)
         self.assertFalse(spectrum.save_button.isEnabled())
+
+    def test_spectrum_panel_uses_zero_field_strain_for_doublets(self):
+        import math
+        import numpy as np
+        from nv_lab.core.fitting import MeasurementSeries
+        from nv_lab.core.magnetics import GAMMA_MHZ_PER_MT, N14_AXIAL_HYPERFINE_MHZ
+        w = self.window
+        w.environment.setCurrentIndex(0)
+        w.workspace_tabs.setCurrentIndex(1)
+        w.show()
+        x = np.linspace(2840., 2900., 401)
+
+        def spectrum(axial, seed):
+            y = .4 + sum(4/3*sum(1/(1+4*((x-f)/7.2)**2) for f in (2870-h, 2870+h))
+                         for h in (math.hypot(1.6, axial+N14_AXIAL_HYPERFINE_MHZ*m) for m in (-1, 0, 1)))
+            return MeasurementSeries("CW_ODMR", x*1e6, y+np.random.default_rng(seed).normal(0, .03, len(x)), "%")
+
+        panel = w.magnetics.spectrum
+        panel.set_series(spectrum(0., 1), "zero.json", True)
+        self.wait_until(lambda: panel.worker is None, 90)
+        self.assertEqual(panel.fit.parameters["line_model"], "doublet")
+        panel.zero_field_button.click()
+        self.wait_until(lambda: panel.worker is None, 90)
+        self.assertAlmostEqual(panel.strain.value(), 1.6, delta=.2)
+        panel.max_field.setValue(.3)
+        panel.set_series(spectrum(GAMMA_MHZ_PER_MT*.12, 2), "field.json", True)
+        self.wait_until(lambda: panel.worker is None, 90)
+        self.assertEqual(panel.fit.field["model"], "spin1_doublets")
+        self.assertAlmostEqual(panel.estimate.projections_mt[0], .12, delta=.01)
+        self.assertTrue(panel.save_button.isEnabled())
+        panel.line_model.setCurrentIndex(2)
+        self.wait_until(lambda: panel.worker is None, 90)
+        self.assertEqual(panel.fit.parameters["line_model"], "lorentz")
 
     def test_coil_mapping_and_calibration_saved_in_station_settings(self):
         w = self.window

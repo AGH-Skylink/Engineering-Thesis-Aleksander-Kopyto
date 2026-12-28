@@ -7,9 +7,9 @@ import json
 from pathlib import Path
 
 import pyvisa
-from pulsestreamer import PulseStreamer
 
 from nv_lab.core.odmr import StationConfig
+from nv_lab.hardware.qcodes_drivers import SwabianPulseStreamer, instrument_name
 from nv_lab.hardware.hmp4040 import CoilSettings, discover_hmp, open_hmp
 
 
@@ -57,9 +57,12 @@ def main(argv=None):
         except Exception as exc:
             snapshot["errors"]["sg386"] = str(exc)
         try:
-            device = PulseStreamer(station.pulse_address)
-            snapshot["pulse_streamer"] = {"serial": device.getSerial(), "firmware": device.getFirmwareVersion(),
-                                           "streaming": bool(device.isStreaming()), "finished": bool(device.hasFinished())}
+            device = SwabianPulseStreamer(instrument_name("pulse_streamer"), station.pulse_address)
+            try:
+                snapshot["pulse_streamer"] = {"serial": device.serial(), "firmware": device.firmware_version(),
+                                               "streaming": device.is_streaming(), "finished": device.has_finished()}
+            finally:
+                device.close()
         except Exception as exc:
             snapshot["errors"]["pulse_streamer"] = str(exc)
         try:

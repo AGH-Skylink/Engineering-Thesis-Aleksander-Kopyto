@@ -8,8 +8,9 @@ from dataclasses import replace
 import numpy as np
 
 from nv_lab.core.fitting import MeasurementSeries
-from nv_lab.core.magnetics import (GAMMA_MHZ_PER_MT, NV_AXES, ZeemanPair, coil_field_mt,
-                                    estimate_field, fit_spectrum, magnitude_from_pair, suggest_pairs)
+from nv_lab.core.magnetics import (GAMMA_MHZ_PER_MT, N14_AXIAL_HYPERFINE_MHZ, NV_AXES, ZeemanPair, coil_field_mt,
+                                    doublet_pairs, doublet_transitions, estimate_field, fit_spectrum,
+                                    fit_spin1_doublets, fit_zero_field_doublet, magnitude_from_pair, suggest_pairs)
 from nv_lab.hardware.hmp4040 import CoilSettings, HMP4040Controller, resource_address
 from nv_lab.core.coil import MU0, SquareCoil
 from nv_lab.core.field_calibration import FieldSpectrum, fit_field_model, spin1_transitions
@@ -102,6 +103,78 @@ class MagnetometryTests(unittest.TestCase):
         self.assertAlmostEqual(model.magnitude_mt_per_a,expected,places=2)
         self.assertGreater(min(model.scan_r_squared),.99)
 
+    @staticmethod
+    def _strain_doublets(x, center, strain, axial_values, amplitudes, width):
+        y = np.zeros_like(x)
+        for axial, amplitude in zip(axial_values, amplitudes):
+            for state in (-1, 0, 1):
+                half = math.hypot(strain, axial + N14_AXIAL_HYPERFINE_MHZ*state)
+                y += amplitude/3*sum(1/(1+4*((x-f)/width)**2) for f in (center-half, center+half))
+        return y
+
+    def test_zero_field_doublet_recovers_strain_hidden_in_one_maximum(self):
+        x = np.linspace(2840, 2900, 401)
+        y = .3 + self._strain_doublets(x, 2870., 1.7, [0.], [4.], 7.2)
+        series = MeasurementSeries("CW_ODMR", x*1e6, y + np.random.default_rng(7).normal(0, .03, len(x)), "%")
+        lorentz = fit_spectrum(series)
+        self.assertEqual(len(lorentz.resonances), 1)
+        fit = fit_zero_field_doublet(series)
+        self.assertAlmostEqual(fit.center_mhz, 2870., delta=.05)
+        self.assertAlmostEqual(fit.strain_mhz, 1.7, delta=.15)
+        self.assertAlmostEqual(fit.fwhm_mhz, 7.2, delta=.3)
+        self.assertGreater(fit.strain_std_mhz, 0)
+        self.assertLess(fit.bic, lorentz.bic - 10)
+
+    def test_spin1_doublets_recover_projections_above_strain(self):
+        x = np.linspace(2830, 2910, 541)
+        fields = (.06, .33)
+        y = .2 + self._strain_doublets(x, 2870.1, 1.7, [GAMMA_MHZ_PER_MT*b for b in fields], [2., 2.5], 6.8)
+        series = MeasurementSeries("PULSED_ODMR", x*1e6, y + np.random.default_rng(3).normal(0, .02, len(x)), "%")
+        fit = fit_spin1_doublets(series, 1.7, max_axial_mhz=GAMMA_MHZ_PER_MT*.5)
+        self.assertEqual(len(fit.doublets), 2)
+        for doublet, field in zip(fit.doublets, fields):
+            self.assertAlmostEqual(doublet.projection_mt, field, delta=.01)
+            self.assertGreater(doublet.projection_std_mt, 0)
+        self.assertGreater(fit.r_squared, .99)
+        with self.assertRaises(ValueError):
+            fit_spin1_doublets(series, -1.)
+
+    def test_doublet_pairs_reproduce_projection_and_uncertainty(self):
+        x = np.linspace(2830, 2910, 541)
+        y = .2 + self._strain_doublets(x, 2870., 1.6, [0., GAMMA_MHZ_PER_MT*.3], [2., 2.5], 7.)
+        series = MeasurementSeries("CW_ODMR", x*1e6, y + np.random.default_rng(5).normal(0, .02, len(x)), "%")
+        fit = fit_spin1_doublets(series, 1.6, max_axial_mhz=GAMMA_MHZ_PER_MT*.5)
+        estimate = estimate_field(doublet_pairs(fit), fit.strain_mhz)
+        for doublet, projection, std in zip(fit.doublets, estimate.projections_mt, estimate.projection_std_mt):
+            self.assertAlmostEqual(projection, doublet.projection_mt, places=6)
+            if doublet.axial_mhz > 1e-6:
+                self.assertAlmostEqual(std, doublet.projection_std_mt, places=9)
+        self.assertAlmostEqual(estimate.projections_mt[0], 0., delta=.02)
+        lines = doublet_transitions(fit)
+        self.assertEqual(len(lines), 4)
+        self.assertEqual([line.frequency_mhz for line in lines], sorted(line.frequency_mhz for line in lines))
+
+    def test_joint_field_fit_recovers_common_strain_at_low_field(self):
+        currents = np.array([0., .1, .26, .43, .7])
+        expected, strain = .55, 1.7
+        projections = np.array([0., math.sqrt(2/3)])
+        frequencies = spin1_transitions(currents, expected, projections, np.full(len(currents), 2870.), strain, True)
+        self.assertEqual(frequencies.shape, (len(currents), 2, 6))
+        np.testing.assert_allclose(frequencies[0, 0, 2:4], [2870.-strain, 2870.+strain], atol=1e-9)
+        x = np.linspace(2835, 2905, 351)
+        rng = np.random.default_rng(11)
+        scans = []
+        for current, lines in zip(currents, frequencies):
+            y = .1+3*np.sum(np.array([.4, .6])[:, None]*np.sum(1/(1+4*((x[None, None, :]-lines[:, :, None])/7.)**2), axis=1), axis=0)/3
+            scans.append(FieldSpectrum(current, x, y+rng.normal(0, .03, len(x))))
+        fitted = fit_field_model(scans, 2870., .5, "110", strain_mhz=1., fit_strain=True, hyperfine=True, shared_width=True)
+        without = fit_field_model(scans, 2870., .5, "110")
+        self.assertAlmostEqual(fitted.strain_mhz, strain, delta=.1)
+        self.assertAlmostEqual(fitted.magnitude_mt_per_a, expected, delta=.02)
+        self.assertGreater(fitted.strain_std_mhz, 0)
+        self.assertTrue(fitted.summary()["strain_fitted"])
+        self.assertLess(fitted.bic, without.bic - 10)
+
     def test_eight_distinct_lines_give_four_projections(self):
         expected = np.array([1.2, -.8, .3])
         projections = np.abs(NV_AXES@expected)
@@ -143,6 +216,10 @@ class SupplyFixture:
         self.writes = []
         self.error = '0,"No error"'
         self.fail_enable = False
+        self.closed = False
+
+    def close(self):
+        self.closed = True
 
     def write(self, command):
         self.writes.append(command)

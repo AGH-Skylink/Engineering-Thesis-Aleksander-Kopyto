@@ -1,0 +1,34 @@
+% Układ strony tytułowej jak w obu pracach wzorcowych (WFiIS AGH, „Projekt dyplomowy”).
+\begin{titlepage}
+  \centering
+  \IfFileExists{rysunki/logo_agh.pdf}{\includegraphics[height=3cm]{logo_agh}\par\vspace{6mm}}{}
+  {\large WYDZIAŁ FIZYKI I INFORMATYKI STOSOWANEJ\par}
+  \vspace{1mm}
+  {\normalsize \MakeUppercase{\katedra}\par}
+  \vspace{3.2cm}
+  {\Large Projekt dyplomowy\par}
+  \vspace{1.2cm}
+  {\LARGE\bfseries \tytulPL\par}
+  \vspace{8mm}
+  {\large\itshape \tytulEN\par}
+  \vfill
+  {\large
+  \begin{tabular}{@{}l@{\hspace{1.2em}}l@{}}
+    Autor: & \autor\\[3pt]
+    Kierunek studiów: & \kierunek\\[3pt]
+    Opiekun pracy: & \opiekun\\
+  \end{tabular}\par}
+  \vspace{2cm}
+  {\large Kraków, \rok\par}
+\end{titlepage}
+
+\ifszkic
+\begin{uwaga}
+\begin{itemize}[leftmargin=1.2em]
+  \item Sprawdź aktualny wzór strony tytułowej WFiIS i wstaw logo AGH jako \plik{rysunki/logo_agh.pdf} (wtedy pojawi się automatycznie).
+  \item Uzupełnij katedrę i kierunek. Sprawdź, czy przy opiekunie spoza AGH (Zakład Fotoniki IF UJ) wydział wymaga opiekuna z WFiIS i jak wpisuje się go na stronie tytułowej.
+  \item Sprawdź pisownię nazwiska opiekuna z kartą tematu: na karcie jest „Mrozek”, w rozprawie doktorskiej \cite{mrozek2016phd} i w~\cite{mrozek2015t1} „Mrózek”.
+\end{itemize}
+\end{uwaga}
+\clearpage
+\fi

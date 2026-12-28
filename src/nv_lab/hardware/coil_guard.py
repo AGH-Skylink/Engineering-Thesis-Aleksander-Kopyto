@@ -170,11 +170,8 @@ def _guard_process(pipe, settings, backend, channel, resistance, limit, simulate
                 raise RuntimeError(f"CH{channel} jest już włączony. Zakończ poprzedni pomiar.")
             if not simulated:
                 for other in range(1, 5):
-                    if other != channel:
-                        with supply.selected_channel(other):
-                            selected = supply.resource.query("OUTP:SEL?").strip()
-                        if selected not in ("0", "+0", "OFF"):
-                            raise RuntimeError(f"CH{other} jest zaznaczony do wspólnego włączenia wyjść HMP4040.")
+                    if other != channel and supply.output_selected(other):
+                        raise RuntimeError(f"CH{other} jest zaznaczony do wspólnego włączenia wyjść HMP4040.")
             owned = _CurrentWindow(supply, channel, resistance, limit, settings.max_voltage_v)
             restore_voltage = min(original.voltage_limit_v, owned.voltage_limit)
             try:

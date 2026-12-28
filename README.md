@@ -61,7 +61,8 @@ Budowa modułowego programu do automatyzacji eksperymentów NV: CW ODMR, pulsed 
 - CW ODMR: sweep częstotliwości, odczyty RF OFF/ON, uśrednianie programowe,
   kontrast, surowe przebiegi, STOP, automatyczny zapis JSON/CSV i dziennik częściowy.
 - Stanowe symulatory SG386, Pulse Streamera, oscyloskopu, bramki lasera i HMP4040.
-- Rzeczywiste adaptery CW: SG386/QCoDeS, Pulse Streamer i DSO-X3034/PyVISA.
+- Sterowniki QCoDeS wszystkich przyrządów: SG386, DSO-X3034A, HMP4040 i Pulse Streamer
+  (`src/nv_lab/hardware/qcodes_drivers/`); procedury pomiaru korzystają wyłącznie z nich.
 - Silnik impulsowy: T1 z parą bez π / z π, Pulsed ODMR ze sweepem częstotliwości,
   T2 echo Hahna z końcowym π/2 o fazie 0°/180°, zewnętrzny trigger i uśrednianie
   oscyloskopu. Zapis obu surowych przebiegów, sekwencji i okien integracji.

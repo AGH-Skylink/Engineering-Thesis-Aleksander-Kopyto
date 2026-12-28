@@ -1,5 +1,9 @@
-"""HMP4040 readback and explicit independent-coil control (R&S HMP manual 04)."""
-from contextlib import contextmanager
+"""HMP4040 readback and explicit independent-coil control (R&S HMP manual 04).
+
+Every command goes through the QCoDeS driver
+:class:`nv_lab.hardware.qcodes_drivers.RohdeSchwarzHMP4040`; this module adds the
+error-queue check after each setting and the readback of every new state.
+"""
 from dataclasses import dataclass
 import math
 
@@ -83,82 +87,78 @@ def resource_address(address):
     return address if "::" in address else f"TCPIP0::{address}::5025::SOCKET"
 
 
-def _selected_number(reply):
-    value = reply.strip().strip('"').upper().replace("OUTP", "OUT")
-    if value not in ("OUT1", "OUT2", "OUT3", "OUT4"):
-        raise ValueError("HMP4040: nie rozpoznano aktualnie wybranego kanału.")
-    return int(value[-1])
+def _driver(device):
+    from nv_lab.hardware.qcodes_drivers.rohde_schwarz_hmp4040 import RohdeSchwarzHMP4040
+
+    return device if isinstance(device, RohdeSchwarzHMP4040) else RohdeSchwarzHMP4040.from_resource(device)
 
 
 class HMP4040Monitor:
-    def __init__(self, resource):
-        self.resource = resource
-        self.resource.read_termination = "\n"
-        self.resource.write_termination = "\n"
+    """Reads voltage and current of one output and restores the operator's channel selection."""
+
+    confirm_selection = False
+
+    def __init__(self, device):
+        """``device``: an opened RohdeSchwarzHMP4040, or a VISA resource or HO720 link to wrap in one.
+
+        A wrapped transport belongs to the driver from then on: QCoDeS closes it
+        when the driver is closed or garbage-collected.
+        """
+        self.instrument = _driver(device)
 
     def identify(self):
-        identity = self.resource.query("*IDN?").strip()
-        fields = identity.split(",")
-        if len(fields) < 2 or "HMP4040" not in fields[1].upper():
-            raise ValueError(f"Oczekiwano HMP4040, otrzymano: {identity}")
-        return identity
+        return self.instrument.identify()
 
-    @contextmanager
     def selected_channel(self, channel):
-        if type(channel) is not int or not 1 <= channel <= 4:
-            raise ValueError("HMP4040: kanał 1…4.")
-        selected = _selected_number(self.resource.query("INST?"))
-        try:
-            self.resource.write(f"INST OUT{channel}")
-            yield
-        finally:
-            self.resource.write(f"INST OUT{selected}")
+        return self.instrument.selected(channel, confirm=self.confirm_selection)
 
     def read_channel(self, channel):
         with self.selected_channel(channel):
-            voltage = float(self.resource.query("MEAS:VOLT?"))
-            current = float(self.resource.query("MEAS:CURR?"))
+            output = self.instrument.channel(channel)
+            voltage = output.measured_voltage()
+            current = output.measured_current()
             if not math.isfinite(voltage) or not math.isfinite(current):
                 raise ValueError("HMP4040: niepoprawny odczyt.")
             return {"channel": channel, "voltage_v": voltage, "current_a": current}
 
     def close(self):
-        self.resource.close()
+        self.instrument.close()
 
 
 class HMP4040Controller(HMP4040Monitor):
-    @contextmanager
-    def selected_channel(self, channel):
-        with super().selected_channel(channel):
-            actual = _selected_number(self.resource.query("INST?"))
-            if actual != channel:
-                raise RuntimeError(f"HMP4040: wybór CH{channel} nie został potwierdzony.")
-            yield
+    confirm_selection = True
 
-    def _checked_command(self, command):
-        self.resource.write(command)
-        response = self.resource.query("SYST:ERR?").strip()
+    def _checked(self, action, *arguments):
+        action(*arguments)
+        command = self.instrument.last_command
+        response = self.instrument.system_error()
         if int(response.split(",", 1)[0]) != 0:
             raise RuntimeError(f"HMP4040 — {command}: {response}")
 
     def _read_selected(self, channel):
-        voltage_limit, current_limit = map(float, self.resource.query("APPL?").strip().split(","))
-        voltage = float(self.resource.query("MEAS:VOLT?"))
-        current = float(self.resource.query("MEAS:CURR?"))
-        output = self.resource.query("OUTP?").strip().upper()
-        if output not in ("0", "1", "+0", "+1", "OFF", "ON") or not all(math.isfinite(x) for x in (voltage_limit, current_limit, voltage, current)):
+        output = self.instrument.channel(channel)
+        voltage_limit, current_limit = output.read_setpoints()
+        voltage = output.measured_voltage()
+        current = output.measured_current()
+        enabled = output.output()
+        if not all(math.isfinite(x) for x in (voltage_limit, current_limit, voltage, current)):
             raise ValueError("HMP4040: niepoprawny odczyt nastaw lub wyjścia.")
-        return CoilReading(channel, voltage_limit, current_limit, voltage, current, output in ("1", "+1", "ON"))
+        return CoilReading(channel, voltage_limit, current_limit, voltage, current, enabled)
 
     def read_state(self, channel):
         with self.selected_channel(channel):
             return self._read_selected(channel)
 
+    def output_selected(self, channel):
+        """Whether the output is marked for the common switch OUTP:GEN."""
+        with self.selected_channel(channel):
+            return self.instrument.channel(channel).output_selected()
+
     def apply(self, channel, current_a, voltage_v):
         if not math.isfinite(current_a) or not math.isfinite(voltage_v) or not 0 <= current_a <= 10 or not 0 <= voltage_v <= 32:
             raise ValueError("HMP4040: prąd 0–10 A, napięcie 0–32 V.")
         with self.selected_channel(channel):
-            self._checked_command(f"APPL {voltage_v:.3f},{current_a:.4f}")
+            self._checked(self.instrument.channel(channel).apply, voltage_v, current_a)
             state = self._read_selected(channel)
             if not math.isclose(state.current_limit_a, current_a, abs_tol=.0011) or not math.isclose(state.voltage_limit_v, voltage_v, abs_tol=.0011):
                 raise RuntimeError(f"HMP4040 CH{channel}: nastawa różni się od odczytu z urządzenia.")
@@ -168,8 +168,9 @@ class HMP4040Controller(HMP4040Monitor):
         if type(enabled) is not bool:
             raise ValueError("Stan wyjścia musi być logiczny.")
         with self.selected_channel(channel):
+            output = self.instrument.channel(channel).output
             try:
-                self._checked_command(f"OUTP {int(enabled)}")
+                self._checked(output, enabled)
                 state = self._read_selected(channel)
                 if state.enabled != enabled:
                     raise RuntimeError(f"HMP4040 CH{channel}: nie potwierdzono stanu wyjścia.")
@@ -177,7 +178,7 @@ class HMP4040Controller(HMP4040Monitor):
             except Exception as exc:
                 if enabled:
                     try:
-                        self._checked_command("OUTP 0")
+                        self._checked(output, False)
                     except Exception as failure:
                         raise RuntimeError(f"{exc}; ponowne wyłączenie CH{channel}: {failure}") from exc
                 raise
@@ -214,11 +215,16 @@ def open_hmp(manager, settings, timeout_s):
             resource.parity = Parity.none
             resource.stop_bits = StopBits.one
             resource.flow_control = ControlFlow.rts_cts if settings.handshake else ControlFlow(0)
-        controller = HMP4040Controller(resource)
+        instrument = _driver(resource)
+    except Exception:
+        resource.close()
+        raise
+    try:
+        controller = HMP4040Controller(instrument)
         identity = controller.identify()
         return controller, identity
     except Exception:
-        resource.close()
+        instrument.close()
         raise
 
 

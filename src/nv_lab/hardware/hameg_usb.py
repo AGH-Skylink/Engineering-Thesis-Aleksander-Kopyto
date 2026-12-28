@@ -55,13 +55,14 @@ def hameg_usb_addresses():
 
 
 class HamegUSBResource:
-    """Minimal resource with the write/query/close interface used by the HMP driver."""
+    """Minimal resource with the write/query/close interface and the attributes QCoDeS reads."""
 
     def __init__(self, serial, timeout_ms):
         self.driver = D2XX()
         if serial not in {device[0] for device in self.driver.devices()}:
             raise ValueError(f"Nie znaleziono HAMEG HO720 o numerze {serial}.")
         self.handle = HANDLE()
+        self.resource_name = f"FTDI::{serial}::INSTR"
         self.timeout_ms = int(timeout_ms)
         self.read_termination = self.write_termination = "\n"
         self.buffer = b""
@@ -77,6 +78,17 @@ class HamegUSBResource:
         except Exception:
             self.close()
             raise
+
+    @property
+    def timeout(self):
+        """Read and write timeout in milliseconds, as for a PyVISA resource."""
+        return self.timeout_ms
+
+    @timeout.setter
+    def timeout(self, value):
+        self.timeout_ms = int(value)
+        if self.handle:
+            self.driver.call("FT_SetTimeouts", [HANDLE, DWORD, DWORD], self.handle, self.timeout_ms, self.timeout_ms)
 
     def write(self, command):
         data = (command + self.write_termination).encode("ascii")

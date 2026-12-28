@@ -1,0 +1,295 @@
+% Rezerwa: rysunki, tabele i listingi wyjęte ze szkieletu, żeby praca zmieściła się w 26--35 stronach.
+% Ten plik nie jest kompilowany (main.tex go nie wczytuje).
+% Żeby dodać element: skopiuj go do rozdziału i usuń coś o podobnej objętości.
+% Odwołania \ref w podpisach mogą wskazywać etykiety, których już nie ma.
+
+% ======================================================================
+% Stanowisko
+% ======================================================================
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.85\linewidth]{stanowisko/stanowisko_stol}
+  \caption{Stół optyczny stanowiska ODMR w Zakładzie Fotoniki IF UJ.}
+  \label{rys:stol}
+  \notarys{Oznacz na zdjęciu (np. literami) laser, tor optyczny, obiektyw z uchwytem próbki i detektor i opisz je w podpisie.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.85\linewidth]{stanowisko/oscyloskop_odmr_cw}
+  \caption{Ekran oscyloskopu DSO-X 3034A podczas skanu CW ODMR: kanał 4 (napięcie piłokształtne MODULATION OUT generatora SG386) i kanał 3.}
+  \label{rys:ekran-oscyloskopu}
+  \notarys{Sprawdź opis kanałów z konfiguracją pomiaru, z którego pochodzi zdjęcie.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{.36\linewidth}\centering
+    \includegraphics[width=\linewidth]{pole/cewka_kwadratowa_ch4}
+    \caption{}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{.6\linewidth}\centering
+    \includegraphics[width=\linewidth]{pole/pomiary_oporu_kontrola_pradu}
+    \caption{}
+  \end{subfigure}
+  \caption{Cewka kwadratowa CH4: (a) stosunek pola do prądu wzdłuż osi z prawa Biota--Savarta; (b) przyrost pola wyznaczony z odczytów prądu w pierwszych sekundach po włączeniu, a pod spodem pole w środku cewki i moc wydzielana w uzwojeniu w funkcji pola z kalibracji.}
+  \label{rys:cewka}
+\end{figure}
+
+% ======================================================================
+% Warsztat i architektura
+% ======================================================================
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Najważniejsze biblioteki. Wersje według \texttt{requirements-lab-py312.txt} (Python 3.12).}
+  \label{tab:biblioteki}
+  \begin{tabularx}{\linewidth}{@{}llX@{}}
+    \toprule
+    Biblioteka & Wersja & Zastosowanie \\
+    \midrule
+    QCoDeS \cite{qcodes} & 0.63.0 & sterowniki urządzeń: klasy \texttt{Instrument} i \texttt{Parameter} z walidatorami \\
+    PyVISA, PyVISA-py \cite{pyvisa} & 1.16.2, 0.8.1 & komunikacja SCPI przez LAN i USB \\
+    pulsestreamer & 2.1.2 & klient JSON-RPC Pulse Streamera \cite{swabian_ps} \\
+    PySide6 (Qt 6) \cite{pyside6} & 6.12.0 & interfejs graficzny, wątki, sygnały i sloty \\
+    pyqtgraph \cite{pyqtgraph} & 0.14.0 & wykresy na żywo w GUI \\
+    NumPy \cite{numpy}, SciPy \cite{scipy} & 2.5.5, 1.18.1 & obliczenia i dopasowania \\
+    Matplotlib \cite{matplotlib} & 3.11 & raporty PDF i rysunki do pracy \\
+    PyInstaller & --- & wersja wykonywalna \texttt{NVLab.exe} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{lstlisting}[caption={Porty urządzeń impulsowych (\texttt{src/nv\_lab/core/ports.py}).}, label={lst:porty}]
+class PulseBackend(Protocol):
+    def upload(self, sequence: CompiledSequence) -> None: ...
+    def start(self, repetitions: int) -> None: ...
+    def is_running(self) -> bool: ...
+    def safe_stop(self) -> None: ...
+
+class MicrowaveSource(Protocol):
+    def configure(self, frequency_hz: float, power_dbm: float) -> None: ...
+    def set_output(self, enabled: bool) -> None: ...
+    def disable_output(self) -> None: ...
+
+class Oscilloscope(Protocol):
+    def arm(self) -> None: ...
+    def fetch_waveform(self) -> tuple[list[float], float]: ...
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Wybór wyjścia HMP4040 na czas bloku poleceń (\texttt{src/nv\_lab/hardware/qcodes\_drivers/rohde\_schwarz\_hmp4040.py}).}, label={lst:hmp-wybor}]
+@contextmanager
+def selected(self, channel, *, confirm=True):
+    self.channel(channel)
+    if self._selection == channel:
+        yield
+        return
+    previous = self.selected_output()
+    outer = self._selection
+    try:
+        self.write(f"INST OUT{channel}")
+        self._selection = channel
+        if confirm and self.selected_output() != channel:
+            raise RuntimeError(...)
+        yield
+    finally:
+        self._selection = outer
+        self.write(f"INST OUT{previous}")
+\end{lstlisting}
+
+% ======================================================================
+% Procedury i interfejs
+% ======================================================================
+
+\rysunekdozrobienia{Diagram sekwencji UML: silnik pomiaru, SG386, Pulse Streamer i oscyloskop dla jednego punktu, z pętlą ponawiania przy braku świeżego triggera.}{Wymiana komunikatów podczas pomiaru jednego punktu.}{rys:cykl}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.8\linewidth]{kampania_20261220/usrednianie_snr}
+  \caption{Zmierzony wzrost SNR reszt dopasowania po zwiększeniu uśredniania sprzętowego i porównanie z modelem $\sqrt{N_2/N_1}$ w pomiarach pięciu trybów; pod słupkami liczba uśrednień (kampania z 20.12.2026).}
+  \label{rys:snr}
+  \notarys{Rysunek w dawnym stylu, wygeneruj go ponownie (patrz rys.~\ref{rys:sekwencje}).}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{.48\linewidth}\includegraphics[width=\linewidth]{pole/kampania_w_funkcji_pola}\caption{}\end{subfigure}\hfill
+  \begin{subfigure}[b]{.48\linewidth}\includegraphics[width=\linewidth]{pole/nadzor_temperatury_uzwojenia}\caption{}\end{subfigure}
+  \caption{Kampania w funkcji pola: (a) maksymalne pole z odczytów prądu w każdym skanie względem pola zadanego; (b) względna zmiana rezystancji uzwojenia w trakcie kampanii z progiem przerwy chłodzenia i granicą przerwania, a pod spodem próby gotowości po chłodzeniu.}
+  \label{rys:kampania}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{gui/t2-sequence}\caption{}\end{subfigure}\hfill
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{gui/pulsed-scope-simulator}\caption{}\end{subfigure}
+  \caption{Podgląd w GUI w trybie symulatora: (a) sekwencja echa Hahna; (b) przebieg oscyloskopu z oknami integracji w pomiarze Pulsed ODMR.}
+  \label{rys:gui-podglad}
+\end{figure}
+
+\rysunekdozrobienia{Zrzut zakładki Magnetyka: widmo z dopasowaniem dubletów, wartości $E$ i $B_\parallel$, panel cewki.}{Zakładka Magnetyka z dopasowaniem dubletów spinu 1.}{rys:gui-magnetyka}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{gui/help-equipment}
+  \caption{Panel pomocy ze schematem połączeń aparatury i stanem przyrządów (tryb symulatora).}
+  \label{rys:gui-pomoc}
+\end{figure}
+
+% ======================================================================
+% Weryfikacja
+% ======================================================================
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{gui/audyt-cw-odmr}
+  \caption{Pierwsze trzy ukończone skany CW ODMR na stanowisku (30.11--1.12.2026, 101 punktów w zakresie \qtyrange{2820}{2920}{\MHz}) przy nastawach \qtylist{-30;-32;-10}{\dBm}: różnica odczytów RF~OFF i RF~ON (z lewej) oraz średnie poziomy kanału CH2 (z prawej). W dwóch pierwszych skanach przy skali \qty{1}{\volt}/dz krok kwantyzacji wynosił \qty{40.2}{\mV}, a odczyty ON i OFF były silnie skorelowane.}
+  \label{rys:audyt-cw}
+\end{figure}
+
+% ======================================================================
+% Analiza i wyniki
+% ======================================================================
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.75\linewidth]{kampania_20261220/ksztalty_linii}
+  \caption{Widma CW i Pulsed ODMR o zwiększonym uśrednianiu dopasowane funkcjami Lorentza, Gaussa i Voigta (kampania z 20.12.2026, \qty{-10}{\dBm}).}
+  \label{rys:ksztalty}
+  \notarys{Rysunek w dawnym stylu, wygeneruj go ponownie (patrz rys.~\ref{rys:sekwencje}).}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.85\linewidth]{pole/modul_pola_wspolny_model_spinu_1}
+  \caption{Widma CW ODMR dla sześciu wartości pola (przesunięte pionowo) i wspólny model spinu 1: kierunek [110], $|B|/I = \qty{0.5355 \pm 0.0056}{\mT\per\ampere}$, $E = \qty{1.695 \pm 0.027}{\MHz}$.}
+  \label{rys:model-wspolny}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.8\linewidth]{kampania_20261220/cw_porownanie}
+  \caption{Widmo CW ODMR przy \qty{-10}{\dBm} (kampania z 20.12.2026): średnia z trzech powtórzeń z odchyleniem standardowym i jej dopasowanie oraz pomiar z uśrednianiem AVER = 256 (121 punktów) z dopasowaniem; pod spodem reszty.}
+  \label{rys:cw}
+  \notarys{Dawny styl, dopasowanie pojedynczym Lorentzem: wygeneruj ponownie.}
+\end{figure}
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\linewidth,height=.86\textheight,keepaspectratio,page=1]{model_linii/porownanie_modeli}
+  \caption{Widma CW ODMR dla sześciu wartości pola cewki dopasowane jedną funkcją Lorentza i dubletami spinu 1 ($E = \qty{1.60}{\MHz}$); w środkowej i prawej kolumnie reszty obu modeli. W legendach $R^2$ i różnica BIC na korzyść dubletów.}
+  \label{rys:porownanie-modeli}
+\end{figure}
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\linewidth,height=.86\textheight,keepaspectratio,page=2]{model_linii/porownanie_modeli}
+  \caption{Widma Pulsed ODMR dla pięciu wartości pola dopasowane jedną funkcją Lorentza i dubletami spinu 1, z resztami obu modeli.}
+  \label{rys:porownanie-modeli-pulsed}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{kampania_20261220/pulsed_odmr_porownanie}\caption{}\end{subfigure}\hfill
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{wysoka_rozdzielczosc/pulsed_odmr_8x}\caption{}\end{subfigure}
+  \caption{Pulsed ODMR przy \qty{-10}{\dBm}: (a) średnia z trzech powtórzeń i pomiar z AVER = 512 (kampania z 20.12.2026); (b) porównanie pomiaru z 20.12 i pomiaru z ośmiokrotnie gęstszą osią z 21.12.2026; modele: Lorentz, tryplet $^{14}$N (\qty{2.16}{\MHz}) i impuls prostokątny z poszerzeniem Gaussa.}
+  \label{rys:pulsed}
+  \notarys{Dawny styl: wygeneruj ponownie (\texttt{Create-MeasurementReport.py}, \texttt{Create-HighPrecisionReport.py}).}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{kampania_20261220/rabi_porownanie}\caption{}\end{subfigure}\hfill
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{wysoka_rozdzielczosc/rabi_8x}\caption{}\end{subfigure}\\[2mm]
+  \begin{subfigure}[b]{.6\linewidth}\includegraphics[width=\linewidth]{kampania_20261220/rabi_moc}\caption{}\end{subfigure}
+  \caption{Oscylacje Rabiego przy \qty{2870}{\MHz}: (a) średnia z trzech powtórzeń i pomiar z AVER = 1024 (20.12.2026); (b) pomiar z gęstszą osią (21.12.2026) z modelem jednej oscylacji i modelem wybranym; (c) częstotliwość Rabiego w funkcji pierwiastka mocy generatora (\qtyrange{-25}{-10}{\dBm}) z porównaniem z~\cite{kaldan2020}.}
+  \label{rys:rabi}
+  \notarys{Dawny styl: wygeneruj ponownie.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.8\linewidth]{kampania_20261220/t1_porownanie}
+  \caption{Relaksacja T1: różnica odczytów bez impulsu $\pi$ i z impulsem w funkcji $\tau$, średnia z trzech powtórzeń i pomiar z AVER = 512 z dopasowaniami (kampania z 20.12.2026).}
+  \label{rys:t1}
+  \notarys{Dawny styl: wygeneruj ponownie.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.75\linewidth]{kampania_20261220/kontrole_poza_rezonansem}
+  \caption{Kontrola specyficzności: T1 (u góry) i echo T2 (u dołu) przy częstotliwości rezonansowej \qty{2870.1}{\MHz} i przy częstotliwości odstrojonej \qty{2820}{\MHz} (\qty{-10}{\dBm}).}
+  \label{rys:kontrole}
+  \notarys{Dawny styl: wygeneruj ponownie.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.8\linewidth]{kampania_20261220/t2_porownanie}
+  \caption{Echo Hahna: różnica odczytów dla faz \ang{0} i \ang{180} ostatniego impulsu $\pi/2$ w funkcji $2\tau$, średnia z trzech powtórzeń i pomiar z AVER = 1024 z dopasowaniem prostym i rozciągniętym (kampania z 20.12.2026).}
+  \label{rys:t2}
+  \notarys{Dawny styl: wygeneruj ponownie.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.8\linewidth]{pole/cw_odmr_w_funkcji_pola}
+  \caption{Widma CW ODMR dla pól od 0 do \qty{0.373}{\mT} (przesunięte pionowo) z dopasowaniami dubletów spinu 1.}
+  \label{rys:cw-pole}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{pole/kalibracja_pola_z_odmr}\caption{}\label{rys:kalibracja}\end{subfigure}\hfill
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{pole/sledzenie_linii_rezonansowych}\caption{}\label{rys:sledzenie-linii}\end{subfigure}
+  \caption{(a) Rzuty pola z dopasowanych dubletów w funkcji pola z kalibracji wraz z modelem geometrycznym środka cewki i modułem pola z modelu spinu 1; (b) częstotliwości przejść dopasowanych dubletów i model spinu 1 z $E = \qty{1.70}{\MHz}$ oraz z $E=0$, a także częstotliwości MW wybrane do sekwencji impulsowych.}
+\end{figure}
+
+\begin{figure}[p]
+  \centering
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{pole/pulsed_odmr_w_funkcji_pola}\caption{Pulsed ODMR}\end{subfigure}\hfill
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{pole/rabi_w_funkcji_pola}\caption{Rabi}\end{subfigure}\\[2mm]
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{pole/t1_w_funkcji_pola}\caption{T1}\end{subfigure}\hfill
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{pole/t2_w_funkcji_pola}\caption{echo T2}\end{subfigure}
+  \caption{Pomiary impulsowe dla pól \qtyrange{0.054}{0.373}{\mT} (\qty{-10}{\dBm}) z dopasowaniami; kolory i symbole oznaczają pole, jak w legendach.}
+  \label{rys:dynamika}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{pole/parametry_dynamiki_spinu}\caption{}\label{rys:parametry}\end{subfigure}\hfill
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{pole/widma_cw_i_impulsowe}\caption{}\label{rys:widma-cw-pulsed}\end{subfigure}
+  \caption{(a) Częstotliwość Rabiego, czas pierwszego maksimum, T1 i T2 w funkcji pola; (b) kontrast maksimum profilu oraz FWHM dla modelu dubletów i pojedynczego Lorentza w widmach CW i Pulsed ODMR.}
+\end{figure}
+
+% ======================================================================
+% Dawne dodatki: instrukcja uruchomienia, format danych, atlas dopasowań.
+% Ta treść zostaje w dokumentacji repozytorium; w pracy wystarczy odwołanie.
+% ======================================================================
+% \chapter{Instrukcja uruchomienia}
+% \label{dod:instrukcja}
+% 
+% \begin{doopisania}
+%   \item Wymagania: system, Python lub \texttt{NVLab.exe}, sterowniki VISA i USB, adresy przyrządów.
+%   \item Uruchomienie GUI, tryb symulatora, połączenie ze stanowiskiem, pierwszy pomiar CW ODMR.
+%   \item Polecenia CLI: pojedynczy pomiar, kampania pola, generowanie raportów (\texttt{Create-FieldReport.py}, \texttt{Compare-ODMRLineModels.py}).
+%   \item Uruchomienie testów.
+% \end{doopisania}
+% \zrodla{\plik{README.md}, \plik{docs/URUCHOMIENIE_ODMR.md}, \plik{docs/MAGNETYKA.md}, \plik{docs/WERSJA_EXE.md}, \plik{scripts/Start-NVLab.ps1}.}
+% 
+% \chapter{Format plików danych}
+% \label{dod:dane}
+% 
+% \begin{doopisania}
+%   \item Struktura JSON pomiaru (konfiguracja, punkty, surowe przebiegi, metadane), kolumny CSV, wpisy dziennika JSONL, manifest kampanii. Wystarczy tabela pól z jednostkami.
+% \end{doopisania}
+% \zrodla{\plik{src/nv_lab/experiments/storage.py}, \plik{src/nv_lab/core/measurement_file.py}, przykładowe pliki z \plik{dist/campaign-field-20261222-log8-hires/}.}
+% 
+% \chapter{Atlas dopasowań}
+% \label{dod:atlas}
+% 
+% \begin{doopisania}
+%   \item Odwołanie do kompletu dopasowań z resztami (\plik{dist/raport_pomiarowy/magnetyka_20261222_log8_hires/fity_pola.pdf}, 26 stron). Zdecyduj z opiekunem, czy dołączyć go do pracy, czy tylko do archiwum.
+% \end{doopisania}
+% 

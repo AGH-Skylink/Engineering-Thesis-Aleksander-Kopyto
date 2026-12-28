@@ -1,0 +1,9 @@
+ PL
+Oprogramowanie sterujące stanowiskiem pomiarowym kompaktowego magnetometru kwantowego do zastosowań kosmicznych
+[Tytuł w języku [EN]]
+Control software for a compact quantum magnetometer test setup for space applications
+
+
+Praca będzie realizowana etapami i obejmie: zapoznanie się z zasadą działania magnetometru wykorzystującego centra NV oraz z aparaturą pomiarową, przygotowanie sterowników urządzeń w środowisku QCoDeS, opracowanie procedur automatyzujących pomiary i akwizycję danych, integrację poszczególnych elementów oprogramowania, a następnie przeprowadzenie testów na stanowisku pomiarowym. Rezultatem pracy będzie działające, udokumentowane oprogramowanie o modułowej strukturze, umożliwiającej łatwą wymianę urządzeń pomiarowych. Wymagana jest podstawowa znajomość programowania w języku Python. Wiedza dotycząca centrów NV, technik pomiarowych oraz frameworka QCoDeS zostanie uzupełniona podczas realizacji pracy.
+Informacje organizacyjne:
+Praca realizowana na Zakładzie Fotoniki Instytutu Fizyki im. Mariana Smoluchowskiego na Uniwersytecie Jagiellońskim pod opieką dr Mariusza Mrozka

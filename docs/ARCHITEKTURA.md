@@ -10,8 +10,14 @@ dziennik JSONL, surowe przebiegi JSON i podsumowanie CSV. Połączenia i pomiary
 są uruchamiane wyłącznie na żądanie operatora lub przez CLI.
 
 CW używa lasera ciągłego, parowanych RF OFF/ON oraz AUTO trigger oscyloskopu.
-QCoDeS obsługuje generator SG386, a dane są zapisywane w jawnym formacie
-JSON/CSV/JSONL. `core/magnetics.py` oblicza projekcje pola z rezonansów,
+Wszystkie przyrządy mają sterowniki QCoDeS (stan z 26.12.2026): SG386 w
+`hardware/sg386.py`, oscyloskop, HMP4040 i Pulse Streamer w pakiecie
+`hardware/qcodes_drivers/`. Sterownik wysyła polecenia i przelicza odpowiedzi.
+Procedury `dsox2014a.py`, `hmp4040.py` i `station.py` ustalają kolejność poleceń
+i sprawdzają wynik każdego kroku. Przejście na te sterowniki nie zmieniło żadnego
+polecenia wysyłanego do aparatury; sprawdza to
+`scripts/Compare-DriverTranscripts.py`. Na stanowisku sterowników jeszcze
+nie uruchomiono. Dane są zapisywane w jawnym formacie JSON/CSV/JSONL. `core/magnetics.py` oblicza projekcje pola z rezonansów,
 `core/field_calibration.py` dopasowuje wspólny model spin-1 do widm w funkcji
 prądu cewki. Interpretacja wyników wykorzystuje również `core/rabi.py`
 i `campaign_analysis.py`.
@@ -44,12 +50,12 @@ flowchart TD
     Campaign --> CLI
     Engine --> Compiler[Konfiguracja i kompilator sekwencji]
     Engine --> Ports[Porty urządzeń]
-    Ports --> SG[SG386 / QCoDeS i VISA]
-    Ports --> Scope[DSO-X3034A / VISA]
-    Ports --> PS[Pulse Streamer / JSON-RPC]
+    Ports --> SG[SG386 / QCoDeS, LAN]
+    Ports --> Scope[DSO-X3034A / QCoDeS, USB VISA]
+    Ports --> PS[Pulse Streamer / QCoDeS, klient JSON-RPC]
     Ports --> SIM[Symulatory]
     CLI --> Guard[Niezależny CoilGuard]
-    Guard --> PSU[HMP4040 / HO720 D2XX]
+    Guard --> PSU[HMP4040 / QCoDeS, HO720 D2XX]
     Engine --> Storage[JSON / CSV / JSONL]
     Guard --> Storage
     Storage --> Analysis[Fit i kalibracja pola]

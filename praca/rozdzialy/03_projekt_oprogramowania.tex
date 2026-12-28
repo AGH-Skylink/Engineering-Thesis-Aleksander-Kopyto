@@ -1,0 +1,150 @@
+\chapter{Projekt oprogramowania}
+\label{rozdz:projekt}
+
+\objetosc{5,5}{Zepp, rozdz.~3 „Analiza wymagań”, 4 „Warsztat pracy” i 5 „Architektura systemu” (razem około 8~str.)}
+
+\section{Dotychczasowe oprogramowanie i wymagania}
+\label{sec:stary-kod}
+\strony{1,5}
+
+\begin{doopisania}
+  \item Co robiły skrypty v1 i v6 opiekuna: tryby pomiaru, konfiguracja przyrządów, sekwencje, zapis TXT. Krótkie fragmenty cytuj z podaniem autora.
+  \item Ograniczenia, każde z konsekwencją dla pomiaru: laser w podglądzie włączany stanem 1, a przy wykonaniu stanem 0; \texttt{dark\_time} w T1 obejmował cały odcinek bez lasera; koniec sekwencji przez \texttt{sleep}, bez potwierdzenia; parametry globalne i \plik{PARAMETERS.txt}; STOP nie wyłączał aparatury natychmiast.
+  \item Zasady projektowe, ponumerowane jak u Zeppa: wymiana urządzenia bez zmian w logice pomiaru; jeden kompilator sekwencji dla podglądu i akwizycji; potwierdzenie ze sprzętu zamiast \texttt{sleep}; kompletne surowe dane z metadanymi; bezpieczny stan po STOP i awarii; symulator do pracy bez stanowiska.
+  \item Wymagania z tab.~\ref{tab:wymagania}. Kolumnę „Weryfikacja” rozwiń w rozdz.~\ref{rozdz:weryfikacja}, a stan realizacji podaj w podrozdz.~\ref{sec:realizacja}.
+\end{doopisania}
+\zrodla{\plik{prace_mrozka/NV-Mariusz(1).py}, \plik{prace_mrozka/NV-Mariusz_v6(1).py}, \plik{docs/WYMAGANIA_I_TESTY.md}, \plik{docs/AUDYT_ODMR_STANOWISKA.txt}, \cite{kaldan2020} (rozdz.~3.2).}
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Wymagania funkcjonalne (FR) i niefunkcjonalne (NFR) oraz sposób ich weryfikacji.}
+  \label{tab:wymagania}
+  \begin{tabularx}{\linewidth}{@{}lXX@{}}
+    \toprule
+    ID & Wymaganie & Weryfikacja \\
+    \midrule
+    FR-01 & CW ODMR, Pulsed ODMR, Rabi, T1 i echo T2 & testy GUI, kampanie na stanowisku \\
+    FR-02 & Częstotliwość i moc MW w dozwolonych granicach & walidatory sterownika, testy integracyjne \\
+    FR-03 & Sekwencje laser, MW, trigger, I/Q i ich podgląd z tego samego kompilatora & testy kompilatora i GUI \\
+    FR-04 & Zapis surowych przebiegów i metadanych & odtworzenie sygnału z surowych danych \\
+    FR-05 & STOP i bezpieczny stan po pomiarze lub awarii & testy błędów, odczyt stanu po kampanii \\
+    FR-06 & Cewka z nadzorem prądu i kampanie w funkcji pola & testy nadzorcy, kampania logarytmiczna \\
+    FR-07 & Dopasowania widm, Rabi, T1/T2 i kalibracja pola & testy analizy, raporty \\
+    FR-08 & Diagnostyka i identyfikacja przyrządów & serwery SCPI, odczyty \texttt{*IDN?} \\
+    \midrule
+    NFR-01 & Wymiana urządzenia bez zmian w silniku pomiaru & symulatory przez te same porty \\
+    NFR-02 & Responsywne GUI w trakcie pomiaru & wątek akwizycji, testy GUI \\
+    NFR-03 & Powtarzalność i ocena niepewności & niepewności dopasowań, powtórzenia \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Warsztat pracy}
+\label{sec:narzedzia}
+\strony{0,5}
+
+\begin{doopisania}
+  \item Dlaczego Python: biblioteki do aparatury i obliczeń, brak kompilacji przy zmianach w laboratorium, wystarczająca wydajność przy czasach pomiaru rzędu milisekund.
+  \item Biblioteki z wersjami w jednym zdaniu: QCoDeS 0.63 \cite{qcodes}, PyVISA 1.16 \cite{pyvisa}, PySide6 6.12 \cite{pyside6}, pyqtgraph 0.14 \cite{pyqtgraph}, NumPy i SciPy \cite{numpy,scipy}, Matplotlib \cite{matplotlib}, klient Pulse Streamera 2.1.2. Wersje sprawdź w środowisku, z którego zbudowano \texttt{NVLab.exe}.
+  \item Narzędzia: git, pytest, PyInstaller, symulatory stanowiska (\plik{src/nv_lab/hardware/simulators.py}) z jawnie fikcyjnymi parametrami. Czego symulator nie odwzorowuje: opóźnień, zdarzeń AER i TER, obcięcia sygnału (odeślij do podrozdz.~\ref{sec:problemy}).
+\end{doopisania}
+\zrodla{\plik{requirements-lab-py312.txt}, \plik{NVLab.spec}, \plik{docs/WERSJA_EXE.md}.}
+
+\section{Architektura i porty urządzeń}
+\label{sec:architektura}
+\strony{1,5}
+
+\begin{doopisania}
+  \item Warstwy: interfejs (GUI i CLI), silniki pomiaru, porty urządzeń, sterowniki QCoDeS, przyrządy; obok zapis, analiza i niezależny nadzór cewki (rys.~\ref{rys:architektura}). Reguła: GUI nie zna komend SCPI, a sterownik nie zna znaczenia pomiaru T1.
+  \item Porty w \plik{src/nv_lab/core/ports.py} jako \texttt{typing.Protocol}: kontrakt bez dziedziczenia. Stanowisko rzeczywiste i symulatory spełniają te same porty, więc silnik nie wie, z czym pracuje. To odpowiada na wymóg tematu o łatwej wymianie urządzeń.
+  \item Dodanie nowego przyrządu w czterech krokach: sterownik QCoDeS, procedura spełniająca port, wpis w ustawieniach stanowiska, test z fałszywymi odpowiedziami SCPI.
+  \item Model danych jednym akapitem: dziennik JSONL, surowe przebiegi i metadane w JSON, podsumowanie CSV, manifest kampanii; metadane pozwalające odtworzyć pomiar (preambuła, \texttt{waveform\_count}, \texttt{*IDN?}, prąd cewki przed i po punkcie).
+\end{doopisania}
+\zrodla{\plik{docs/ARCHITEKTURA.md}, \plik{src/nv_lab/core/ports.py}, \plik{src/nv_lab/experiments/storage.py}, \plik{src/nv_lab/campaign_analysis.py} (\texttt{audit\_run}).}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[font=\footnotesize,
+      blok/.style={draw, rounded corners=1pt, align=center, minimum height=9mm, inner sep=3pt, fill=white},
+      strz/.style={-{Stealth[length=2mm]}, black!70}]
+    \node[blok, minimum width=40mm] (gui) at (0,0) {GUI (PySide6)\\\texttt{ui/main\_window.py}};
+    \node[blok, minimum width=44mm] (cli) at (5.4,0) {CLI i kampanie\\\texttt{measurement.py}, \texttt{field\_campaign.py}};
+    \node[blok, minimum width=44mm] (silnik) at (0,-1.6) {Silniki pomiaru\\\texttt{experiments/cw\_odmr.py}, \texttt{pulsed.py}};
+    \node[blok, minimum width=36mm] (komp) at (5.4,-1.6) {Kompilator sekwencji\\\texttt{core/pulsed.py}};
+    \node[blok, minimum width=98mm] (porty) at (2.6,-3.2) {Porty urządzeń (\texttt{core/ports.py}): \texttt{MicrowaveSource}, \texttt{PulseBackend}, \texttt{Oscilloscope}};
+    \foreach \n/\x/\t in {sg/-1.2/{SG386\\QCoDeS}, osc/1.35/{DSO-X 3034A\\QCoDeS}, ps/3.9/{Pulse Streamer\\QCoDeS}, sym/6.45/{Symulatory\\(bez sprzętu)}}
+      \node[blok, minimum width=23mm] (\n) at (\x,-4.8) {\t};
+    \node[blok, minimum width=30mm] (guard) at (10.6,-1.6) {CoilGuard\\(osobny proces)};
+    \node[blok, minimum width=30mm] (hmp) at (10.6,-3.2) {HMP4040, QCoDeS\\HO720 / D2XX};
+    \node[blok, minimum width=30mm] (zapis) at (10.6,-4.8) {Zapis\\JSON, CSV, JSONL};
+    \node[blok, minimum width=30mm] (analiza) at (10.6,-6.4) {Analiza i raporty\\\texttt{campaign\_analysis.py}};
+    \draw[strz] (gui) -- (silnik);
+    \draw[strz] (cli.south west) ++(6mm,0) -- (silnik.north east);
+    \draw[strz] (silnik) -- (komp);
+    \draw[strz] (silnik) -- (silnik |- porty.north);
+    \foreach \n in {sg,osc,ps,sym} \draw[strz] (porty.south -| \n) -- (\n);
+    \draw[strz] (cli.east) -| (guard.north);
+    \draw[strz] (guard) -- (hmp);
+    \draw[strz] (hmp) -- (zapis);
+    \draw[strz] (porty.east) -- ++(3mm,0) |- (zapis.west);
+    \draw[strz] (zapis) -- (analiza);
+    \draw[strz] (analiza.west) -| (-2.7,0) -- (gui.west);
+  \end{tikzpicture}
+  \caption{Warstwy programu i przepływ zależności. Szkic na podstawie diagramu z \texttt{docs/ARCHITEKTURA.md}.}
+  \label{rys:architektura}
+  \notarys{Szkic automatyczny: sprawdź strzałki i nazwy modułów z aktualnym kodem, ujednolić z rys.~\ref{rys:schemat-stanowiska}.}
+\end{figure}
+
+\section{Sterowniki urządzeń w środowisku QCoDeS}
+\label{sec:qcodes}
+\strony{2}
+
+\begin{doopisania}
+  \item QCoDeS \cite{qcodes}: \texttt{Instrument}, \texttt{VisaInstrument}, \texttt{InstrumentChannel}, \texttt{Parameter} z poleceniami get i set, jednostką i walidatorem. Jeden akapit.
+  \item Cztery sterowniki stanowiska (tab.~\ref{tab:sterowniki}). Na przykładzie SG386 (lst.~\ref{lst:sg386}) pokaż parametr z walidatorem: błędna nastawa zostaje odrzucona, zanim polecenie trafi do przyrządu.
+  \item Podział odpowiedzialności: sterownik wysyła polecenia i przelicza odpowiedzi, a procedura ustala kolejność i sprawdza wynik każdego kroku (kolejka błędów, świeży trigger, pełne uśrednienie, obcięcie). Odczyt przebiegu jest metodą, a nie parametrem, bo wymaga kontroli całego rekordu z preambułą.
+  \item Szczegóły warte jednego zdania każdy: HMP4040 wybiera wyjście przed każdym poleceniem kanału i przywraca wybór operatora, a wspólny wyłącznik \texttt{OUTP:GEN} celowo pominięto \cite{rs_hmp_manual}; łącze HO720 (FTDI D2XX) dostało cienkie opakowanie; Pulse Streamer nie obsługuje SCPI, więc sterownik opakowuje klienta producenta i pamięta ostatni stan wyjść \cite{swabian_ps}.
+  \item Przejście na QCoDeS nie zmieniło żadnego polecenia wysyłanego do aparatury: dowód w podrozdz.~\ref{sec:testy}.
+\end{doopisania}
+\zrodla{\plik{src/nv_lab/hardware/qcodes_drivers/}, \plik{src/nv_lab/hardware/sg386.py}, \cite{keysight3000x}.}
+\begin{uwaga}
+Sterowniki oscyloskopu, HMP4040 i Pulse Streamera napisał Claude Code 26.12.2026 na Twoją prośbę. Wpisz to do \plik{docs/ETYKA_AI.md} i do podrozdz.~\ref{sec:ai}, razem z tym, co sam przejrzałeś i zmieniłeś. Przed opisaniem ich jako działających uruchom na stanowisku CW ODMR, pomiar impulsowy i okno prądowe cewki. Listing wyboru wyjścia HMP4040 jest w rezerwie.
+\end{uwaga}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Sterowniki QCoDeS stanowiska.}
+  \label{tab:sterowniki}
+  \small
+  \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{31mm}>{\raggedright\arraybackslash}p{23mm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{33mm}}
+    \toprule
+    Klasa (baza) & Przyrząd, łącze & Parametry & Metody \\
+    \midrule
+    \texttt{SG386} (\texttt{VisaInstrument}) & SRS SG386, LAN & \texttt{freq}, \texttt{power} & \texttt{configure}, \texttt{set\_output}, \texttt{modulation\_ramp} \\
+    \addlinespace
+    \texttt{KeysightInfinii\-Vision} (\texttt{VisaInstrument}) & DSO-X 3034A, USB & kanały \texttt{ch1}--\texttt{ch4}: \texttt{scale}, \texttt{offset}, \texttt{coupling}, \texttt{impedance}, \texttt{probe}, \texttt{trigger\_level}; \texttt{time\_range}, \texttt{trigger\_sweep}, \texttt{acquisition\_type}, \texttt{acquisition\_count}, \texttt{waveform\_*} & \texttt{digitize}, \texttt{trigger\_event}, \texttt{read\_waveform}, \texttt{read\_setup} \\
+    \addlinespace
+    \texttt{RohdeSchwarz\-HMP4040} (\texttt{VisaInstrument}) & HMP4040, HO720 lub VISA & kanały \texttt{ch1}--\texttt{ch4}: \texttt{voltage}, \texttt{current}, \texttt{measured\_voltage}, \texttt{measured\_current}, \texttt{output}, \texttt{output\_selected} & \texttt{selected}, \texttt{apply}, \texttt{read\_setpoints} \\
+    \addlinespace
+    \texttt{SwabianPulse\-Streamer} (\texttt{Instrument}) & Pulse Streamer 8/2, Ethernet & \texttt{serial}, \texttt{firmware\_version}, \texttt{output}, \texttt{trigger\_start}, \texttt{trigger\_rearm} & \texttt{constant}, \texttt{stream}, \texttt{configure\_trigger} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{lstlisting}[float=tbp, caption={Fragment sterownika SG386 w QCoDeS (\texttt{src/nv\_lab/hardware/sg386.py}).}, label={lst:sg386}]
+class SG386(VisaInstrument):
+    """ Sterownik do generatora SG386, po sieci lokalnej"""
+
+    def __init__(self, name: str, address: str | None = None, **kwargs):
+        super().__init__(name=name, address=address, terminator="\n", **kwargs)
+
+        self.add_parameter(
+            "freq",
+            label="Frequency",
+            unit="Hz",
+            get_cmd="FREQ?",
+            set_cmd="FREQ {:.3f}",
+            get_parser=float,
+            vals=Numbers(2e9, 3e9) #ograniczamy zakres do mozliwosci toru pomiarowego
+        )
+\end{lstlisting}

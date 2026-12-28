@@ -45,9 +45,9 @@ def main() -> int:
                 print("OK: obsługiwany oscyloskop odpowiedział na *IDN?. Sesja zamknięta.")
             else:
                 from nv_lab.hardware.dsox2014a import InfiniiVisionScope
-                with closing(manager.open_resource(args.address.strip(),open_timeout=5000)) as resource:
-                    resource.timeout=5000
-                    scope=InfiniiVisionScope(resource,args.channel)
+                from nv_lab.hardware.qcodes_drivers import open_infiniivision
+                with closing(open_infiniivision(manager, args.address, 5.)) as instrument:
+                    scope=InfiniiVisionScope(instrument,args.channel)
                     print(scope.identify(),flush=True)
                     result=scope.verify_word_ascii()
                     print(f"WORD/ASCII OK: {result}. Zatrzymany przebieg; oscyloskop pozostaje w STOP.")

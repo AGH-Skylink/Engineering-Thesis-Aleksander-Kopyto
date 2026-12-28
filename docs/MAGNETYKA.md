@@ -57,6 +57,63 @@ Do liczbowego obliczenia pola wymagane jest rozszczepienie częstotliwości pary
 istotnych składowych poprzecznych lub silnym rozszczepieniu od naprężeń
 wymaga pełnego modelu hamiltonianu spinu i kalibracji E.
 
+### Dublet zeropolowy i małe pola
+
+W zespole centrów NV rezonans przy zerowym polu jest dubletem D ± E,
+pochodzącym od naprężeń sieci i lokalnych pól elektrycznych (Mrózek,
+praca doktorska, rozdz. 2.1, rys. 2.3b). Satelity ¹³C leżą około ±60 MHz
+od D (rys. 2.6a). Dla każdej grupy orientacji
+
+\[
+ f_\pm = D \pm \sqrt{E^2 + (\gamma B_\parallel + A_\parallel m_I)^2},
+ \qquad A_\parallel(^{14}\mathrm{N}) = -2{,}16\ \mathrm{MHz}.
+\]
+
+Gdy γB∥ < E, rozszczepienie rośnie w przybliżeniu jak E + (γB∥)²/(2E),
+a nie liniowo. `fit_zero_field_doublet` wyznacza D, E i FWHM z widma przy 0 A.
+`fit_spin1_doublets` dopasowuje kolejne widma jako dublety symetryczne
+względem D przy znanym E, a liczbę grup wybiera BIC. `doublet_pairs` zamienia
+dublety na pary Zeemana dla `estimate_field(pairs, E)`. `fit_field_model`
+przyjmuje `fit_strain=True`, `hyperfine=True` i `shared_width=True`.
+
+`analyze_spectrum(series, line_model=..., strain_mhz=..., max_axial_mhz=...)`
+wybiera model linii dla całego programu. `"auto"` (domyślnie) zastępuje sumę
+funkcji Lorentza dubletami, gdy BIC spada o więcej niż 6. Z podanym E każdy
+dublet daje B∥. Bez E porównywany jest jeden dublet o swobodnym
+półrozszczepieniu Δ = √(E² + (γB∥)²), bo pojedyncze widmo nie rozdziela E od B∥.
+`max_axial_mhz` ogranicza γB∥ do oczekiwanego pola. Bez tej granicy BIC potrafi
+dopasować falowanie tła widm impulsowych jako dodatkowe grupy NV.
+
+W zakładce **Magnetyka** pole **Model linii** przełącza dopasowanie
+(automatyczny, dublety, suma Lorentza). Przycisk **E z tego widma (B = 0)**
+dopasowuje dublet zeropolowy i wpisuje E, które obowiązuje dla kolejnych widm.
+**B maks.** ogranicza |B∥| dubletów, a **Dopasuj** powtarza dopasowanie.
+Zakładka **Interpretacja wyników** opisuje dublety i podaje ΔBIC względem
+dopasowania funkcjami Lorentza. Kampania pola zapisuje w kalibracji CW pole
+`doublet_model`: przy 0 A z wyznaczonym E, a dla kolejnych prądów z tym E
+i granicą z pola cewki. Częstotliwość MW sekwencji impulsowych wybiera
+nadal dotychczasowa kalibracja liniowa.
+
+W kampanii `campaign-field-20261222-log8-hires` dublet daje E = 1,60 ± 0,07 MHz
+i FWHM składowej 7,5 MHz zamiast 11,1 MHz dla jednego Lorentza. ΔBIC wynosi
+138–827 względem dopasowania funkcjami Lorentza w każdym widmie CW i Pulsed.
+Wspólny model CW ([110], E dopasowane, ¹⁴N, wspólna FWHM) daje
+|B|/I = 0,5355 ± 0,0056 mT/A i E = 1,695 ± 0,027 MHz. Jego BIC jest niższe
+o 827 od modelu E = 0. Raport pola korzysta z tego modelu:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/Create-FieldReport.py --campaign dist/campaign-field-20261222-log8-hires --output dist/raport_pomiarowy/magnetyka_20261222_log8_hires
+.\.venv\Scripts\python.exe scripts/Compare-ODMRLineModels.py --campaign dist/campaign-field-20261222-log8-hires
+```
+
+Porównanie modeli linii jest w `dist/raport_pomiarowy/magnetyka_20261222_log8_hires/model_dubletow/`.
+Pliki CSV skanów nie są wersjonowane. Gdy ich brak, audyt raportu sprawdza
+tylko zapis JSON, a kolumna `csv_consistent` w `wyniki_i_audyt.csv` ma wartość pustą.
+
+Wykresy raportów mają styl zbliżony do Origin (`nv_lab.plot_style`): zamkniętą
+czarną ramkę, podziałki skierowane do wewnątrz na czterech osiach, czcionkę Arial,
+legendę w ramce oraz klasyczną kolejność kolorów i symboli Origin.
+
 **Zapisz wynik pola** zachowuje źródło widma, E, pary, projekcje, moduł, wektor
 i jego resztę w JSON. Rekonstrukcję pola z orientacji NV opisują następujące publikacje.
 [Chipaux i in., Magnetic imaging with an ensemble of NV centers](https://arxiv.org/abs/1410.0178),

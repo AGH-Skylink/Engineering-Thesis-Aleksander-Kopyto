@@ -2,6 +2,8 @@
 
 Zaktualizowany plan rozdziałów z materiałami do każdego podrozdziału, odwołaniami do kampanii z 20–23.12.2026 i listą brakujących informacji znajduje się w [SCHEMAT_PRACY_INZYNIERSKIEJ.md](SCHEMAT_PRACY_INZYNIERSKIEJ.md) oraz [PDF](SCHEMAT_PRACY_INZYNIERSKIEJ_20261223.pdf).
 
+Od 25.12.2026 szkielet pracy w LaTeX-u znajduje się w [praca/](../praca/README.md). Układ wzorowano na pracach Zeppa i Grzywy z `literatura/`. Szkielet zawiera obecne wykresy oraz przy każdym podrozdziale listę „Do opisania”, źródła i otwarte kwestie.
+
 **NIE jest to tekst do oddania jako własna praca.** To propozycja układu rozdziałów, pytań badawczo-inżynierskich i dowodów wykonania. Ostateczny tytuł i strukturę uzgodnij z promotorem i zasadami WFiIS.
 
 ## Strona tytułowa, streszczenie PL/EN, słowa kluczowe

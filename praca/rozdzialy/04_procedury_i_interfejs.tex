@@ -1,0 +1,71 @@
+\chapter{Procedury pomiarowe i interfejs użytkownika}
+\label{rozdz:procedury}
+
+\objetosc{3,5}{Zepp, rozdz.~6 „Logika sterowania” i 7 „Interfejs użytkownika” (razem około 4~str.)}
+
+\section{Pomiar punktu i sekwencje impulsowe}
+\label{sec:cykl-punktu}
+\strony{1,3}
+
+\begin{doopisania}
+  \item Cykl punktu impulsowego: nastawa SG386, załadowanie sekwencji, RUN oscyloskopu, sekwencja z triggerem D0, sprawdzenie świeżego triggera (TER) i pełnej liczby uśrednień (COUN), odczyt WORD z preambułą, integracja okien, zapis. Po ostatnim punkcie RF i bramki OFF.
+  \item Co by się stało bez sprawdzenia triggera: punkt dostałby stare uśrednienie (zdarzenie AER w DSO-X 3034A). Ponowienie fazy i limit czasu.
+  \item CW: para RF~OFF i RF~ON w każdym punkcie przy triggerze AUTO, czas ustalania SG386 \qty{20}{\ms}.
+  \item Sekwencje (rys.~\ref{rys:sekwencje}): definicja $\tau$ od końca slotu $\pi$ do włączenia lasera, referencja z tym samym slotem bez impulsu, odstęp ochronny I/Q \qty{500}{\ns}, okna sygnału i referencji. Impuls $\pi$ z pierwszego maksimum dopasowanej krzywej Rabiego, przenoszony do kolejnych sekwencji.
+\end{doopisania}
+\zrodla{\plik{src/nv_lab/experiments/pulsed.py}, \plik{src/nv_lab/experiments/cw_odmr.py}, \plik{src/nv_lab/core/pulsed.py}, \plik{docs/CZASY_I_WALIDACJA.md}, \cite{keysight3000x} (AER, TER), \cite{swabian_ps}.}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{kampania_20261220/sekwencja_pulsed_odmr}\caption{Pulsed ODMR}\end{subfigure}\hfill
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{kampania_20261220/sekwencja_rabi}\caption{Rabi}\end{subfigure}\\[2mm]
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{kampania_20261220/sekwencja_t1}\caption{T1}\end{subfigure}\hfill
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{kampania_20261220/sekwencja_t2}\caption{echo Hahna (T2)}\end{subfigure}
+  \caption{Sekwencje TTL i I/Q odczytane z plików pomiarowych kampanii z 20.12.2026: laser, bramka MW (D1), trigger (D0) i napięcie I. Czas liczony względem włączenia lasera odczytu; zaznaczono okna integracji.}
+  \label{rys:sekwencje}
+  \notarys{Rysunki w dawnym stylu matplotlib. Wygeneruj je ponownie skryptem \texttt{scripts/Create-MeasurementReport.py} na komputerze z danymi kampanii z 20.12, a potem uruchom \texttt{scripts/Collect-ThesisFigures.py}.}
+\end{figure}
+
+\section{Kampanie w funkcji pola i nadzór cewki}
+\label{sec:kampanie}
+\strony{0,7}
+
+\begin{doopisania}
+  \item \plik{src/nv_lab/field_campaign.py}: prądy rozłożone logarytmicznie do \qty{2.98}{\ampere} plus \qty{0}{\ampere}; dla każdego prądu tryby CW, Pulsed, Rabi, T1 i T2, kalibracja częstotliwości MW z widma, wznowienie po przerwie.
+  \item CoilGuard: osobny proces, jedyny właściciel HMP4040. Okna prądowe, rezystancja uzwojenia jako termometr, przerwy chłodzenia przy wzroście o \qty{5}{\percent} i przerwanie przy \qty{8}{\percent}, potwierdzenie OFF. W kampanii logarytmicznej \num{234919} odczytów.
+\end{doopisania}
+\zrodla{\plik{src/nv_lab/hardware/coil_guard.py}, \plik{src/nv_lab/ui/field_scan.py}, \plik{dist/raport_pomiarowy/magnetyka_20261222_log8_hires/README.md}.}
+\begin{uwaga}
+\plik{dist/campaign-field-20261222-log8-hires/campaign.json} to migawka w stanie RUNNING (26 z 41 kombinacji). Weź końcowy manifest ze stanowiska i wygeneruj raport ponownie (\plik{praca/README.md}).
+\end{uwaga}
+
+\section{Współbieżność i bezpieczne zatrzymanie}
+\label{sec:bledy}
+\strony{0,5}
+
+\begin{doopisania}
+  \item Wątek akwizycji Qt oddzielony od GUI, komunikacja sygnałami i slotami (jak Zepp, podrozdz.~6.1). CoilGuard jako proces: awaria GUI nie zostawia prądu w cewce.
+  \item Bloki \texttt{finally} wyłączają RF i bramki oraz zamykają sesje; błędy VISA, niekompletna akwizycja, zapis częściowych wyników i wznowienie kampanii.
+\end{doopisania}
+\zrodla{\plik{src/nv_lab/ui/acquisition.py}, \plik{src/nv_lab/measurement.py}, testy \texttt{stop\_*}, \texttt{timeout\_*}, \texttt{cleanup\_*} w \plik{tests/test_odmr.py}.}
+
+\section{Interfejs użytkownika}
+\label{sec:gui}
+\strony{1}
+
+\begin{doopisania}
+  \item Jeden zrzut z opisem paneli, jak u Zeppa (rys.~\ref{rys:gui-cw}): wybór trybu, parametry, START i STOP, postęp, podgląd przebiegu, dziennik.
+  \item Zakładka Magnetyka: sterowanie cewką, panel widma z modelem linii, „E z tego widma (B = 0)”, okno skanu pola. Podgląd sekwencji korzysta z tego samego kompilatora co akwizycja.
+  \item CLI i \texttt{NVLab.exe} w dwóch zdaniach; instrukcja uruchomienia zostaje w dokumentacji repozytorium.
+\end{doopisania}
+\zrodla{\plik{docs/MAGNETYKA.md}, \plik{docs/WERSJA_EXE.md}, \plik{docs/URUCHOMIENIE_ODMR.md}.}
+\begin{uwaga}
+Zrzut pochodzi z symulatora i starszej wersji GUI. Najlepiej zastąp go zrzutem zakładki Magnetyka przy podłączonym stanowisku. Pozostałe zrzuty są w rezerwie.
+\end{uwaga}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{gui/cw-odmr-simulator}
+  \caption{Okno programu podczas pomiaru CW ODMR w trybie symulatora.}
+  \label{rys:gui-cw}
+\end{figure}

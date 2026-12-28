@@ -86,12 +86,14 @@ class ZeemanModel(QWidget):
         layout.addWidget(self.note)
         self.update_model()
 
-    def set_shape(self, center, width, projection=None):
-        with QSignalBlocker(self.center), QSignalBlocker(self.width), QSignalBlocker(self.field):
+    def set_shape(self, center, width, projection=None, strain=None):
+        with QSignalBlocker(self.center), QSignalBlocker(self.width), QSignalBlocker(self.field), QSignalBlocker(self.strain):
             self.center.setValue(center)
             self.width.setValue(width)
             if projection is not None:
                 self.field.setValue(projection)
+            if strain is not None:
+                self.strain.setValue(strain)
         self.update_model()
 
     def update_model(self, *_):
@@ -148,6 +150,8 @@ def _interpret(mode, fit, unit):
     """Return the physical meaning, fitted values and context for this mode."""
     p = fit.parameters
     quality = f"R² = {fit.r_squared:.4f} · ΔBIC = {fit.delta_bic:.1f} względem stałego sygnału."
+    if mode in SPECTRAL_MODES and fit.field.get("model") == "spin1_doublets":
+        return _interpret_doublets(fit, unit, quality)
     if mode in SPECTRAL_MODES:
         amplitude_unit = "p.p." if unit == "%" else unit
         metrics = (f"Środek f₀ = {_uncertainty(p, 'center_mhz', 'center_std_mhz', decimals=4)} MHz\n"
@@ -228,6 +232,39 @@ def _interpret(mode, fit, unit):
         alt = p["stretched"]
         meaning += f"\n\nModel rozciągnięty uzyskał lepsze BIC: T = {alt['decay_s']*scale:.3g} {time_unit}, wykładnik p = {alt['exponent']:.2f}."
     return metrics, meaning, references
+
+
+def _interpret_doublets(fit, unit, quality):
+    """Strain-doublet spectra: D ± sqrt(E² + (γB∥ + A·m_I)²) for each NV orientation group."""
+    p, field = fit.parameters, fit.field
+    amplitude_unit = "p.p." if unit == "%" else unit
+    gain = field["comparison"]["bic_gain_doublet"]
+    name = "Δ" if field["strain_fitted"] else "E"
+    metrics = (f"{fit.model}\n"
+               f"D = {_uncertainty(p, 'center_mhz', 'center_std_mhz', decimals=4)} MHz · "
+               f"{name} = {_uncertainty(p, 'strain_mhz', 'strain_std_mhz')} MHz\n"
+               f"FWHM składowej = {_uncertainty(p, 'fwhm_mhz', 'fwhm_std_mhz')} MHz · "
+               f"kontrast {_uncertainty(p, 'height', 'height_std')} {amplitude_unit}\n")
+    if gain is not None:
+        metrics += f"BIC niższe o {gain:.1f} niż dla {p['lorentz_lines']} linii Lorentza (FWHM {p['lorentz_fwhm_mhz']:.2f} MHz)\n"
+    if field["strain_fitted"]:
+        metrics += quality
+        field_text = ("Widmo opisuje symetryczny dublet D ± Δ, gdzie Δ = √(E² + (γB∥)²). Przy zerowym polu Δ = E. "
+                      "Pojedyncze widmo nie rozdziela E od B∥, więc pole DC pozostaje nieokreślone. "
+                      "W Magnetyce wyznacz E z widma przy 0 A, a następnie dopasuj widma w polu.")
+    else:
+        groups = "; ".join(f"{group['projection_mt']:.4f}" + (f" ± {group['projection_std_mt']:.4f}" if group["projection_std_mt"] is not None else "") + " mT"
+                           for group in field["doublets"])
+        metrics += f"B∥ grup: {groups}\n{quality}"
+        field_text = (f"Każdy dublet to grupa orientacji NV o projekcji B∥ = √(Δ² − E²)/γ, przy E = {p['strain_mhz']:.3f} MHz z widma zerowego pola. "
+                      "Dopóki γB∥ < E, rozszczepienie rośnie jak E + (γB∥)²/(2E), więc najmniejsze pola słabo określają B∥.")
+    meaning = ("Sygnał optyczny zmienia się przy rezonansowej częstotliwości mikrofal. W zespole NV naprężenia sieci i lokalne pola elektryczne "
+               "rozszczepiają rezonans zeropolowy na dwie składowe odległe o 2E (Mrózek, praca doktorska, rozdz. 2.1, rys. 2.3b). "
+               "Pole dodaje do E składową Zeemana: f∓ = D ∓ √(E² + (γB∥ + A∥m_I)²), gdzie A∥ = −2,16 MHz opisuje nierozdzieloną strukturę ¹⁴N. "
+               "Satelity ¹³C leżą około ±60 MHz od D, zwykle poza zakresem skanu.\n\n" + field_text +
+               "\n\nPojedyncza linia Lorentza obejmuje oba składniki dubletu, więc zawyża szerokość i ukrywa początek rozszczepienia.")
+    return metrics, meaning, ('<a href="https://doi.org/10.1103/PhysRevB.94.035204">Mrózek i in. 2016</a> · '
+                              '<a href="https://doi.org/10.1016/j.physrep.2013.02.001">Doherty i in. 2013</a>')
 
 
 class InterpretationPanel(QWidget):
@@ -432,8 +469,15 @@ class InterpretationPanel(QWidget):
         self.references.setText(references)
         if series.mode in SPECTRAL_MODES:
             projections = fit.field["estimate"]
-            self.model.set_shape(fit.parameters["center_mhz"], fit.parameters["fwhm_mhz"],
-                                 projections["projections_mt"][0] if projections else None)
+            doublets = fit.field.get("model") == "spin1_doublets"
+            if doublets and fit.field["strain_fitted"]:
+                # One free half-splitting: show it as E at zero projection.
+                self.model.set_shape(fit.parameters["center_mhz"], fit.parameters["fwhm_mhz"], 0., fit.parameters["strain_mhz"])
+            else:
+                self.model.set_shape(fit.parameters["center_mhz"], fit.parameters["fwhm_mhz"],
+                                     max(projections["projections_mt"]) if doublets and projections else
+                                     projections["projections_mt"][0] if projections else None,
+                                     fit.parameters["strain_mhz"] if doublets else None)
             positions = [(line["frequency_mhz"], f"{line['frequency_mhz']:.2f} MHz", "#a7692c") for line in fit.field["lines"]]
         elif series.mode == "RABI":
             positions = [(fit.parameters["pi_half_period_ns"], "½ okresu dominującego", "#218367")]

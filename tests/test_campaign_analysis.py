@@ -1,18 +1,55 @@
 """Fits and CSV interpretation used by the scientific report and new workspace."""
 
 import csv
+import math
 from pathlib import Path
 import tempfile
 import unittest
 
 import numpy as np
 
-from nv_lab.campaign_analysis import analyze_series
+from nv_lab.campaign_analysis import analyze_series, analyze_spectrum
 from nv_lab.core.fitting import MeasurementSeries
+from nv_lab.core.magnetics import GAMMA_MHZ_PER_MT, N14_AXIAL_HYPERFINE_MHZ
 from nv_lab.core.measurement_file import load_measurement
 
 
 class ScientificAnalysisTests(unittest.TestCase):
+    @staticmethod
+    def _doublet_spectrum(axial_values, amplitudes, strain=1.6, width=7.4, seed=1):
+        x = np.linspace(2840, 2900, 401)
+        y = np.full_like(x, .4)
+        for axial, amplitude in zip(axial_values, amplitudes):
+            for state in (-1, 0, 1):
+                half = math.hypot(strain, axial + N14_AXIAL_HYPERFINE_MHZ*state)
+                y += amplitude/3*sum(1/(1+4*((x-f)/width)**2) for f in (2870.-half, 2870.+half))
+        return MeasurementSeries("CW_ODMR", x*1e6, y + np.random.default_rng(seed).normal(0, .03, len(x)), "%")
+
+    def test_spectrum_model_selects_strain_doublet_by_bic(self):
+        series = self._doublet_spectrum([0.], [4.])
+        fit = analyze_spectrum(series)
+        self.assertEqual(fit.parameters["line_model"], "doublet")
+        self.assertTrue(fit.field["strain_fitted"])
+        self.assertAlmostEqual(fit.parameters["strain_mhz"], 1.6, delta=.2)
+        self.assertLess(fit.parameters["fwhm_mhz"], fit.parameters["lorentz_fwhm_mhz"])
+        self.assertGreater(fit.field["comparison"]["bic_gain_doublet"], 10)
+        self.assertIsNone(fit.field["estimate"])
+        self.assertTrue(fit.identifiable)
+        lorentz = analyze_spectrum(series, line_model="lorentz")
+        self.assertEqual(lorentz.parameters["line_model"], "lorentz")
+        self.assertEqual(analyze_series(series, spectrum_options={"line_model": "lorentz"}).model, lorentz.model)
+        with self.assertRaises(ValueError):
+            analyze_spectrum(series, line_model="gauss")
+
+    def test_spectrum_doublets_with_known_strain_give_projection(self):
+        series = self._doublet_spectrum([GAMMA_MHZ_PER_MT*.12], [4.], seed=2)
+        fit = analyze_spectrum(series, strain_mhz=1.6, max_axial_mhz=GAMMA_MHZ_PER_MT*.3)
+        self.assertEqual(fit.parameters["line_model"], "doublet")
+        self.assertEqual(fit.parameters["doublets"], 1)
+        self.assertAlmostEqual(fit.field["estimate"]["projections_mt"][0], .12, delta=.01)
+        self.assertAlmostEqual(fit.parameters["projections_mt"][0], .12, delta=.01)
+        self.assertEqual(len(fit.field["lines"]), 2)
+
     def test_exponential_fit_preserves_time_units(self):
         for mode, tau in (("T1", .006), ("T2", 60e-6)):
             x = np.linspace(.01*tau, 5*tau, 61)

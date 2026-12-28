@@ -7,26 +7,35 @@ import math
 from pathlib import Path
 import re
 from textwrap import fill
+import unicodedata
 
 import matplotlib
 matplotlib.use("Agg")
 from matplotlib import pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.patches import Rectangle
+from matplotlib.transforms import Bbox
 from matplotlib.ticker import FixedLocator, FuncFormatter, NullFormatter
 import numpy as np
 
 from nv_lab.campaign_analysis import (Scan, analyze_series, audit_run, audit_csv, compare_readout,
                                       _page, _paragraph, _plot_style, _table, write_csv)
 from nv_lab.core.coil import SquareCoil
-from nv_lab.core.field_calibration import FieldSpectrum, fit_field_model, held_out_error
+from nv_lab.core.field_calibration import FieldSpectrum, fit_field_model, held_out_error, spin1_transitions
 from nv_lab.core.fitting import measurement_series
-from nv_lab.core.magnetics import GAMMA_MHZ_PER_MT, ZeemanPair, magnitude_from_pair
+from nv_lab.core.magnetics import GAMMA_MHZ_PER_MT, fit_spectrum, fit_zero_field_doublet
 from nv_lab.hardware.hmp4040 import MAX_COIL_CURRENT_A, MAX_COIL_SETPOINT_A
+from nv_lab.plot_style import BLACK, BLUE, MAGENTA, OLIVE, RED, apply_origin_style, symbol
 
 
 ROOT = Path(__file__).resolve().parents[1]
-BLUE, ORANGE, GREEN = "#205fa6", "#b36b20", "#208975"
+ACCENT, COPPER = "#205fa6", "#b36b20"  # page headline text and the coil drawing
+# Residual laboratory field (about the geomagnetic field) added to the coil field bound of the doublet fits.
+RESIDUAL_FIELD_MT = .06
+# The doublet fits may exceed the reference coil calibration by this factor.
+FIELD_BOUND_MARGIN = 1.3
+JOINT_OPTIONS = {"fit_strain": True, "hyperfine": True, "shared_width": True}
+DIRECTION_LABELS = {"100": "[100]", "110": "[110]", "111": "[111]", "free": "Kierunek swobodny"}
 
 
 def logarithmic_fields(currents):
@@ -45,11 +54,16 @@ def field_axis(axis, currents, field_factor, logarithmic=False):
     if logarithmic and len(positive)>1:
         if values[0]==0:
             axis.set_xscale("symlog",linthresh=positive[0]/2)
-            axis.set_xlim(0,positive[-1]*1.12)
+            axis.set_xlim(-positive[0]*.3,positive[-1]*1.15)
         else:
             axis.set_xscale("log")
-            axis.set_xlim(positive[0]*.85,positive[-1]*1.12)
-        ticks=values if len(values)<=5 else np.unique(np.r_[values[::2],values[-1]])
+            axis.set_xlim(positive[0]*.85,positive[-1]*1.15)
+        # Label fields at least a factor of two apart so the tick labels do not collide.
+        chosen=[positive[-1]]
+        for value in positive[::-1][1:]:
+            if chosen[-1]/value>=2.:
+                chosen.append(value)
+        ticks=np.sort(np.array(chosen+([0.] if values[0]==0 else [])))
         axis.xaxis.set_major_locator(FixedLocator(ticks))
         axis.xaxis.set_major_formatter(FuncFormatter(lambda value,_:f"{value:.3g}"))
         axis.xaxis.set_minor_formatter(NullFormatter())
@@ -59,7 +73,48 @@ def field_label(entry,field_factor):
     return f"{entry.get('measured_current_a',entry['current_a'])*field_factor:.3f} mT"
 
 
-def load_runs(root):
+def zero_field_reference(runs):
+    """D, E and linewidth from the zero-current CW spectrum fitted as one strain doublet.
+
+    Lattice strain and local electric fields split the zero-field resonance
+    into D ± E [K02, rozdz. 2.1, rys. 2.3b]; ¹³C satellites lie about ±60 MHz
+    away [K02, rys. 2.6a], outside the scanned range.
+    """
+    candidates = [(entry, series) for entry, _, series, audit in runs
+                  if entry["mode"] == "CW" and entry["current_a"] == 0 and audit["valid"]]
+    if not candidates:
+        return None
+    entry, series = candidates[-1]
+    try:
+        doublet = fit_zero_field_doublet(series)
+        lorentz = fit_spectrum(series)
+    except (ValueError, RuntimeError) as exc:
+        print(f"Dublet zeropolowy: {exc}")
+        return None
+    return {"data": entry["data"], "series": series, "doublet": doublet, "lorentz": lorentz,
+            "center_mhz": doublet.center_mhz, "center_std_mhz": doublet.center_std_mhz,
+            "strain_mhz": doublet.strain_mhz, "strain_std_mhz": doublet.strain_std_mhz,
+            "fwhm_mhz": doublet.fwhm_mhz, "fwhm_std_mhz": doublet.fwhm_std_mhz,
+            "r_squared": doublet.r_squared, "lorentz_r_squared": lorentz.r_squared,
+            "lorentz_fwhm_mhz": max(lorentz.resonances, key=lambda line: abs(line.amplitude)).fwhm_mhz,
+            "lorentz_lines": len(lorentz.resonances), "bic_gain": lorentz.bic-doublet.bic}
+
+
+def reference_summary(reference):
+    return None if reference is None else {key: value for key, value in reference.items()
+                                           if key not in ("series", "doublet", "lorentz")}
+
+
+def spectrum_options(entry, reference, field_factor):
+    """Doublets with E from 0 A; γB∥ bounded by the expected coil field plus the residual field."""
+    if reference is None:
+        return {}
+    current = abs(entry.get("measured_current_a", entry["current_a"]))
+    return {"strain_mhz": reference["strain_mhz"],
+            "max_axial_mhz": GAMMA_MHZ_PER_MT*(FIELD_BOUND_MARGIN*current*field_factor+RESIDUAL_FIELD_MT)}
+
+
+def load_runs(root, field_factor):
     manifest = json.loads((root/"campaign.json").read_text(encoding="utf-8-sig"))
     runs = []
     fits = {}
@@ -70,7 +125,9 @@ def load_runs(root):
         document = json.loads(path.read_text(encoding="utf-8-sig"))
         series = measurement_series(document["config"],document["points"])
         audit = audit_run(document)
-        audit["csv_consistent"] = audit_csv(path.with_suffix(".csv"),document,series)
+        # CSV exports are not versioned (.gitignore); a copy without them is audited from JSON alone.
+        csv_path = path.with_suffix(".csv")
+        audit["csv_consistent"] = audit_csv(csv_path,document,series) if csv_path.is_file() else None
         coil = document["coil_snapshot"]
         readings = [record[phase] for record in coil["points"] for phase in ("before","after")]
         final = coil.get("final", {})
@@ -89,59 +146,60 @@ def load_runs(root):
         audit["coil_current_verified"] = all(
             state["enabled"] == (target > 0) and abs(state["current_a"]-target) <= max(.003,target*.015)
             for state in readings)
-        audit["valid"] &= (audit["csv_consistent"] and audit["coil_off"] and audit["coil_current_verified"]
+        audit["valid"] &= (audit["csv_consistent"] is not False and audit["coil_off"] and audit["coil_current_verified"]
                            and audit["coil_limit_verified"] and audit["coil_points"] == len(series.x))
+        runs.append((entry,document,series,audit))
+    reference = zero_field_reference(runs)
+    for entry,_,series,audit in runs:
         if audit["valid"]:
             try:
-                fit = analyze_series(series, detailed_rabi=entry["mode"] == "RABI")
+                options = spectrum_options(entry, reference, field_factor) if entry["mode"] in ("CW","PULSED_ODMR") else None
+                fit = analyze_series(series, detailed_rabi=entry["mode"] == "RABI", spectrum_options=options)
                 fits[entry["name"]] = fit
                 entry["analysis_fit"] = fit.summary()
             except (ValueError, RuntimeError) as exc:
                 entry["analysis_fit_error"] = str(exc)
-        runs.append((entry,document,series,audit))
-    return manifest,runs,fits
+    return manifest,runs,fits,reference
 
 
-def calibration_rows(runs, factor):
+def spectrum_groups(entry):
+    """Fitted doublet groups and the field estimate of one analysed spectrum."""
+    fit=entry.get("analysis_fit") or {}
+    field=fit.get("field") or {}
+    estimate=field.get("estimate") or {}
+    return fit,field,estimate
+
+
+def calibration_rows(runs, factor, reference):
     rows=[]
-    reference=None
-    for entry,_,_,audit in runs:
-        if entry["mode"]=="CW" and entry["current_a"]==0 and audit["valid"]:
-            lines=(entry.get("calibration") or {}).get("lines",[])
-            if len(lines)==1:
-                reference=lines[0]
     for entry,doc,series,audit in runs:
         if entry["mode"]!="CW" or not audit["valid"]:
             continue
+        fit,field,estimate=spectrum_groups(entry)
+        parameters=fit.get("parameters",{})
         cal=entry.get("calibration") or {}
-        field=cal.get("field") or {}
-        projections=field.get("projections_mt") or []
-        indices=list(range(len(projections)))
-        largest=max(indices,key=lambda i:projections[i]) if indices else None
-        trace_magnitudes=[]
-        if reference is not None and entry["current_a"]>0:
-            for pair in cal.get("pairs",[]):
-                try:
-                    magnitude,std=magnitude_from_pair(ZeemanPair(**pair),reference["frequency_mhz"],reference.get("center_std_mhz"))
-                except ValueError:
-                    continue
-                projection=(pair["high_mhz"]-pair["low_mhz"])/(2*GAMMA_MHZ_PER_MT)
-                if magnitude+max(.1,2*(std or 0))>=projection:
-                    trace_magnitudes.append((magnitude,std))
-        trace_field=float(np.median([value for value,_ in trace_magnitudes])) if trace_magnitudes else None
-        trace_uncertainties=[std for _,std in trace_magnitudes if std is not None]
-        if len(trace_magnitudes)>1:
-            trace_uncertainties.append(float(np.std([value for value,_ in trace_magnitudes])))
-        trace_std=max(trace_uncertainties,default=None)
-        rows.append({"current_a":entry["current_a"],"measured_current_a":entry.get("measured_current_a",entry["current_a"]),
-                     "field_geometry_mt":factor*entry.get("measured_current_a",entry["current_a"]),
-                     "line_count":len(cal.get("lines",[])),"pair_count":len(cal.get("pairs",[])),
-                     "outer_projection_mt":projections[largest] if largest is not None else None,
-                     "projection_std_mt":field["projection_std_mt"][largest] if largest is not None else None,
-                     "magnitude_mt":field.get("magnitude_mt"),"magnitude_std_mt":field.get("magnitude_std_mt"),
-                     "trace_magnitude_mt":trace_field,"trace_magnitude_local_std_mt":trace_std,"trace_pairs":len(trace_magnitudes),
-                     "D_reference_mhz":reference["frequency_mhz"] if reference else None,
-                     "target_frequency_mhz":cal.get("frequency_mhz"),"branch":cal.get("branch"),"R2":cal.get("r_squared"),"data":entry["data"]})
+        projections=list(estimate.get("projections_mt") or [])
+        stds=list(estimate.get("projection_std_mt") or [])
+        order=sorted(range(len(projections)),key=lambda i:projections[i])
+        outer=order[-1] if order and entry["current_a"]>0 else None
+        inner=order[0] if len(order)>1 else None
+        current=entry.get("measured_current_a",entry["current_a"])
+        rows.append({"current_a":entry["current_a"],"measured_current_a":current,"field_geometry_mt":factor*current,
+                     "line_model":field.get("model"),"line_count":len(field.get("lines",[])),
+                     "doublet_count":len(field.get("doublets",[])) if field.get("model")=="spin1_doublets" else None,
+                     "pair_count":len(field.get("pairs",[])),
+                     "outer_projection_mt":projections[outer] if outer is not None else None,
+                     "projection_std_mt":stds[outer] if outer is not None else None,
+                     "inner_projection_mt":projections[inner] if inner is not None else None,
+                     "inner_projection_std_mt":stds[inner] if inner is not None else None,
+                     "projections_mt":[float(value) for value in projections],
+                     "magnitude_mt":estimate.get("magnitude_mt"),"magnitude_std_mt":estimate.get("magnitude_std_mt"),
+                     "D_mhz":parameters.get("center_mhz"),"D_std_mhz":parameters.get("center_std_mhz"),
+                     "E_mhz":field.get("strain_mhz"),"fwhm_mhz":parameters.get("fwhm_mhz"),"fwhm_std_mhz":parameters.get("fwhm_std_mhz"),
+                     "lorentz_fwhm_mhz":parameters.get("lorentz_fwhm_mhz"),"lorentz_lines":parameters.get("lorentz_lines"),
+                     "bic_gain_doublet":parameters.get("bic_gain_doublet"),
+                     "D_reference_mhz":reference["center_mhz"] if reference else None,
+                     "target_frequency_mhz":cal.get("frequency_mhz"),"branch":cal.get("branch"),"R2":fit.get("r_squared"),"data":entry["data"]})
     return rows
 
 
@@ -164,91 +222,129 @@ def fit_slope(rows, key):
             "current_range_a":[float(x.min()),float(x.max())]}
 
 
-def joint_calibration(runs, projection, geometry_factor):
-    cw={entry["current_a"]:(entry,series) for entry,_,series,audit in runs if entry["mode"]=="CW" and audit["valid"]}
-    # Unresolved low-field spectra constrain linewidth as well as splitting.
-    # Retain the established calibration until distinct outer groups at
-    # multiple fields provide an independent projection slope.
-    if len(cw)<4 or 0. not in cw or projection is None or projection["slope_mt_per_a"]<=0:
+def spectra_for(runs, mode):
+    selected={entry["current_a"]:(entry,series) for entry,_,series,audit in runs if entry["mode"]==mode and audit["valid"]}
+    entries=[selected[current] for current in sorted(selected)]
+    return entries,[FieldSpectrum(entry.get("measured_current_a",entry["current_a"]),series.x/1e6,series.y) for entry,series in entries]
+
+
+def joint_calibration(runs, reference, initial_factor):
+    """Common coil field for all CW spectra: spin-1 Hamiltonian with fitted E, ¹⁴N and one linewidth."""
+    entries,scans=spectra_for(runs,"CW")
+    if len(scans)<4 or reference is None or not any(scan.current_a==0 for scan in scans):
         return None
-    entries=[cw[current] for current in sorted(cw)]
-    baseline=(cw[0.][0].get("calibration") or {}).get("lines",[])
-    if len(baseline)!=1:
-        return None
-    reference=baseline[0]["frequency_mhz"]
-    scans=[FieldSpectrum(entry.get("measured_current_a",entry["current_a"]),series.x/1e6,series.y) for entry,series in entries]
-    initial=projection["slope_mt_per_a"]*np.sqrt(1.5) if projection and projection["slope_mt_per_a"]>0 else geometry_factor*.7
+    D,E=reference["center_mhz"],reference["strain_mhz"]
+    options={**JOINT_OPTIONS,"strain_mhz":E}
     models=[];failures=[]
     for direction in ("100","110","111","free"):
-        try:models.append(fit_field_model(scans,reference,initial,direction))
+        try:models.append(fit_field_model(scans,D,initial_factor,direction,**options))
         except ValueError as exc:failures.append({"model":direction,"error":str(exc)})
     if not models:
         raise ValueError("Nie rozpoznano wspólnego modelu widm.")
     best=min(models,key=lambda model:model.bic)
     sensitivity=[]
-    for variable_d,strain in ((True,0.),(False,1.5),(False,3.)):
-        try:sensitivity.append(fit_field_model(scans,reference,best.magnitude_mt_per_a,best.direction,variable_d=variable_d,strain_mhz=strain))
-        except ValueError as exc:failures.append({"model":best.direction,"variable_d":variable_d,"strain_mhz":strain,"error":str(exc)})
+    for label,variant in (("E = 0, bez ¹⁴N, szerokości niezależne (model poprzedni)",{}),
+                          ("E stałe z widma 0 A",{"strain_mhz":E,"hyperfine":True,"shared_width":True}),
+                          ("E dopasowane, D zmienne",{**options,"variable_d":True}),
+                          ("E dopasowane, szerokości niezależne",{**options,"shared_width":False})):
+        try:
+            model=fit_field_model(scans,D,best.magnitude_mt_per_a,best.direction,**variant)
+            sensitivity.append((label,model))
+        except ValueError as exc:failures.append({"variant":label,"error":str(exc)})
     validation=[]
     for index,scan in enumerate(scans):
         training=[value for i,value in enumerate(scans) if i!=index]
         try:
-            fit=fit_field_model(training,reference,best.magnitude_mt_per_a,best.direction)
+            fit=fit_field_model(training,D,best.magnitude_mt_per_a,best.direction,**{**options,"strain_mhz":best.strain_mhz})
             validation.append({"held_out_current_a":scan.current_a,"magnitude_mt_per_a":fit.magnitude_mt_per_a,
-                               "held_out_rmse_pp":held_out_error(fit,scan,reference)})
+                               "E_mhz":fit.strain_mhz,"held_out_rmse_pp":held_out_error(fit,scan,D)})
         except ValueError as exc:failures.append({"held_out_current_a":scan.current_a,"error":str(exc)})
-    return {"reference_mhz":reference,"entries":entries,"scans":scans,"best":best,"models":models,
+    return {"reference_mhz":D,"entries":entries,"scans":scans,"best":best,"models":models,
             "sensitivity":sensitivity,"validation":validation,"failures":failures}
 
 
 def pulsed_projection_check(runs,calibration):
+    """Outer doublet projection of each Pulsed spectrum against the CW spectrum at the same current."""
     cw={row["current_a"]:row for row in calibration}
     rows=[]
     for entry,_,_,audit in runs:
-        if entry["mode"]!="PULSED_ODMR" or not audit["valid"]:
+        if entry["mode"]!="PULSED_ODMR" or not audit["valid"] or entry["current_a"]<=0:
             continue
         row=cw.get(entry["current_a"],{})
-        if row.get("outer_projection_mt") is None:
+        fit,field,estimate=spectrum_groups(entry)
+        projections=list(estimate.get("projections_mt") or [])
+        if row.get("outer_projection_mt") is None or not projections:
             continue
-        fit=entry.get("analysis_fit") or {}
-        lines=sorted((fit.get("field") or {}).get("lines",[]),key=lambda line:line["frequency_mhz"])
-        if len(lines)<3 or not fit.get("identifiable"):
-            continue
-        low,high=lines[0],lines[-1];center=(low["frequency_mhz"]+high["frequency_mhz"])/2
-        if row.get("D_reference_mhz") is None or abs(center-row["D_reference_mhz"])>4:
-            continue
-        projection=(high["frequency_mhz"]-low["frequency_mhz"])/(2*GAMMA_MHZ_PER_MT)
-        std=math.hypot(low["center_std_mhz"],high["center_std_mhz"])/(2*GAMMA_MHZ_PER_MT) if low["center_std_mhz"] is not None and high["center_std_mhz"] is not None else None
+        outer=int(np.argmax(projections));std=(estimate.get("projection_std_mt") or [None]*len(projections))[outer]
         rows.append({"current_a":entry["current_a"],"cw_projection_mt":row["outer_projection_mt"],"cw_std_mt":row["projection_std_mt"],
-                     "pulsed_projection_mt":projection,"pulsed_std_mt":std,"difference_mt":projection-row["outer_projection_mt"],
-                     "pulsed_low_mhz":low["frequency_mhz"],"pulsed_high_mhz":high["frequency_mhz"],"source":entry["data"]})
+                     "pulsed_projection_mt":projections[outer],"pulsed_std_mt":std,"difference_mt":projections[outer]-row["outer_projection_mt"],
+                     "cw_doublets":row.get("doublet_count"),"pulsed_doublets":len(field.get("doublets",[])),
+                     "pulsed_D_mhz":fit.get("parameters",{}).get("center_mhz"),"source":entry["data"]})
     return rows
 
 
 def pulsed_model_check(runs,joint):
     if not joint:
         return None
-    pulsed={entry["current_a"]:(entry,series) for entry,_,series,audit in runs
-            if entry["mode"]=="PULSED_ODMR" and audit["valid"]}
-    if len(pulsed)<3:
+    entries,spectra=spectra_for(runs,"PULSED_ODMR")
+    if len(spectra)<3:
         return None
-    reference=(pulsed[0.][0].get("analysis_fit") or {}).get("parameters",{}).get("center_mhz") if 0. in pulsed else joint["reference_mhz"]
+    lowest=(entries[0][0].get("analysis_fit") or {}).get("parameters",{})
+    reference=lowest.get("center_mhz") if lowest.get("line_model")=="doublet" else joint["reference_mhz"]
     if reference is None:
         return None
-    spectra=[FieldSpectrum(entry.get("measured_current_a",entry["current_a"]),series.x/1e6,series.y)
-             for entry,series in (pulsed[current] for current in sorted(pulsed))]
+    best=joint["best"]
     models=[];failures=[]
-    for direction in ("110","free"):
+    for direction in dict.fromkeys((best.direction,"110","free")):
         try:
-            models.append(fit_field_model(spectra,reference,joint["best"].magnitude_mt_per_a,direction))
+            models.append(fit_field_model(spectra,reference,best.magnitude_mt_per_a,direction,**{**JOINT_OPTIONS,"strain_mhz":best.strain_mhz}))
         except ValueError as exc:
             failures.append({"model":direction,"error":str(exc)})
+    try:
+        without=fit_field_model(spectra,reference,best.magnitude_mt_per_a,best.direction)
+    except ValueError as exc:
+        without=None;failures.append({"model":"E = 0","error":str(exc)})
     if not models:
         return None
-    best=min(models,key=lambda model:model.bic)
-    return {"reference_mhz":reference,"selected":best.summary(),
+    selected=min(models,key=lambda model:model.bic)
+    return {"reference_mhz":reference,"selected":selected.summary(),
             "candidates":[model.summary() for model in models],"failures":failures,
-            "relative_difference_to_cw":best.magnitude_mt_per_a/joint["best"].magnitude_mt_per_a-1}
+            "bic_gain_over_zero_strain":without.bic-selected.bic if without else None,
+            "relative_difference_to_cw":selected.magnitude_mt_per_a/best.magnitude_mt_per_a-1}
+
+
+def figure_slug(title):
+    """File name from a page title: lowercase ASCII words joined by underscores."""
+    ascii_title=unicodedata.normalize("NFKD",title.replace("ł","l").replace("Ł","L")).encode("ascii","ignore").decode()
+    return re.sub(r"[^a-z0-9]+","_",ascii_title.lower()).strip("_") or "rysunek"
+
+
+class FigureExport:
+    """PdfPages stand-in that also saves the plot area of every page as a separate vector PDF.
+
+    The plot area is the union of all visible axes with their labels and legends; tables
+    (axes switched off) and the page header, footer and paragraphs are left out, so each
+    exported file can be placed in another document with its own caption.
+    """
+    def __init__(self,pdf,directory=None):
+        self.pdf,self.directory,self.used=pdf,directory,set()
+        if directory:
+            directory.mkdir(parents=True,exist_ok=True)
+
+    def savefig(self,figure,**kwargs):
+        self.pdf.savefig(figure,**kwargs)
+        if not self.directory:
+            return
+        axes=[axis for axis in figure.axes if axis.axison]
+        if not axes:
+            return
+        renderer=figure.canvas.get_renderer()
+        area=Bbox.union([axis.get_tightbbox(renderer) for axis in axes]).transformed(figure.dpi_scale_trans.inverted())
+        slug=figure_slug(figure.texts[0].get_text() if figure.texts else "rysunek");name,copy=slug,2
+        while name in self.used:
+            name,copy=f"{slug}_{copy}",copy+1
+        self.used.add(name)
+        figure.savefig(self.directory/f"{name}.pdf",bbox_inches=area.padded(.06))
 
 
 def format_value(value,digits=3):
@@ -282,15 +378,15 @@ def coil_pages(pdf, profile, probe, factor, field_factor):
     limit=profile["max_current_a"]
     fig=_page(plt,"Cewka kwadratowa · CH4","HMP4040 · 21.12.2026 · charakterystyka elektryczna",1)
     left=fig.add_axes([.09,.52,.39,.33]);left.set_aspect("equal");left.axis("off")
-    left.add_patch(Rectangle((-.045,-.045),.09,.09,color="#b36b20",alpha=.7))
+    left.add_patch(Rectangle((-.045,-.045),.09,.09,color=COPPER,alpha=.7))
     left.add_patch(Rectangle((-.04,-.04),.08,.08,color="white"))
-    left.plot(0,0,"o",color=BLUE,ms=6);left.text(0,-.006,"próbka",ha="center",va="top",fontsize=9)
+    left.plot(0,0,"o",color=BLACK,ms=6);left.text(0,-.006,"próbka",ha="center",va="top",fontsize=9)
     left.annotate("90 mm",(-.045,-.052),(.045,-.052),ha="center",arrowprops={"arrowstyle":"<->","color":"#405577"})
     left.annotate("80 mm",(-.04,.018),(.04,.018),ha="center",arrowprops={"arrowstyle":"<->","color":"#405577"})
     left.set(xlim=(-.06,.065),ylim=(-.064,.06))
     right=fig.add_axes([.56,.54,.35,.29])
-    z=np.linspace(-.04,.04,120);right.plot(z*1000,[coil.field_factor_mt_per_a(float(v)) for v in z],color=BLUE,lw=2)
-    right.axvline(0,color=GREEN,ls=":");right.set(xlabel="Położenie osiowe (mm)",ylabel="B/I (mT/A)");_plot_style(right)
+    z=np.linspace(-.04,.04,120);right.plot(z*1000,[coil.field_factor_mt_per_a(float(v)) for v in z],color=BLACK,lw=1.6)
+    right.axvline(0,color=RED,ls=":");right.set(xlabel="Położenie osiowe (mm)",ylabel="B/I (mT/A)");_plot_style(right)
     _table(fig,[.075,.29,.85,.18],["Wielkość","Wartość"],[
         ["Zwoje, wewnętrzny/zewnętrzny bok","100, 8/9 cm"],["Grubość osiowa (założenie)","2 cm"],
         ["Rezystancja, pomiar U/I",f"{profile['resistance_ohm']:.4f} Ω"],
@@ -303,13 +399,14 @@ def coil_pages(pdf, profile, probe, factor, field_factor):
 
     fig=_page(plt,"Pomiary oporu · kontrola prądu","HMP4040, odczyt napięcia i prądu",2)
     axis=fig.add_axes([.12,.60,.81,.25])
-    for current in sorted(set(row["target_a"] for row in probe["records"])):
+    for index,current in enumerate(sorted(set(row["target_a"] for row in probe["records"]))):
         values=[row for row in probe["records"] if row["target_a"]==current]
-        axis.plot([row["elapsed_s"] for row in values],[row["current_a"]*field_factor for row in values],"o-",label=f"{current*field_factor:.3f} mT")
-    axis.set(xlabel="Czas po włączeniu (s)",ylabel="Przyrost pola B (mT)");axis.legend(frameon=False,ncol=3,fontsize=9);_plot_style(axis)
+        color,marker=symbol(index)
+        axis.plot([row["elapsed_s"] for row in values],[row["current_a"]*field_factor for row in values],marker+"-",color=color,ms=4.5,lw=1.,label=f"{current*field_factor:.3f} mT")
+    axis.set(xlabel="Czas po włączeniu (s)",ylabel="Przyrost pola B (mT)");axis.legend(ncol=3,fontsize=8.5);_plot_style(axis)
     left=fig.add_axes([.12,.36,.38,.16]);right=fig.add_axes([.58,.36,.35,.16]);current=np.linspace(0,3,200)
-    left.plot(current*field_factor,current*factor,color=BLUE,lw=2);left.set(xlabel="Pole z kalibracji (mT)",ylabel="Pole w środku (mT)");_plot_style(left)
-    right.plot(current*field_factor,current**2*profile["resistance_ohm"],color=ORANGE,lw=2);right.set(xlabel="Pole z kalibracji (mT)",ylabel="Moc I²R (W)");_plot_style(right)
+    left.plot(current*field_factor,current*factor,color=BLACK,lw=1.6);left.set(xlabel="Pole z kalibracji (mT)",ylabel="Pole w środku (mT)");_plot_style(left)
+    right.plot(current*field_factor,current**2*profile["resistance_ohm"],color=RED,lw=1.6);right.set(xlabel="Pole z kalibracji (mT)",ylabel="Moc I²R (W)");_plot_style(right)
     y=_paragraph(fig,.307,"Odczyty prądu wymagają ustalenia, co widać w pierwszej sekundzie. Do estymacji rezystancji użyto odczytów ustalonych. Nadzorca zasilacza weryfikuje wartość prądu przed odczytem ODMR oraz po nim.")
     y=_paragraph(fig,y,"Przy końcu sekwencji ARB firmware SW2.21 powrócił do prądu około 1 A mimo wcześniejszego ustawienia statycznego 0 V. Kontroler stosuje jawne OUTP 0 oraz odczyt stanu i prądu. Oba testy ARB zakończono potwierdzonym OFF.")
     guard_r=profile.get("guard_resistance_ohm",profile["resistance_ohm"])
@@ -349,7 +446,7 @@ def summary_page(pdf,manifest,runs,profile,field_factor,field_source,thermal_row
     final_off=final.get("enabled") is False and abs(final.get("current_a",float("inf")))<=.01
     expected=len(manifest["currents_a"])+len(manifest["pulse_currents_a"])*(len(manifest["modes"])-1)
     combinations=len({(entry["current_a"],entry["mode"]) for entry,_,_,_ in valid})
-    fig.text(.075,.855,f"{combinations}/{expected} kombinacji · {len(valid)}/{len(runs)} poprawnych skanów",fontsize=15,fontweight="bold",color=BLUE)
+    fig.text(.075,.855,f"{combinations}/{expected} kombinacji · {len(valid)}/{len(runs)} poprawnych skanów",fontsize=15,fontweight="bold",color=ACCENT)
     fig.text(.075,.829,f"{sum(audit['points'] for _,_,_,audit in valid):,} poprawnych punktów".replace(","," "),fontsize=10,color="#405577")
     data=[]
     for mode in ("CW","RABI","PULSED_ODMR","T1","T2"):
@@ -360,10 +457,10 @@ def summary_page(pdf,manifest,runs,profile,field_factor,field_source,thermal_row
     axis=fig.add_axes([.12,.35,.81,.20])
     active=[(e,a) for e,_,_,a in runs if e["current_a"]>0]
     if active:
-        axis.scatter([e["current_a"]*field_factor for e,a in active],[a["max_measured_current_a"]*field_factor for e,a in active],color=BLUE,s=15,label="Maks. pole z odczytu skanu")
-    span=np.array([0.,profile["max_current_a"]])*field_factor;axis.plot(span,span,color=GREEN,ls="--",label="B zm. = B zad.")
-    axis.axhline(MAX_COIL_CURRENT_A*field_factor,color=ORANGE,ls=":",label=f"Granica {MAX_COIL_CURRENT_A*field_factor:.3f} mT (3 A)")
-    axis.set(xlabel="Pole zadane (mT)",ylabel="Pole z odczytu prądu (mT)",xlim=(-.02,3.05*field_factor),ylim=(-.02,3.15*field_factor));axis.legend(frameon=False,fontsize=8,loc="center left");_plot_style(axis)
+        axis.scatter([e["current_a"]*field_factor for e,a in active],[a["max_measured_current_a"]*field_factor for e,a in active],marker="s",color=BLACK,s=16,label="Maks. pole z odczytu skanu")
+    span=np.array([0.,profile["max_current_a"]])*field_factor;axis.plot(span,span,color=RED,ls="--",lw=1.2,label="B zm. = B zad.")
+    axis.axhline(MAX_COIL_CURRENT_A*field_factor,color=BLUE,ls=":",label=f"Granica {MAX_COIL_CURRENT_A*field_factor:.3f} mT (3 A)")
+    axis.set(xlabel="Pole zadane (mT)",ylabel="Pole z odczytu prądu (mT)",xlim=(-.02,3.05*field_factor),ylim=(-.02,3.15*field_factor));axis.legend(fontsize=8,loc="center left");_plot_style(axis)
     y=_paragraph(fig,.298,f"B/I = {field_factor:.4f} mT/A ({field_source}). HMP4040 CH4, RF −10 dBm. Maksymalny zarejestrowany prąd {maximum:.4f} A, napięcie {max_voltage:.3f} V, rezystancja {format_value(max_r,4)} Ω. Nastawa do {profile['max_current_a']:g} A, granica 3 A.",size=9.6)
     y=_paragraph(fig,y,f"Stan końcowy cewki: {'OFF, prąd '+format_value(final.get('current_a'),4)+' A' if final_off else 'pomiar w toku lub brak potwierdzenia OFF'}. Audyt ponownie oblicza sygnał z przebiegów, sprawdza metadane AVER/trigger, pliki CSV i odczyty cewki przed/po każdym punkcie.",size=9.6)
     if monitor["readbacks"]:
@@ -374,60 +471,127 @@ def summary_page(pdf,manifest,runs,profile,field_factor,field_source,thermal_row
     pdf.savefig(fig);plt.close(fig)
 
 
-def experiment_pages(pdf,runs,rows,projection,magnitude,trace_fit,factor,fits,limit,field_factor,logarithmic=False):
+def central_transitions(model, currents, strain_mhz=None):
+    """f∓ of the m_I = 0 line of every NV group for the given currents, shape [n, groups, 2] (MHz)."""
+    currents=np.asarray(currents,dtype=float)
+    magnitude=model.magnitude_mt_per_a
+    d=np.full(len(currents),float(np.mean(model.zero_field_mhz)))
+    return spin1_transitions(currents,magnitude,model.projection_factors/magnitude,d,
+                             model.strain_mhz if strain_mhz is None else strain_mhz)
+
+
+def projection_text(projections,digits=3):
+    return ", ".join(f"{value:.{digits}f}" for value in projections) if projections else "—"
+
+
+def stacked_spectra(axis, items, fits, field_factor, scale=1e-6):
+    """Measured spectra as Origin symbols with their fitted model as a black line, stacked by offset."""
+    offset=0.
+    for index,(entry,series) in enumerate(items):
+        color,marker=symbol(index+1)
+        axis.plot(series.x*scale,series.y+offset,marker,ms=2.3,mew=0,color=color,label=field_label(entry,field_factor))
+        fit=fits.get(entry["name"])
+        if fit is not None:
+            axis.plot(fit.x*scale,fit.y+offset,lw=1.,color=BLACK)
+        offset+=max(2.,float(np.ptp(series.y))*1.12)
+    legend_headroom(axis)
+
+
+def legend_headroom(axis, fraction=.17):
+    low,high=axis.get_ylim()
+    axis.set_ylim(low,high+fraction*(high-low))
+
+
+def experiment_pages(pdf,runs,rows,projection,magnitude,factor,fits,field_factor,joint=None,logarithmic=False):
     preferred=preferred_scans(runs)
     cw=[(entry,series) for entry,_,series,audit in runs if entry["mode"]=="CW" and entry["name"] in preferred]
+    cw.sort(key=lambda item:item[0]["current_a"])
     page=4
     if cw:
-        fig=_page(plt,"CW ODMR w funkcji pola","Widma zmierzone i dopasowania Lorentza",page);page+=1
+        fig=_page(plt,"CW ODMR w funkcji pola","Widma zmierzone i dopasowania dubletów spinu 1",page);page+=1
         axis=fig.add_axes([.12,.50,.81,.35])
-        offset=0.
-        for entry,series in cw:
-            y=series.y
-            line=axis.plot(series.x/1e6,y+offset,".",ms=2.2,alpha=.72,label=field_label(entry,field_factor))[0]
-            fit=fits.get(entry["name"])
-            if fit is not None:
-                axis.plot(fit.x/1e6,fit.y+offset,lw=1.1,color=line.get_color())
-            offset+=max(2.,float(np.ptp(y))*1.12)
-        axis.set(xlabel="Częstotliwość (MHz)",ylabel="Kontrast + przesunięcie (p.p.)");axis.legend(frameon=False,fontsize=8,ncol=3);_plot_style(axis)
-        data=[[format_value(row["measured_current_a"]*field_factor,3),format_value(row["field_geometry_mt"]),str(row["line_count"]),
-               format_value(row["outer_projection_mt"]),format_value(row["magnitude_mt"])] for row in rows]
-        _table(fig,[.075,.18,.85,min(.25,.027*(len(data)+1))],["B (mT)","B środek (mT)","Linie","B∥ grupy (mT)","|B| (mT)"],data,fontsize=8.5)
-        _paragraph(fig,.13,"Pole B pochodzi z kalibracji ODMR, B w środku z geometrii cewki. Kolumna B∥ opisuje efektywną projekcję wyznaczoną z zewnętrznych linii. Nakładanie przejść różnych orientacji NV może przesuwać środki tych grup. Moduł z czterech par wymaga ich rozdzielenia.",size=9.6)
+        stacked_spectra(axis,cw,fits,field_factor)
+        axis.set(xlabel="Częstotliwość (MHz)",ylabel="Kontrast + przesunięcie (p.p.)");axis.legend(fontsize=8,ncol=3,loc="upper left");_plot_style(axis)
+        data=[[format_value(row["measured_current_a"]*field_factor,3),format_value(row["field_geometry_mt"]),
+               "—" if row["doublet_count"] is None else str(row["doublet_count"]),projection_text(row["projections_mt"]),
+               format_value(row["fwhm_mhz"],2),format_value(row["bic_gain_doublet"],0)] for row in rows]
+        _table(fig,[.075,.18,.85,min(.25,.027*(len(data)+1))],["B (mT)","B środek (mT)","Dublety","B∥ grup (mT)","FWHM (MHz)","ΔBIC"],
+               data,widths=[.13,.16,.11,.28,.15,.17],fontsize=8.5)
+        _paragraph(fig,.13,"Czarne linie to dopasowania D ± √(E² + (γB∥ + A∥m_I)²) z E z widma przy 0 A i nierozdzieloną strukturą ¹⁴N. ΔBIC porównuje dublety z sumą funkcji Lorentza, a liczbę rozróżnialnych grup orientacji NV wybiera BIC. Pole B pochodzi z kalibracji ODMR, B w środku z geometrii cewki.",size=9.6)
         pdf.savefig(fig);plt.close(fig)
-        fig=_page(plt,"Kalibracja pola z ODMR","Weryfikacja projekcji i modeli pola",page);page+=1
-        axis=fig.add_axes([.12,.49,.81,.35]);grid=np.linspace(0,limit,200)
-        axis.plot(grid*field_factor,grid*factor,color=GREEN,ls="--",label="Model geometryczny")
-        for key,uncertainty_key,fit,color,label in (("outer_projection_mt","projection_std_mt",projection,BLUE,"Zewnętrzna para grup"),
-                                                       ("magnitude_mt","magnitude_std_mt",magnitude,ORANGE,"Moduł z czterech par"),
-                                                       ("trace_magnitude_mt","trace_magnitude_local_std_mt",trace_fit,"#8551a0","Model spin-1, D stałe")):
-            valid=[r for r in rows if r[key] is not None]
+        fig=_page(plt,"Kalibracja pola z ODMR","Projekcje pola z dubletów i model spinu 1",page);page+=1
+        axis=fig.add_axes([.12,.49,.81,.35])
+        top=max(row["measured_current_a"] for row in rows)*1.15
+        grid=np.linspace(0,top,200)
+        axis.plot(grid*field_factor,grid*factor,color=OLIVE,ls="--",lw=1.2,label="Model geometryczny środka cewki")
+        if joint:
+            best=joint["best"]
+            axis.plot(grid*field_factor,grid*best.magnitude_mt_per_a,color=BLACK,ls="-.",lw=1.,label="|B| modelu spinu 1")
+            for index,value in enumerate(sorted(set(np.round(best.projection_factors,6)))):
+                axis.plot(grid*field_factor,grid*value,color=RED,lw=1.3,label="B∥ grup z modelu spinu 1" if index==0 else None)
+        for key,std_key,fill,marker,label in (("outer_projection_mt","projection_std_mt",True,"s","Zewnętrzny dublet"),
+                                             ("inner_projection_mt","inner_projection_std_mt",False,"o","Wewnętrzny dublet"),
+                                             ("magnitude_mt","magnitude_std_mt",True,"D","|B| z czterech dubletów")):
+            valid=[row for row in rows if row[key] is not None]
             if valid:
-                axis.errorbar([r["measured_current_a"]*field_factor for r in valid],[r[key] for r in valid],
-                              yerr=[r.get(uncertainty_key) or 0 for r in valid],fmt="o",color=color,label=label,capsize=2)
-            if fit:
-                fit_grid=np.linspace(*fit["current_range_a"],200)
-                axis.plot(fit_grid*field_factor,fit["slope_mt_per_a"]*fit_grid+fit["intercept_mt"],color=color,lw=1.5)
-        axis.set(ylabel="Pole (mT)");field_axis(axis,[r["measured_current_a"] for r in rows],field_factor,logarithmic);axis.legend(frameon=False,fontsize=9);_plot_style(axis)
+                color=BLACK if marker=="s" else BLUE if marker=="o" else MAGENTA
+                axis.errorbar([row["measured_current_a"]*field_factor for row in valid],[row[key] for row in valid],
+                              yerr=[row.get(std_key) or 0 for row in valid],fmt=marker,color=color,mfc=color if fill else "white",
+                              mec=color,ms=5,label=label)
+        measured=[value for row in rows for value in (row["outer_projection_mt"],row["magnitude_mt"]) if value is not None]
+        model_top=top*joint["best"].magnitude_mt_per_a if joint else 0.
+        upper=max(measured+[model_top])
+        if upper>0:
+            axis.set_ylim(-.03*upper,1.3*upper)
+        axis.set(ylabel="Pole (mT)");field_axis(axis,[row["measured_current_a"] for row in rows],field_factor,False)
+        axis.set_xlim(0,top*field_factor);axis.legend(fontsize=8.5,loc="upper left");_plot_style(axis)
         data=[]
-        for name,fit in (("Projekcja",projection),("Moduł (4 pary)",magnitude),("Model spin-1 (D stałe)",trace_fit)):
-            data.append([name,format_value(fit["slope_mt_per_a"]) if fit else "—",format_value(fit["slope_std_mt_per_a"]) if fit else "—",format_value(fit["r_squared"]) if fit else "—"])
-        _table(fig,[.075,.27,.85,.15],["Współczynnik","mT/A","u (mT/A)","R²"],data,widths=[.37,.21,.23,.19],fontsize=9.1)
-        y=_paragraph(fig,.235,"Z pary rezonansów oblicza się B∥ = (f+ − f−)/(2γₑ), a z czterech projekcji moduł |B| = √(3ΣB∥²/4). Dodatkowy model spin-1 wykorzystuje niezmiennik f₋² + f₊² − f₋ f₊ = D² + 3γₑ²B² przy E ≈ 0 i D z widma przy 0 A [L01, L24].")
-        _paragraph(fig,y,"Wartość z niezmiennika jest warunkowa względem stałego D. Zmiana temperatury próbki i nierozdzielone linie mogą wpływać na to oszacowanie, więc podano je osobno jako kontrolę modelu geometrycznego.",size=9.4)
+        for name,fit in (("Projekcja zewnętrznego dubletu",projection),("Moduł z czterech dubletów",magnitude)):
+            data.append([name,format_value(fit["slope_mt_per_a"],4) if fit else "—",format_value(fit["slope_std_mt_per_a"],4) if fit else "—",format_value(fit["r_squared"]) if fit else "—"])
+        if joint:
+            best=joint["best"]
+            mean_r2=np.mean([value for value in best.scan_r_squared if value is not None])
+            data.append([f"Model spinu 1, {DIRECTION_LABELS[best.direction]}, E i ¹⁴N",format_value(best.magnitude_mt_per_a,4),
+                         format_value(best.magnitude_std_mt_per_a,4),f"{mean_r2:.3f} (śr. widm)"])
+        _table(fig,[.075,.27,.85,.15],["Współczynnik","mT/A","u (mT/A)","R²"],data,widths=[.43,.17,.17,.23],fontsize=9.)
+        y=_paragraph(fig,.235,"Każdy dublet daje B∥ = √(Δ² − E²)/γ, gdzie Δ to jego półrozszczepienie, a E pochodzi z widma przy 0 A. Dopóki γB∥ < E, rozszczepienie rośnie jak E + (γB∥)²/(2E), więc najmniejsze pola słabo określają B∥ [K02, rozdz. 2.1].")
+        text="Przy małym polu grupy orientacji nie są rozdzielone i jeden dublet uśrednia ich projekcje. Dlatego zewnętrzny dublet leży poniżej przewidywanej najwyższej projekcji, dopóki widmo nie rozdzieli się na dwie grupy."
+        if joint:
+            relative=", ".join(f"{value/best.magnitude_mt_per_a:.3f}" for value in sorted(set(np.round(best.projection_factors,6))))
+            text+=f" Wspólny model daje względne projekcje grup {relative}."
+        _paragraph(fig,y,text,size=9.4)
         pdf.savefig(fig);plt.close(fig)
-        fig=_page(plt,"Śledzenie linii rezonansowych","Położenie linii CW wraz z niepewnością środka dopasowania",page);page+=1
+        fig=_page(plt,"Śledzenie linii rezonansowych","Przejścia dubletów CW i przewidywania hamiltonianu spinu 1",page);page+=1
         axis=fig.add_axes([.12,.40,.81,.45])
+        if joint:
+            best=joint["best"];currents=np.linspace(0,top,240)
+            for strain,style,label in ((None,"-","Model spinu 1, E = "+f"{best.strain_mhz:.2f} MHz"),(0.,":","Ten sam model, E = 0")):
+                frequencies=central_transitions(best,currents,strain)
+                for group in range(frequencies.shape[1]):
+                    for branch in range(2):
+                        first=group==0 and branch==0
+                        axis.plot(currents*field_factor,frequencies[:,group,branch],color=RED if strain is None else BLUE,ls=style,lw=1.2,
+                                  label=label if first else None)
+        shown=False
         for entry,_ in cw:
             current=entry.get("measured_current_a",entry["current_a"])
-            for line in (entry.get("calibration") or {}).get("lines",[]):
-                axis.errorbar(current*field_factor,line["frequency_mhz"],yerr=line.get("center_std_mhz"),fmt="o",color=BLUE,ms=4,capsize=2)
+            fit,field,_=spectrum_groups(entry)
+            std=fit.get("parameters",{}).get("center_std_mhz")
+            for group in field.get("doublets",[]):
+                for frequency in (group["low_mhz"],group["high_mhz"]):
+                    axis.errorbar(current*field_factor,frequency,yerr=std,fmt="s",color=BLACK,ms=4.5,label=None if shown else "Przejścia dopasowanych dubletów")
+                    shown=True
+        marked=False
         for entry,_ in cw:
             cal=entry.get("calibration")
-            if cal:
-                axis.plot(entry.get("measured_current_a",entry["current_a"])*field_factor,cal["frequency_mhz"],"s",color=ORANGE,ms=5)
-        axis.set(ylabel="Częstotliwość (MHz)");field_axis(axis,[r["measured_current_a"] for r in rows],field_factor,logarithmic);_plot_style(axis)
-        _paragraph(fig,.34,"Niebieskie punkty oznaczają wszystkie rozpoznane linie, pomarańczowe kwadraty częstotliwości wybrane do kalibracji impulsu MW. Słabsze lub nakładające się przejścia mogą nie tworzyć rozdzielonej pary. Zbadaj ich ciągłość przy zmianie natężenia cewki przed przypisaniem osi NV.")
+            if cal and entry["current_a"]>0:
+                axis.plot(entry.get("measured_current_a",entry["current_a"])*field_factor,cal["frequency_mhz"],"D",color=MAGENTA,mfc="white",ms=5.5,
+                          label=None if marked else "Częstotliwość MW sekwencji impulsowych")
+                marked=True
+        axis.set(ylabel="Częstotliwość (MHz)");field_axis(axis,[r["measured_current_a"] for r in rows],field_factor,False)
+        axis.set_xlim(left=0);axis.legend(fontsize=8.5,loc="upper left");_plot_style(axis)
+        y=_paragraph(fig,.34,"Czarne kwadraty to przejścia D ∓ √(E² + (γB∥)²) z dopasowanych dubletów. Czerwone linie pokazują przejścia m_I = 0 wspólnego modelu spinu 1, niebieskie kropkowane ten sam model bez E. Bez E linie przecinałyby się przy B = 0, a naprężenia sieci rozsuwają je na odległość 2E.")
+        _paragraph(fig,y,"Romby oznaczają częstotliwość MW wybraną podczas akwizycji do kalibracji impulsów. Wybór nastąpił na podstawie dopasowania jednej linii, przed wprowadzeniem modelu dubletów.",size=9.4)
         pdf.savefig(fig);plt.close(fig)
     modes=("RABI","PULSED_ODMR","T1","T2")
     for mode in modes:
@@ -438,25 +602,72 @@ def experiment_pages(pdf,runs,rows,projection,magnitude,trace_fit,factor,fits,li
         axis=fig.add_axes([.12,.48,.81,.37])
         scale=1e-6 if mode=="PULSED_ODMR" else 1e9 if mode=="RABI" else 1e3 if mode=="T1" else 1e6
         xlabel={"PULSED_ODMR":"Częstotliwość (MHz)","RABI":"Czas MW (ns)","T1":"τ (ms)","T2":"2τ (µs)"}[mode]
-        for entry,series in scans:
-            line=axis.plot(series.x*scale,series.y,".",ms=2.3,alpha=.65,label=field_label(entry,field_factor))[0]
+        for index,(entry,series) in enumerate(scans):
+            color,marker=symbol(index+1)
+            axis.plot(series.x*scale,series.y,marker,ms=2.6,mew=0,color=color,label=field_label(entry,field_factor))
             fit=fits.get(entry["name"])
             if fit is not None:
-                axis.plot(fit.x*scale,fit.y,lw=1.2,color=line.get_color(),ls="-" if reliable_fit(mode,fit.summary()) else ":")
-        axis.set(xlabel=xlabel,ylabel=f"Sygnał ({series.y_unit or 'ratio'})");axis.legend(frameon=False,fontsize=8,ncol=3);_plot_style(axis)
+                axis.plot(fit.x*scale,fit.y,lw=1.2,color=color,ls="-" if reliable_fit(mode,fit.summary()) else ":")
+        axis.set(xlabel=xlabel,ylabel=f"Sygnał ({series.y_unit or 'ratio'})");axis.legend(fontsize=8,ncol=3);_plot_style(axis)
         data=[]
         for entry,_ in scans:
             fit=entry.get("analysis_fit") or {};p=fit.get("parameters",{}) if reliable_fit(mode,fit) else {};row=[format_value(entry["current_a"]*field_factor),format_value(entry.get("measured_current_a",entry["current_a"])*field_factor)]
             if mode=="RABI": row.extend([format_value(p.get("rabi_mhz")),format_value(p.get("first_max_ns"),1)])
-            elif mode=="PULSED_ODMR": row.extend([format_value(p.get("center_mhz")),format_value(p.get("height"))])
+            elif mode=="PULSED_ODMR": row.extend([format_value(p.get("center_mhz")),projection_text(p.get("projections_mt")),format_value(p.get("height"))])
             else: row.extend([format_value(p.get("decay_s",0)*scale if "decay_s" in p and fit.get("identifiable",False) else None),format_value(p.get("decay_std_s",0)*scale if p.get("decay_std_s") is not None and fit.get("identifiable",False) else None)])
             row.append(format_value(fit.get("r_squared")))
             data.append(row)
-        columns=["B zad. (mT)","B zm. (mT)",*{"RABI":["fR (MHz)","π rob. (ns)","R²"],"PULSED_ODMR":["f₀ (MHz)","Kontrast (p.p.)","R²"],"T1":["T1 (ms)","u (ms)","R²"],"T2":["T2 (µs)","u (µs)","R²"]}[mode]]
+        columns=["B zad. (mT)","B zm. (mT)",*{"RABI":["fR (MHz)","π rob. (ns)","R²"],"PULSED_ODMR":["D (MHz)","B∥ grup (mT)","Kontrast (p.p.)","R²"],"T1":["T1 (ms)","u (ms)","R²"],"T2":["T2 (µs)","u (µs)","R²"]}[mode]]
         _table(fig,[.075,.18,.85,min(.25,.035*(len(data)+1))],columns,data,fontsize=8.5)
-        _paragraph(fig,.125,"Wybrano najlepszą próbę na każdy prąd; wszystkie skany i reszty są w pliku fity_pola.pdf. Linie ciągłe oznaczają rozpoznane parametry, kropkowane dopasowania o ograniczonej wiarygodności. Każdy skan ma własną częstotliwość i kalibrację π.",size=9.5)
+        note="Wybrano najlepszą próbę na każdy prąd; wszystkie skany i reszty są w pliku fity_pola.pdf. Linie ciągłe oznaczają rozpoznane parametry, kropkowane dopasowania o ograniczonej wiarygodności. Każdy skan ma własną częstotliwość i kalibrację π."
+        if mode=="PULSED_ODMR":
+            note="Widma impulsowe dopasowano dubletami z tym samym E co CW. "+note
+        _paragraph(fig,.125,note,size=9.5)
         pdf.savefig(fig);plt.close(fig)
     return page
+
+
+def line_model_page(pdf,reference,runs,page,field_factor):
+    """Evidence for the strain doublet: zero-field fit, residuals and BIC for every spectrum."""
+    series=reference["series"];doublet=reference["doublet"];lorentz=reference["lorentz"]
+    fig=_page(plt,"Model linii ODMR","Dublet od naprężeń sieci zamiast pojedynczego Lorentza",page)
+    fig.text(.075,.855,f"D = {reference['center_mhz']:.3f} ± {reference['center_std_mhz']:.3f} MHz · E = {reference['strain_mhz']:.2f} ± {reference['strain_std_mhz']:.2f} MHz · FWHM = {reference['fwhm_mhz']:.2f} MHz",
+             fontsize=13,fontweight="bold",color=ACCENT)
+    axis=fig.add_axes([.12,.625,.81,.215])
+    x=series.x/1e6
+    axis.plot(x,series.y,"s",ms=2.6,mew=0,color=BLACK,label="Pomiar CW, 0 A")
+    axis.plot(lorentz.x_mhz,lorentz.y,color=BLUE,ls="--",lw=1.4,label=f"Lorentz × {len(lorentz.resonances)}, FWHM {reference['lorentz_fwhm_mhz']:.1f} MHz")
+    axis.plot(doublet.x_mhz,doublet.y,color=RED,lw=1.6,label="Dublet D ± √(E² + (A∥m_I)²)")
+    for frequency in (doublet.center_mhz-doublet.strain_mhz,doublet.center_mhz+doublet.strain_mhz):
+        axis.axvline(frequency,color=RED,ls=":",lw=.9)
+    axis.set(ylabel="Kontrast (%)",xlim=(doublet.center_mhz-22,doublet.center_mhz+22));axis.tick_params(labelbottom=False)
+    axis.legend(fontsize=8.5,loc="upper left");_plot_style(axis)
+    residuals=[series.y-np.interp(x,lorentz.x_mhz,lorentz.y),series.y-np.interp(x,doublet.x_mhz,doublet.y)]
+    limit=float(max(np.max(np.abs(value)) for value in residuals))*1.1
+    for index,(values,color,label) in enumerate(zip(residuals,(BLUE,RED),("Reszty: Lorentz","Reszty: dublet"))):
+        panel=fig.add_axes([.12,.555-.068*index,.81,.06],sharex=axis)
+        panel.plot(x,values,"s",ms=1.8,mew=0,color=color)
+        panel.axhline(0,color=BLACK,lw=.8)
+        panel.set_ylim(-limit,limit);panel.set_ylabel("p.p.",fontsize=9)
+        panel.text(.99,.9,label,transform=panel.transAxes,fontsize=8.5,va="top",ha="right",
+                   bbox={"facecolor":"white","edgecolor":"black","linewidth":.6,"pad":1.5})
+        if index==0:panel.tick_params(labelbottom=False)
+        _plot_style(panel)
+    panel.set_xlabel("Częstotliwość (MHz)")
+    data=[]
+    for entry,_,_,audit in sorted(runs,key=lambda item:(item[0]["mode"]!="CW",item[0]["current_a"])):
+        if entry["mode"] not in ("CW","PULSED_ODMR") or not audit["valid"] or entry["name"] not in preferred_scans(runs):
+            continue
+        fit=entry.get("analysis_fit") or {};p=fit.get("parameters",{});comparison=(fit.get("field") or {}).get("comparison") or {}
+        data.append([{"CW":"CW","PULSED_ODMR":"Pulsed"}[entry["mode"]],format_value(entry.get("measured_current_a",entry["current_a"])*field_factor),
+                     format_value(p.get("lorentz_fwhm_mhz"),1),format_value(comparison.get("lorentz_r_squared"),4),
+                     str(p.get("doublets","—")),format_value(p.get("fwhm_mhz"),2),format_value(comparison.get("doublet_r_squared"),4),
+                     format_value(p.get("bic_gain_doublet"),0)])
+    height=min(.23,.019*(len(data)+1))
+    _table(fig,[.075,.425-height,.85,height],["Tryb","B (mT)","FWHM L (MHz)","R² L","Dublety","FWHM D (MHz)","R² D","ΔBIC"],data,
+           widths=[.1,.11,.14,.12,.1,.15,.12,.16],fontsize=8.)
+    _paragraph(fig,.405-height,"Pojedynczy Lorentz (L) przy 0 A zostawia symetryczne reszty „+ − +”, a jego szerokość rośnie z polem. Rozszczepienie 2E wynika z naprężeń sieci i lokalnych pól elektrycznych [K02, rozdz. 2.1, rys. 2.3b]. Satelity ¹³C leżą około ±60 MHz od D [K02, rys. 2.6a], poza zakresem widm. ΔBIC > 10 oznacza bardzo silne wsparcie dubletów (D), a FWHM ich składowej prawie nie zależy od pola. E obejmuje też nierozdzielone pole resztkowe w laboratorium.",size=8.9,width=100)
+    pdf.savefig(fig);plt.close(fig)
 
 
 def parameter_rows(runs,factor,calibration):
@@ -482,7 +693,8 @@ def parameter_rows(runs,factor,calibration):
              "model":fit.get("model"),"R2":fit.get("r_squared"),"delta_bic":fit.get("delta_bic"),
              "fit_error":entry.get("analysis_fit_error"),"signal_max":float(np.max(series.y)),"signal_min":float(np.min(series.y)),
              "signal_unit":series.y_unit or "ratio"}
-        for key in ("center_mhz","center_std_mhz","fwhm_mhz","fwhm_std_mhz","height","height_std","lines",
+        for key in ("line_model","center_mhz","center_std_mhz","fwhm_mhz","fwhm_std_mhz","height","height_std","lines",
+                    "doublets","strain_mhz","projections_mt","lorentz_fwhm_mhz","lorentz_lines","bic_gain_doublet",
                     "rabi_mhz","rabi_std_mhz","first_max_ns","first_max_contrast","pi_half_period_ns","envelope_ns",
                     "decay_s","decay_std_s","amplitude","range_in_tau","first_in_tau"):
             row[key]=parameters.get(key)
@@ -583,18 +795,18 @@ def coil_temperature_page(pdf,rows,profile,manifest,page):
     change=100*(resistance/cold-1)
     fig=_page(plt,"Nadzór temperatury uzwojenia","Zależność R = U/I podczas kampanii i przerw chłodzenia",page)
     axis=fig.add_axes([.12,.48,.73,.34])
-    plot=axis.scatter(hours,change,c=fields,cmap="viridis",s=8,alpha=.72)
+    plot=axis.scatter(hours,change,c=fields,cmap="viridis",marker="s",s=9,linewidths=0)
     fig.colorbar(plot,cax=fig.add_axes([.88,.48,.025,.34]),label="Pole (mT)")
-    axis.axhline(5,color=ORANGE,ls="--",label="Przerwa chłodząca +5%")
-    axis.axhline(8,color="#b73342",ls=":",label="Przerwanie +8%")
+    axis.axhline(5,color=BLUE,ls="--",label="Przerwa chłodząca +5%")
+    axis.axhline(8,color=RED,ls=":",label="Przerwanie +8%")
     axis.set(xlabel="Czas od początku kampanii (h)",ylabel="Zmiana oporu (%)")
-    axis.legend(frameon=False,fontsize=8,loc="best");_plot_style(axis)
+    axis.legend(fontsize=8,loc="best");_plot_style(axis)
     cooling=[row for row in rows if row["kind"]!="punkt"]
     ref=fig.add_axes([.12,.23,.81,.16])
     if cooling:
         times=[(datetime.fromisoformat(row["time_utc"])-origin).total_seconds()/3600 for row in cooling]
-        ref.plot(times,[row["resistance_ohm"] for row in cooling],".",color=BLUE,ms=3)
-        ref.axhline(cold*1.05,color=ORANGE,ls="--")
+        ref.plot(times,[row["resistance_ohm"] for row in cooling],"s",color=BLACK,ms=3,mew=0)
+        ref.axhline(cold*1.05,color=BLUE,ls="--")
         ref.set(xlabel="Czas od początku (h)",ylabel="R prób (Ω)",title="Próby gotowości po chłodzeniu")
         _plot_style(ref)
     else:
@@ -610,25 +822,39 @@ def write_campaign_index(out,manifest,result):
     final_text=f"OFF, prąd {final['current_a']:.4f} A" if final_off else "oczekuje na końcowe potwierdzenie OFF"
     lines=["# Kampania pomiarowa w funkcji pola magnetycznego", "",
            f"Stan kampanii **{result['state']}**. Ukończono {result['valid_combinations']}/{result['expected_combinations']} zaplanowanych kombinacji, {result['valid_scans']} poprawnych skanów (łącznie z powtórzeniami) i {result['valid_points']} punktów.","",
-           f"HMP4040 CH4, cewka 100 zwojów, RF −10 dBm. Maksymalna nastawa 2,98 A. Maksymalny zarejestrowany prąd {result['max_measured_current_a']:.4f} A, liczba odczytów nadzorcy {result['monitoring']['readbacks']}. Stan końcowy {final_text}.","",
-           "## Kalibracja", ""]
+           f"HMP4040 CH4, cewka 100 zwojów, RF −10 dBm. Maksymalna nastawa 2,98 A. Maksymalny zarejestrowany prąd {result['max_measured_current_a']:.4f} A, liczba odczytów nadzorcy {result['monitoring']['readbacks']}. Stan końcowy {final_text}.",""]
+    zero=result.get("zero_field_doublet")
+    if zero:
+        lines.extend(["## Model linii ODMR", "",
+                      f"Widma CW i Pulsed dopasowano dubletami spinu 1, f∓ = D ∓ √(E² + (γB∥ + A∥m_I)²), z nierozdzieloną strukturą ¹⁴N (A∥ = −2,16 MHz). "
+                      f"Widmo CW przy 0 A daje D = {zero['center_mhz']:.3f} ± {zero['center_std_mhz']:.3f} MHz, E = {zero['strain_mhz']:.3f} ± {zero['strain_std_mhz']:.3f} MHz "
+                      f"i FWHM składowej {zero['fwhm_mhz']:.2f} MHz. Pojedynczy Lorentz daje FWHM {zero['lorentz_fwhm_mhz']:.2f} MHz i BIC wyższe o {zero['bic_gain']:.0f}.","",
+                      "Rozszczepienie zeropolowe 2E wynika z naprężeń sieci i lokalnych pól elektrycznych (Mrózek, praca doktorska [K02], rozdz. 2.1, rys. 2.3b). "
+                      "Satelity ¹³C leżą około ±60 MHz od D (rys. 2.6a), poza zakresem skanów. Liczbę rozróżnialnych grup orientacji NV w każdym widmie wybiera BIC, "
+                      f"a γB∥ ograniczono do {FIELD_BOUND_MARGIN:g}-krotności pola z kalibracji odniesienia powiększonej o {RESIDUAL_FIELD_MT:g} mT pola resztkowego.",""])
+    lines.extend(["## Kalibracja", ""])
     projection=result["projection_calibration"]
     if projection:
         uncertainty=projection["slope_std_mt_per_a"]
-        lines.append(f"- Efektywna projekcja z rozszczepienia grup zewnętrznych {projection['slope_mt_per_a']:.5f}" + (f" ± {uncertainty:.5f}" if uncertainty is not None else "") + f" mT/A (R² = {format_value(projection['r_squared'],6)}).")
+        lines.append(f"- Efektywna projekcja zewnętrznego dubletu {projection['slope_mt_per_a']:.5f}" + (f" ± {uncertainty:.5f}" if uncertainty is not None else "") + f" mT/A (R² = {format_value(projection['r_squared'],6)}). Przy małym polu dublet uśrednia nierozdzielone grupy orientacji.")
     joint=result["joint_spin1_calibration"]
     if joint:
         best=joint["selected"]
         factor=best["magnitude_mt_per_a"]
         uncertainty=best["magnitude_std_mt_per_a"]
-        lines.append(f"- Moduł pola z modelu spin-1 {factor:.5f} mT/A" + (f" ± {uncertainty:.5f} mT/A (niepewność lokalnego fitu)." if uncertainty is not None else "."))
+        lines.append(f"- Moduł pola ze wspólnego modelu spinu 1 ({DIRECTION_LABELS[best['direction']]}, E dopasowane, ¹⁴N, wspólna FWHM): {factor:.5f} mT/A" + (f" ± {uncertainty:.5f} mT/A (niepewność lokalnego fitu)" if uncertainty is not None else "")
+                     + f", E = {best['strain_mhz']:.3f}" + (f" ± {best['strain_std_mhz']:.3f}" if best.get("strain_std_mhz") is not None else "") + " MHz.")
+        previous=next((row for row in joint["sensitivity"] if row["label"].startswith("E = 0")),None)
+        if previous:
+            lines.append(f"- Poprzedni model z E = 0 daje {previous['magnitude_mt_per_a']:.5f} mT/A przy BIC wyższym o {previous['delta_bic']:.0f}.")
         lines.append(f"- Przy {max(manifest['currents_a']):g} A model daje {factor*max(manifest['currents_a']):.4f} mT w próbce. Geometria środka cewki daje {result['geometry_factor_mt_per_a']*max(manifest['currents_a']):.4f} mT.")
         validation=[row["magnitude_mt_per_a"] for row in joint["leave_one_current_out"]]
         if validation:
             lines.append(f"- Walidacja z pomijaniem całych widm daje zakres {min(validation):.5f}–{max(validation):.5f} mT/A. Model zakłada cztery orientacje NV i liniową zależność pola od prądu.")
         pulsed=result.get("pulsed_spin1_calibration")
         if pulsed:
-            lines.append(f"- Niezależne dopasowanie widm impulsowych daje {pulsed['selected']['magnitude_mt_per_a']:.5f} mT/A ({100*pulsed['relative_difference_to_cw']:+.1f}% względem CW). Rozbieżność wskazuje na wrażliwość wspólnego modelu na kontrasty i szerokości linii.")
+            selected=pulsed["selected"]
+            lines.append(f"- Niezależne dopasowanie widm impulsowych daje {selected['magnitude_mt_per_a']:.5f} mT/A ({100*pulsed['relative_difference_to_cw']:+.1f}% względem CW) i E = {selected['strain_mhz']:.3f} MHz. Różnica E między metodami odzwierciedla inną szerokość i kształt linii.")
     else:
         factor=result.get("field_axis_factor_mt_per_a")
         if factor:
@@ -638,21 +864,22 @@ def write_campaign_index(out,manifest,result):
     preferred={(row["mode"],row["current_target_a"]):row for row in result["parameters"] if row["preferred_for_summary"]}
     fields={row["current_a"]:row for row in result["rows"]}
     lines.extend(["", "## Wyniki według prądu", "",
-                  "| I (A) | B z modelu (mT) | B∥ grupy (mT) | Kontrast CW (%) | Kontrast Pulsed (%) | Rabi (MHz) | Pierwsze maks. (ns) | T1 (ms) | T2 (µs) |",
-                  "|---:|---:|---:|---:|---:|---:|---:|---:|---:|"])
-    def fitted(mode,current,key,scale=1.):
+                  "| I (A) | B z modelu (mT) | B∥ grup CW (mT) | FWHM CW (MHz) | Kontrast CW (%) | Kontrast Pulsed (%) | Rabi (MHz) | Pierwsze maks. (ns) | T1 (ms) | T2 (µs) |",
+                  "|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"])
+    def fitted(mode,current,key,scale=1.,digits=3):
         row=preferred.get((mode,current),{})
         value=row.get(key)
-        return format_value(value*scale,3) if row.get("parameter_reliable") and value is not None else "—"
+        return format_value(value*scale,digits) if row.get("parameter_reliable") and value is not None else "—"
     for current in manifest["currents_a"]:
         measured=fields.get(current,{}).get("measured_current_a",current)
         field=fields.get(current,{})
+        projections=field.get("projections_mt") or []
         values=[f"{current:g}",format_value(measured*factor if factor is not None else None,4),
-                format_value(field.get("outer_projection_mt"),4),fitted("CW",current,"height"),
+                projection_text(projections) if current>0 else "—",fitted("CW",current,"fwhm_mhz",digits=2),fitted("CW",current,"height"),
                 fitted("PULSED_ODMR",current,"height"),fitted("RABI",current,"rabi_mhz"),fitted("RABI",current,"first_max_ns"),
                 fitted("T1",current,"decay_s",1e3),fitted("T2",current,"decay_s",1e6)]
         lines.append("| "+" | ".join(values)+" |")
-    lines.extend(["", "Kontrasty odpowiadają amplitudzie dominującej dopasowanej linii. Rabi porównuje parę odczytów z impulsem MW i bez niego. Pierwsze maksimum dopasowanej krzywej wyznacza robocze π, zaokrąglone do 5 ns przy konfigurowaniu kolejnych sekwencji.","",
+    lines.extend(["", "B∥ grup to projekcje rozróżnionych dubletów. Kontrasty odpowiadają maksimum dopasowanego profilu, a FWHM szerokości składowej dubletu. Rabi porównuje parę odczytów z impulsem MW i bez niego. Pierwsze maksimum dopasowanej krzywej wyznacza robocze π, zaokrąglone do 5 ns przy konfigurowaniu kolejnych sekwencji.","",
                   "Wartości T1 i T2 obejmują rozpoznane dopasowania (R² ≥ 0,5, ΔBIC > 6, pierwszy punkt ≤ 0,3τ i zakres ≥ 2τ). Puste komórki oznaczają brak przewidzianego skanu albo brak rozpoznanego parametru. Przy rozdzieleniu widma kalibracja impulsów korzysta z wybranej gałęzi rezonansowej. Zależności od pola obejmują więc również zmianę wzbudzanej grupy NV.","",
                   "Dla małych pól wzrost T1 może być związany z osłabieniem relaksacji krzyżowej pomiędzy orientacjami NV, opisanej przez Mrózka i in. [L04] oraz Jarmolę i in. [L06]. Porównanie czasów T2 wymaga uwzględnienia też orientacji, struktury nadsubtelnej i składu próbki.","",
                   "## Pliki", "",
@@ -661,12 +888,14 @@ def write_campaign_index(out,manifest,result):
                   "- [Kalibracja ODMR](kalibracja_odmr.csv), [model spin-1](model_spin1_pole.csv), [walidacja modelu](model_spin1_walidacja.csv), [dane kalibracji JSON](kalibracja.json).",
                   "- [Statusy wszystkich prób](status_skanow.csv).",
                   f"- Surowe CSV, JSON i dzienniki JSONL znajdują się w kampanii `{result['campaign']}`.",
-                  "- [Publikacje i instrukcje sprzętu](../../../literatura/README.md), [schemat pracy inżynierskiej](../../../docs/SCHEMAT_PRACY_INZYNIERSKIEJ_20261223.pdf).","" ] )
+                  "- [Publikacje i instrukcje sprzętu](../../../literatura/README.md), [schemat pracy inżynierskiej](../../../docs/SCHEMAT_PRACY_INZYNIERSKIEJ_20261223.pdf)."])
+    if (out/"model_dubletow"/"README.md").is_file():
+        lines.append("- [Porównanie modeli linii, rysunki do pracy](model_dubletow/README.md).")
     if (out/"okna_odczytu_finalne.csv").is_file():
         lines.append("- [Porównanie okien odczytu](okna_odczytu_finalne.csv).")
     if (out/"termika_cewki.csv").is_file():
         lines.append("- [Termika cewki i przerwy chłodzenia](termika_cewki.csv).")
-    (out/"README.md").write_text("\n".join(lines),encoding="utf-8")
+    (out/"README.md").write_text("\n".join(lines)+"\n",encoding="utf-8")
 
 
 def spin_trend_page(pdf,parameters,page,model_factor,logarithmic=False):
@@ -680,7 +909,7 @@ def spin_trend_page(pdf,parameters,page,model_factor,logarithmic=False):
         rows=[row for row in parameters if row["mode"]==mode and row["parameter_reliable"] and row["preferred_for_summary"] and row.get(key) is not None]
         if rows:
             axis.errorbar([row["current_measured_a"]*model_factor for row in rows],[row[key]*scale for row in rows],
-                         yerr=[(row.get(std) or 0)*scale for row in rows] if std else None,fmt="o",color=BLUE,capsize=3)
+                         yerr=[(row.get(std) or 0)*scale for row in rows] if std else None,fmt="s",color=BLACK,ms=5)
         else:
             axis.text(.5,.5,"Brak rozpoznanej wartości",ha="center",va="center",transform=axis.transAxes,fontsize=9,color="#52627a")
         axis.set(ylabel=label);field_axis(axis,[row["current_target_a"] for row in rows],model_factor,logarithmic);_plot_style(axis)
@@ -689,25 +918,34 @@ def spin_trend_page(pdf,parameters,page,model_factor,logarithmic=False):
 
 
 def odmr_trend_page(pdf,parameters,checks,page,model_factor,pulsed_model=None,logarithmic=False):
-    fig=_page(plt,"Widma CW i impulsowe","Kontrast, szerokość i niezależna weryfikacja rozszczepienia",page)
-    for index,(key,std,label) in enumerate((("height","height_std","Kontrast dominującej linii (%)"),("fwhm_mhz","fwhm_std_mhz","FWHM (MHz)"))):
+    fig=_page(plt,"Widma CW i impulsowe","Kontrast, szerokość linii i niezależna weryfikacja rozszczepienia",page)
+    currents=[row["current_target_a"] for row in parameters if row["mode"] in ("CW","PULSED_ODMR") and row["preferred_for_summary"]]
+    modes=(("CW",BLACK,"s","CW"),("PULSED_ODMR",RED,"o","Pulsed"))
+    panels=(((("height","height_std",None),),"Kontrast maksimum profilu (%)"),
+            ((("fwhm_mhz","fwhm_std_mhz","dublet"),("lorentz_fwhm_mhz",None,"1 Lorentz")),"FWHM (MHz)"))
+    for index,(series_keys,label) in enumerate(panels):
         axis=fig.add_axes([.12+.45*index,.58,.36,.25])
-        for mode,color in (("CW",BLUE),("PULSED_ODMR",ORANGE)):
-            rows=[row for row in parameters if row["mode"]==mode and row["parameter_reliable"] and row["preferred_for_summary"] and row.get(key) is not None]
-            if rows:
-                axis.errorbar([row["current_measured_a"]*model_factor for row in rows],[row[key] for row in rows],
-                              yerr=[row.get(std) or 0 for row in rows],fmt="o",color=color,label=mode,capsize=2)
-        axis.set(ylabel=label);field_axis(axis,[row["current_target_a"] for row in parameters if row["mode"] in ("CW","PULSED_ODMR") and row["preferred_for_summary"]],model_factor,logarithmic);axis.legend(frameon=False,fontsize=8);_plot_style(axis)
+        for mode,color,marker,name in modes:
+            for key,std,variant in series_keys:
+                rows=[row for row in parameters if row["mode"]==mode and row["parameter_reliable"] and row["preferred_for_summary"] and row.get(key) is not None]
+                if rows:
+                    filled=variant!="1 Lorentz"
+                    axis.errorbar([row["current_measured_a"]*model_factor for row in rows],[row[key] for row in rows],
+                                  yerr=[row.get(std) or 0 for row in rows] if std else None,fmt=marker,color=color,
+                                  mfc=color if filled else "white",mec=color,ms=5,label=name if variant is None else f"{name}, {variant}")
+        axis.set(ylabel=label);field_axis(axis,currents,model_factor,logarithmic);axis.legend(fontsize=7.5,loc="best");_plot_style(axis)
     if checks:
         data=[[format_value(row["current_a"]*model_factor,3),format_value(row["cw_projection_mt"],4),format_value(row["pulsed_projection_mt"],4),format_value(row["difference_mt"],4)] for row in checks]
-        _table(fig,[.075,.375,.85,.115],["B (mT)","B∥ CW (mT)","B∥ Pulsed (mT)","Różnica (mT)"],data,fontsize=9.0)
-    y=_paragraph(fig,.33,"Przy małym prądzie kilka przejść nakłada się, dlatego szerokość dopasowanej pojedynczej linii rośnie. Dla większych prądów widma rozdzielają się na grupy rezonansowe. Model spin-1 uwzględnia to nakładanie się linii.")
+        _table(fig,[.075,.375,.85,min(.14,.023*(len(data)+1))],["B (mT)","B∥ CW (mT)","B∥ Pulsed (mT)","Różnica (mT)"],data,fontsize=9.0)
+    y=_paragraph(fig,.33,"Szerokość pojedynczej linii Lorentza (symbole puste) rośnie z polem, bo ta funkcja obejmuje nierozdzielony dublet. FWHM składowej dubletu (symbole pełne) pozostaje prawie stała, więc poszerzenie mocowe i niejednorodne nie zmienia się z polem.")
     if checks:
-        y=_paragraph(fig,y,"Przy rozdzielonej zewnętrznej parze Pulsed ODMR dostarcza niezależnego pomiaru rozszczepienia. Zestawienie wykorzystuje środki tej samej zewnętrznej grupy rezonansów w obu widmach, z uwzględnieniem różnic szerokości i kontrastu.",size=9.6)
+        y=_paragraph(fig,y,"Tabela porównuje projekcję zewnętrznego dubletu w widmach CW i Pulsed przy tym samym prądzie. Oba widma dopasowano z tym samym E z widma CW przy 0 A.",size=9.6)
     if pulsed_model:
         selected=pulsed_model["selected"]
         difference=100*pulsed_model["relative_difference_to_cw"]
-        _paragraph(fig,y,f"Wspólny model spin-1 widm impulsowych daje B/I = {selected['magnitude_mt_per_a']:.4f} mT/A ({difference:+.1f}% względem CW). Różnica określa wrażliwość kalibracji na sposób wzbudzania i model amplitud przejść. Główna kalibracja korzysta z siedmiu widm CW.",size=9.6)
+        gain=pulsed_model.get("bic_gain_over_zero_strain")
+        _paragraph(fig,y,f"Wspólny model spinu 1 widm impulsowych daje B/I = {selected['magnitude_mt_per_a']:.4f} mT/A ({difference:+.1f}% względem CW) i E = {selected['strain_mhz']:.2f} MHz"
+                   +(f", z BIC niższym o {gain:.0f} niż przy E = 0" if gain is not None else "")+". Różnica określa wrażliwość kalibracji na sposób wzbudzania i kształt linii.",size=9.6)
     pdf.savefig(fig);plt.close(fig)
 
 
@@ -719,7 +957,8 @@ def literature_page(pdf,parameters,page):
 
     fig=_page(plt,"Porównanie z literaturą","Wartości dla różnych próbek oraz warunków pola i MW",page);page+=1
     comparison=[
-        ["CW ODMR FWHM (MHz)",measured("CW","fwhm_mhz"),"Mrózek i in. [L05], HPHT, ok. 10 MHz przy 28 G"],
+        ["CW FWHM składowej (MHz)",measured("CW","fwhm_mhz"),"Mrózek i in. [L05], HPHT, ok. 10 MHz przy 28 G"],
+        ["CW FWHM 1 Lorentza (MHz)",measured("CW","lorentz_fwhm_mhz"),"Dopasowanie jedną linią obejmuje nierozdzielony dublet 2E [K02, rozdz. 2.1]"],
         ["Pulsed FWHM (MHz)",measured("PULSED_ODMR","fwhm_mhz"),"Dréau i in. [L08], rys. 5–6, mechanizm ograniczenia poszerzenia mocowego"],
         ["Rabi (MHz)",measured("RABI","rabi_mhz"),"Mrózek i in. [L05], 1,2 i 1,6 MHz. Sewani i in. [L16], 2,69 ± 0,02 MHz"],
         ["π robocze (ns)",measured("RABI","first_max_ns"),"Sewani i in. [L16], 144 ns, π/2 = 72 ns"],
@@ -728,42 +967,42 @@ def literature_page(pdf,parameters,page):
         ["T2 echo (µs)",measured("T2","decay_s",1e6),"Rubinas i in. [L18], 57 ± 4 i 58 ± 8, HPHT przy 8,65 mT"]]
     for row in comparison:
         row[2]=fill(row[2],58)
-    _table(fig,[.075,.43,.85,.39],["Wielkość","Kampania","Wynik literaturowy"],comparison,widths=[.25,.17,.58],fontsize=8.5)
-    y=_paragraph(fig,.385,"Wartości z kampanii są zakresami wiarygodnych dopasowań przy różnych prądach, wszystkie przy mocy zadanej −10 dBm. Przy porównaniu Rabi uwzględnij moc docierającą do anteny, orientację NV i odstrojenie. T1 i T2 silnie zależą od temperatury, stężeń domieszek oraz rekonstrukcji osi i pola.")
+    _table(fig,[.075,.40,.85,.42],["Wielkość","Kampania","Wynik literaturowy"],comparison,widths=[.25,.17,.58],fontsize=8.5)
+    y=_paragraph(fig,.36,"Wartości z kampanii są zakresami wiarygodnych dopasowań przy różnych prądach, wszystkie przy mocy zadanej −10 dBm. Przy porównaniu Rabi uwzględnij moc docierającą do anteny, orientację NV i odstrojenie. T1 i T2 silnie zależą od temperatury, stężeń domieszek oraz rekonstrukcji osi i pola.")
     y=_paragraph(fig,y,"Mrózek i in. [L04, rys. 6–7] obserwowali zwiększoną szybkość relaksacji podłużnej przy degeneracji przejść różnych orientacji NV. Rozdzielanie widma wraz z polem może ograniczać tę relaksację krzyżową. Jarmola i in. [L06, rys. 3] opisują analogiczny mechanizm także w okolicy pola zerowego. Zmiany T2 zależą od orientacji i koncentracji defektów [L10–L11], a oddziaływania nadsubtelne mogą modulować echo [L17].",size=9.6)
-    _paragraph(fig,y,"Źródła i pliki PDF są w literatura/README.md (L04–L08, L10–L11, L16–L18). Identyfikacja próbki wymaga informacji ze stanowiska.",size=9.6)
+    _paragraph(fig,y,"Źródła i pliki PDF są w literatura/README.md (L04–L08, L10–L11, L16–L18, K02). Identyfikacja próbki wymaga informacji ze stanowiska.",size=9.6)
     pdf.savefig(fig);plt.close(fig)
 
 
-def joint_model_page(pdf,joint,factor,page,logarithmic=False):
-    best=joint["best"];reference=joint["reference_mhz"];currents=np.array([scan.current_a for scan in joint["scans"]])
+def joint_model_page(pdf,joint,factor,page,field_factor):
+    best=joint["best"];currents=np.array([scan.current_a for scan in joint["scans"]])
     magnitude=best.magnitude_mt_per_a;std=best.magnitude_std_mt_per_a
-    fig=_page(plt,"Moduł pola · wspólny model spin-1","Wspólne dopasowanie oryginalnych widm CW dla wszystkich prądów",page)
-    fig.text(.075,.848,f"B/I = {magnitude:.4f} mT/A"+(f" ± {std:.4f} (fit)" if std is not None else ""),fontsize=16,fontweight="bold",color=BLUE)
-    axis=fig.add_axes([.12,.51,.81,.30])
-    for group in range(best.frequency_mhz.shape[1]):
-        for branch in range(2):
-            axis.plot(currents*magnitude,best.frequency_mhz[:,group,branch],lw=1.3,alpha=.75)
-    for (entry,_),current in zip(joint["entries"],currents):
-        for line in (entry.get("calibration") or {}).get("lines",[]):
-            axis.errorbar(current*magnitude,line["frequency_mhz"],yerr=line.get("center_std_mhz"),fmt="o",color="#253550",ms=3,capsize=2)
-    axis.set(ylabel="Częstotliwość (MHz)");field_axis(axis,currents,magnitude,logarithmic);_plot_style(axis)
-    labels={"100":"[100]","110":"[110]","111":"[111]","free":"Kierunek swobodny"}
+    fig=_page(plt,"Moduł pola · wspólny model spinu 1","Wspólne dopasowanie widm CW: E, struktura ¹⁴N i jedna szerokość linii",page)
+    headline=f"B/I = {magnitude:.4f}"+(f" ± {std:.4f}" if std is not None else "")+f" mT/A · E = {best.strain_mhz:.3f}"
+    headline+=(f" ± {best.strain_std_mhz:.3f}" if best.strain_std_mhz is not None else "")+" MHz"
+    fig.text(.075,.848,headline,fontsize=15,fontweight="bold",color=ACCENT)
+    axis=fig.add_axes([.12,.52,.81,.30])
+    offset=0.
+    for index,(scan,prediction) in enumerate(zip(joint["scans"],best.fitted)):
+        color,marker=symbol(index+1)
+        axis.plot(scan.x_mhz,scan.y+offset,marker,ms=2.2,mew=0,color=color,label=f"{scan.current_a*field_factor:.3f} mT")
+        axis.plot(scan.x_mhz,prediction+offset,color=BLACK,lw=1.)
+        offset+=max(2.,float(np.ptp(scan.y))*1.12)
+    legend_headroom(axis)
+    axis.set(xlabel="Częstotliwość (MHz)",ylabel="Kontrast + przesunięcie (p.p.)");axis.legend(fontsize=7.5,ncol=4,loc="upper left");_plot_style(axis)
     rows=[]
-    for model in joint["models"]:
-        rows.append([labels[model.direction],f"{model.magnitude_mt_per_a:.4f}",f"{model.bic-best.bic:.1f}",
-                     f"{np.mean([value for value in model.scan_r_squared if value is not None]):.3f}"])
-    for direction in labels:
-        if not any(model.direction==direction for model in joint["models"]):
-            rows.append([labels[direction],"—","—","brak zbieżności"])
-    _table(fig,[.075,.325,.85,.13],["Kierunek modelu","B/I (mT/A)","ΔBIC","Śr. R²"],rows,widths=[.34,.22,.21,.23],fontsize=9)
+    for model in sorted(joint["models"],key=lambda model:model.bic):
+        rows.append([DIRECTION_LABELS[model.direction]+", E i ¹⁴N",f"{model.magnitude_mt_per_a:.4f}",f"{model.strain_mhz:.3f}",f"{model.bic-best.bic:.1f}",
+                     f"{np.mean([value for value in model.scan_r_squared if value is not None]):.4f}"])
+    for label,model in joint["sensitivity"]:
+        rows.append([fill(f"{DIRECTION_LABELS[model.direction]}, {label}",44),f"{model.magnitude_mt_per_a:.4f}",f"{model.strain_mhz:.3f}",f"{model.bic-best.bic:.1f}",
+                     f"{np.mean([value for value in model.scan_r_squared if value is not None]):.4f}"])
+    _table(fig,[.075,.255,.85,min(.22,.022*(len(rows)+1)+.02)],["Model","B/I (mT/A)","E (MHz)","ΔBIC","Śr. R²"],rows,widths=[.46,.15,.12,.12,.15],fontsize=8.)
     values=[row["magnitude_mt_per_a"] for row in joint["validation"]]
-    sensitivity=[best.magnitude_mt_per_a]+[model.magnitude_mt_per_a for model in joint["sensitivity"]]
     v=best.vector_mt_per_a/magnitude
-    y=_paragraph(fig,.285,f"Przy najwyższym prądzie {currents.max():.3f} A model daje {magnitude*currents.max():.3f} mT w próbce. Model geometryczny środka cewki daje {factor*currents.max():.3f} mT. Kierunek w jednej z równoważnych baz kryształu NV: [{v[0]:.3f}, {v[1]:.3f}, {v[2]:.3f}].")
     validation_text=(f"Walidacja {len(values)}/{len(currents)} pominiętych widm daje B/I od {min(values):.4f} do {max(values):.4f} mT/A. " if values else "")
-    y=_paragraph(fig,y,f"{validation_text}Zbieżne warianty D/E dają zakres {min(sensitivity):.4f}–{max(sensitivity):.4f} mT/A. Kolorowe linie oznaczają przewidywane przejścia, ciemne punkty środki zmierzonych grup.",size=9.6)
-    _paragraph(fig,y,"Założenia: pole cewki proporcjonalne do prądu, stałe D, E = 0, wspólne wagi orientacji i niezależne szerokości linii. Model odtwarza nakładające się przejścia; bez identyfikacji osi NV pozostaje symetria kierunku. Niepewność fitu nie obejmuje wszystkich efektów systematycznych [L01, L12, L24].",size=9.3)
+    y=_paragraph(fig,.225,f"Przy najwyższym prądzie {currents.max():.3f} A model daje {magnitude*currents.max():.3f} mT w próbce, a geometria środka cewki {factor*currents.max():.3f} mT. Kierunek w jednej z równoważnych baz kryształu NV: [{v[0]:.3f}, {v[1]:.3f}, {v[2]:.3f}]. {validation_text}",size=9.2)
+    _paragraph(fig,y,"Założenia: pole cewki proporcjonalne do prądu, wspólne D i E, sekularny człon ¹⁴N A∥S_zI_z, wspólne wagi orientacji i jedna szerokość linii przy stałej mocy MW. Przy polach poniżej 0,4 mT pole poprzeczne słabo wpływa na widmo, więc kierunek pozostaje słabo określony. Niepewność fitu nie obejmuje efektów systematycznych [L01, L24, K02].",size=9.)
     pdf.savefig(fig);plt.close(fig)
 
 
@@ -777,17 +1016,20 @@ def fit_pages(path,runs,fits,field_factor):
                          "RABI":(1e9,"Czas impulsu MW (ns)"),"T1":(1e3,"τ (ms)"),"T2":(1e6,"2τ (µs)")}[mode]
             fig=_page(plt,f"{mode} · {field_label(entry,field_factor)}",f"{doc['run_id']}   |   {audit['points']} pkt   |   {audit['requested_averages']}× AVER   |   −10 dBm",page)
             top=fig.add_axes([.12,.51,.81,.34]);bottom=fig.add_axes([.12,.34,.81,.12],sharex=top)
-            top.plot(series.x*scale,series.y,".",ms=4,color=BLUE,label="Pomiar")
+            top.plot(series.x*scale,series.y,"s",ms=3.,mew=0,color=BLACK,label="Pomiar")
             fit=fits.get(entry["name"])
             if fit is not None:
-                top.plot(fit.x*scale,fit.y,color=ORANGE,lw=1.5,label="Model")
+                top.plot(fit.x*scale,fit.y,color=RED,lw=1.5,label="Model")
+                if (fit.field or {}).get("model")=="spin1_doublets":
+                    for line in fit.field["lines"]:
+                        top.axvline(line["frequency_mhz"],color=RED,ls=":",lw=.8)
                 residual=series.y-np.interp(series.x,fit.x,fit.y)
-                bottom.plot(series.x*scale,residual,".",color=BLUE,ms=3)
-                bottom.axhline(0,color="#52627a",lw=.8)
+                bottom.plot(series.x*scale,residual,"s",color=BLACK,ms=2.4,mew=0)
+                bottom.axhline(0,color=RED,lw=.9)
                 title=f"{fit.model} | R² {fit.r_squared:.3f} | ΔBIC {fit.delta_bic:.1f}"
             else:
                 title="Brak dopasowania";bottom.text(.5,.5,entry.get("analysis_fit_error","Brak poprawnego audytu"),ha="center",va="center",transform=bottom.transAxes,fontsize=8,wrap=True)
-            top.set(ylabel=f"Sygnał ({series.y_unit or 'ratio'})",title=title);top.legend(frameon=False,fontsize=9)
+            top.set(ylabel=f"Sygnał ({series.y_unit or 'ratio'})",title=title);top.tick_params(labelbottom=False);top.legend(fontsize=9)
             bottom.set(xlabel=label,ylabel="Reszta");_plot_style(top);_plot_style(bottom)
             config=doc["config"]
             note=f"Prąd rzeczywisty {entry.get('measured_current_a',entry['current_a']):.4f} A, maksymalny {format_value(audit['max_measured_current_a'],4)} A. Audyt {'poprawny' if audit['valid'] else 'z błędami'}, cewka {'OFF' if audit['coil_off'] else 'brak OFF'}."
@@ -799,7 +1041,14 @@ def fit_pages(path,runs,fits,field_factor):
                 note+=f" MW {config['frequency_hz']/1e6:.4f} MHz, π {config['pi_ns']} ns, π/2 {config['pi2_ns']} ns."
             if fit is not None:
                 p=fit.parameters
-                if mode in ("CW","PULSED_ODMR"):
+                if mode in ("CW","PULSED_ODMR") and (fit.field or {}).get("model")=="spin1_doublets":
+                    groups=[f"Δ = {math.hypot(fit.field['strain_mhz'],group['axial_mhz']):.2f} MHz"+(f", B∥ = {group['projection_mt']:.3f} mT" if group["projection_mt"] is not None else "")
+                            for group in fit.field["doublets"]]
+                    note+=(f" D = {p['center_mhz']:.3f} MHz, E = {p['strain_mhz']:.2f} MHz, FWHM składowej {p['fwhm_mhz']:.2f} MHz, kontrast {p['height']:.2f}%. "
+                           f"Dublety: {'; '.join(groups)}. Kropkowane linie oznaczają przejścia m_I = 0.")
+                    if p.get("bic_gain_doublet") is not None:
+                        note+=f" BIC niższe o {p['bic_gain_doublet']:.0f} niż dla sumy {p['lorentz_lines']} linii Lorentza (FWHM {p['lorentz_fwhm_mhz']:.2f} MHz)."
+                elif mode in ("CW","PULSED_ODMR"):
                     values=[f"{line['frequency_mhz']:.3f} MHz (FWHM {line['fwhm_mhz']:.2f} MHz, H {line['amplitude']:.2f}%)" for line in (fit.field or {}).get("lines",[])]
                     note+=" Linie: "+", ".join(values)+"."
                 elif mode=="RABI":
@@ -820,6 +1069,7 @@ def main(argv=None):
     parser.add_argument("--probe",type=Path,default=ROOT/"dist/hmp4040_coil_stability_20261221.json")
     parser.add_argument("--campaign",type=Path)
     parser.add_argument("--output",type=Path,default=ROOT/"dist/raport_pomiarowy/magnetyka_20261221")
+    parser.add_argument("--figures",type=Path,help="also save the plot of every report page as a separate PDF in this directory")
     args=parser.parse_args(argv)
     profile=json.loads(args.profile.read_text(encoding="utf-8-sig"));probe=json.loads(args.probe.read_text(encoding="utf-8-sig"))
     coil=SquareCoil(**profile["geometry"]);factor=coil.field_factor_mt_per_a();out=args.output;out.mkdir(parents=True,exist_ok=True)
@@ -828,22 +1078,23 @@ def main(argv=None):
     currents=[i for i in np.linspace(0,3,13) if i<limit]+[limit]
     write_csv(out/"model_cewki.csv",[{"current_a":float(i),"field_geometry_mt":float(i*factor),"power_w":float(i*i*profile["resistance_ohm"]),"maximum_zeeman_split_mhz":float(2*GAMMA_MHZ_PER_MT*i*factor)} for i in currents])
     write_csv(out/"odczyty_cewki.csv",probe["records"])
-    plt.rcParams.update({"font.family":"DejaVu Sans","pdf.fonttype":42,"font.size":10})
+    apply_origin_style(plt)
     report=out/"raport_cewki_i_pola.pdf"
     temporary=report.with_name(report.name+".tmp")
-    with PdfPages(temporary,metadata={"Title":"Cewka kwadratowa i pomiary NV w funkcji pola"}) as pdf:
+    with PdfPages(temporary,metadata={"Title":"Cewka kwadratowa i pomiary NV w funkcji pola"}) as pages:
+        pdf=FigureExport(pages,args.figures)
         if args.campaign:
-            manifest,runs,fits=load_runs(args.campaign)
+            manifest,runs,fits,reference=load_runs(args.campaign,reference_factor)
             if not manifest["simulated"]:
-                rows=calibration_rows(runs,factor);projection=fit_slope(rows,"outer_projection_mt");magnitude=fit_slope(rows,"magnitude_mt");trace_fit=fit_slope(rows,"trace_magnitude_mt")
+                rows=calibration_rows(runs,factor,reference);projection=fit_slope(rows,"outer_projection_mt");magnitude=fit_slope(rows,"magnitude_mt")
                 parameters=parameter_rows(runs,factor,rows)
                 joint=None
                 try:
-                    joint=joint_calibration(runs,projection,factor)
+                    joint=joint_calibration(runs,reference,reference_factor)
                 except (ValueError,RuntimeError) as exc:
                     print(f"Model wspólny pola: {exc}")
                 model_factor=joint["best"].magnitude_mt_per_a if joint else reference_factor
-                field_source="model spin-1 bieżącej kampanii" if joint else "kalibracja odniesienia z profilu cewki"
+                field_source="model spinu 1 bieżącej kampanii (E, ¹⁴N)" if joint else "kalibracja odniesienia z profilu cewki"
                 logarithmic=logarithmic_fields(manifest["currents_a"])
                 coil_pages(pdf,profile,probe,factor,model_factor)
                 joint_summary=None
@@ -851,16 +1102,24 @@ def main(argv=None):
                 pulsed_model=pulsed_model_check(runs,joint)
                 write_csv(out/"odmr_pulsed_kontrola_pola.csv",checks)
                 if joint:
-                    joint_summary={"reference_mhz":joint["reference_mhz"],"selected":joint["best"].summary(),
-                                   "candidates":[model.summary() for model in joint["models"]],
-                                   "sensitivity":[model.summary() for model in joint["sensitivity"]],"leave_one_current_out":joint["validation"],"failures":joint["failures"]}
-                    write_csv(out/"model_spin1_walidacja.csv",joint["validation"])
                     best=joint["best"]
+                    joint_summary={"reference_mhz":joint["reference_mhz"],"selected":best.summary(),
+                                   "candidates":[model.summary() for model in joint["models"]],
+                                   "sensitivity":[{"label":label,"delta_bic":model.bic-best.bic,**model.summary()} for label,model in joint["sensitivity"]],
+                                   "leave_one_current_out":joint["validation"],"failures":joint["failures"]}
+                    write_csv(out/"model_spin1_walidacja.csv",joint["validation"])
                     write_csv(out/"model_spin1_widma.csv",[{"current_a":scan.current_a,"frequency_mhz":float(x),"contrast_pp":float(y),"model_pp":float(pred)}
                               for scan,model in zip(joint["scans"],best.fitted) for x,y,pred in zip(scan.x_mhz,scan.y,model)])
+                    transitions=central_transitions(best,[scan.current_a for scan in joint["scans"]])
                     write_csv(out/"model_spin1_pole.csv",[{"current_a":scan.current_a,"magnitude_model_mt":scan.current_a*best.magnitude_mt_per_a,
-                              "geometry_center_mt":scan.current_a*factor,"predicted_transitions_mhz":best.frequency_mhz[i].tolist(),"D_mhz":float(best.zero_field_mhz[i]),"width_mhz":float(best.widths_mhz[i]),"R2":best.scan_r_squared[i]}
+                              "geometry_center_mt":scan.current_a*factor,"E_mhz":best.strain_mhz,"predicted_transitions_mI0_mhz":transitions[i].tolist(),
+                              "D_mhz":float(best.zero_field_mhz[i]),"width_mhz":float(best.widths_mhz[i]),"R2":best.scan_r_squared[i]}
                               for i,scan in enumerate(joint["scans"])])
+                    write_csv(out/"model_spin1_warianty.csv",[{"model":DIRECTION_LABELS[model.direction],"variant":"E i ¹⁴N, wspólna FWHM","bic":model.bic,"delta_bic":model.bic-best.bic,
+                              "magnitude_mt_per_a":model.magnitude_mt_per_a,"magnitude_std_mt_per_a":model.magnitude_std_mt_per_a,"E_mhz":model.strain_mhz,"E_std_mhz":model.strain_std_mhz}
+                              for model in joint["models"]]+[{"model":DIRECTION_LABELS[model.direction],"variant":label,"bic":model.bic,"delta_bic":model.bic-best.bic,
+                              "magnitude_mt_per_a":model.magnitude_mt_per_a,"magnitude_std_mt_per_a":model.magnitude_std_mt_per_a,"E_mhz":model.strain_mhz,"E_std_mhz":model.strain_std_mhz}
+                              for label,model in joint["sensitivity"]])
                     for row in parameters:
                         row["field_spin1_model_mt"]=row["current_measured_a"]*best.magnitude_mt_per_a
                 for row in parameters:
@@ -891,9 +1150,11 @@ def main(argv=None):
                                            "field_mt":actual*model_factor,"field_source":field_source})
                 write_csv(out/"punkty_pola.csv",point_rows)
                 summary_page(pdf,manifest,runs,profile,model_factor,field_source,thermal_rows)
-                page=experiment_pages(pdf,runs,rows,projection,magnitude,trace_fit,factor,fits,limit,model_factor,logarithmic)
+                page=experiment_pages(pdf,runs,rows,projection,magnitude,factor,fits,model_factor,joint,logarithmic)
+                if reference:
+                    line_model_page(pdf,reference,runs,page,model_factor);page+=1
                 if joint:
-                    joint_model_page(pdf,joint,factor,page,logarithmic);page+=1
+                    joint_model_page(pdf,joint,factor,page,model_factor);page+=1
                 odmr_trend_page(pdf,parameters,checks,page,model_factor,pulsed_model,logarithmic);page+=1
                 spin_trend_page(pdf,parameters,page,model_factor,logarithmic);page+=1
                 literature_page(pdf,parameters,page);page+=1
@@ -904,8 +1165,10 @@ def main(argv=None):
                 valid=[record for record in runs if record[3]["valid"]]
                 result={"campaign":str(args.campaign),"state":manifest["state"],"geometry_factor_mt_per_a":factor,
                         "field_axis_factor_mt_per_a":model_factor,"field_axis_source":field_source,"logarithmic_fields":logarithmic,
-                        "projection_calibration":projection,"magnitude_calibration":magnitude,
-                        "spin1_constant_D_calibration":trace_fit,"joint_spin1_calibration":joint_summary,
+                        "line_model":{"model":"spin1_doublets","hyperfine_14n":True,"residual_field_mt":RESIDUAL_FIELD_MT,
+                                      "field_bound_margin":FIELD_BOUND_MARGIN,"reference_factor_mt_per_a":reference_factor},
+                        "zero_field_doublet":reference_summary(reference),
+                        "projection_calibration":projection,"magnitude_calibration":magnitude,"joint_spin1_calibration":joint_summary,
                         "pulsed_projection_check":checks,"pulsed_spin1_calibration":pulsed_model,"coil_final":manifest.get("coil_final"),
                         "monitoring":monitoring,"max_measured_current_a":max(monitoring["max_abs_current_a"],
                             max((audit["max_measured_current_a"] or 0 for _,_,_,audit in runs),default=0)),

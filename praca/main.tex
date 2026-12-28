@@ -1,0 +1,47 @@
+% Projekt dyplomowy: szkielet rozdziałów z rysunkami i listami „Do opisania”.
+% Układ łączy prace wzorcowe z folderu literatura/:
+%   M. Zepp (2026, Informatyka Stosowana) — rozdziały inżynierskie: wymagania, warsztat,
+%     architektura, logika sterowania, interfejs, weryfikacja;
+%   K. Grzywa (2026, Fizyka Techniczna) — rozdziały fizyczne: podstawy, aparatura,
+%     wyniki i dyskusja.
+% Objętość: 26--35 stron całego PDF według wydziału, cel 30 (jak u Zeppa i Grzywy liczone ze stroną
+%   tytułową, streszczeniem, spisem treści i bibliografią): 3 strony wstępne, 25 stron treści, 2 bibliografii.
+%   Budżety rozdziałów i podrozdziałów są w ramkach „Objętość” i „Budżet”.
+% Kompilacja: latexmk -pdf main.tex (pdfLaTeX + biber) albo Overleaf z ustawieniami domyślnymi.
+\documentclass[11pt,a4paper,oneside]{report}
+
+\newif\ifszkic
+\szkictrue   % \szkicfalse ukrywa ramki „Do opisania”, „Uwaga”, źródła i notatki pod rysunkami
+
+\input{ustawienia}
+
+\newcommand{\autor}{Aleksander Kopyto}
+\newcommand{\kierunek}{[uzupełnij: kierunek studiów]}
+\newcommand{\opiekun}{dr Mariusz Mrózek}
+\newcommand{\katedra}{[uzupełnij: katedra na WFiIS AGH]}
+\newcommand{\rok}{2027}
+\newcommand{\tytulPL}{Oprogramowanie sterujące stanowiskiem pomiarowym kompaktowego magnetometru kwantowego do zastosowań kosmicznych}
+\newcommand{\tytulEN}{Control software for a compact quantum magnetometer test setup for space applications}
+
+\hypersetup{pdftitle={\tytulPL}, pdfauthor={\autor}}
+
+\begin{document}
+
+\hypersetup{pageanchor=false}
+\input{rozdzialy/00_strona_tytulowa}
+\hypersetup{pageanchor=true}
+\input{rozdzialy/00_streszczenie}
+\tableofcontents
+
+\input{rozdzialy/01_wstep}
+\input{rozdzialy/02_magnetometr_i_stanowisko}
+\input{rozdzialy/03_projekt_oprogramowania}
+\input{rozdzialy/04_procedury_i_interfejs}
+\input{rozdzialy/05_weryfikacja}
+\input{rozdzialy/06_wyniki}
+\input{rozdzialy/07_podsumowanie}
+
+\printbibliography[heading=bibintoc, title={Bibliografia}]
+
+
+\end{document}

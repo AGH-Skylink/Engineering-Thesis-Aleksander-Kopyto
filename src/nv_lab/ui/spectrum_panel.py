@@ -9,9 +9,13 @@ from PySide6.QtCore import QSignalBlocker, QThread, QTimer, Signal
 from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QFileDialog, QHeaderView, QHBoxLayout,
                                QLabel, QPushButton, QTableWidget, QVBoxLayout, QWidget)
 
+from nv_lab.campaign_analysis import analyze_spectrum
 from nv_lab.core.fitting import measurement_series
-from nv_lab.core.magnetics import NV_AXIS_LABELS, ZeemanPair, estimate_field, fit_spectrum, suggest_pairs
+from nv_lab.core.magnetics import GAMMA_MHZ_PER_MT, NV_AXIS_LABELS, ZeemanPair, estimate_field, fit_zero_field_doublet
 from nv_lab.core.measurement_file import load_measurement
+
+
+LINE_MODELS = (("Automatyczny (BIC)", "auto"), ("Dublety spinu 1", "doublet"), ("Suma Lorentza", "lorentz"))
 
 
 def load_odmr_file(path):
@@ -21,17 +25,34 @@ def load_odmr_file(path):
     return record.series, record.simulated
 
 
+def spectrum_options(line_model, strain_mhz, max_field_mt):
+    """analyze_spectrum options: E > 0 fixes the doublet splitting, B max bounds γB∥."""
+    options = {"line_model": line_model}
+    if line_model != "lorentz" and strain_mhz > 0:
+        options["strain_mhz"] = strain_mhz
+        if max_field_mt > 0:
+            options["max_axial_mhz"] = GAMMA_MHZ_PER_MT*max_field_mt
+    return options
+
+
 class SpectrumWorker(QThread):
     fitted = Signal(object)
+    strain_found = Signal(object)
     failed = Signal(str)
 
-    def __init__(self, series, parent=None):
+    def __init__(self, series, options, parent=None, *, zero_field=False):
         super().__init__(parent)
         self.series = series
+        self.options = options
+        self.zero_field = zero_field
 
     def run(self):
         try:
-            self.fitted.emit(fit_spectrum(self.series))
+            if self.zero_field:
+                reference = fit_zero_field_doublet(self.series)
+                self.strain_found.emit(reference)
+                self.options = {**self.options, "strain_mhz": reference.strain_mhz}
+            self.fitted.emit(analyze_spectrum(self.series, **self.options))
         except Exception as exc:
             self.failed.emit(str(exc))
 
@@ -87,6 +108,27 @@ class SpectrumPanel(QWidget):
         self.fit_label.setWordWrap(True)
         layout.addWidget(self.fit_label)
 
+        model_row = QHBoxLayout()
+        model_row.addWidget(QLabel("Model linii"))
+        self.line_model = QComboBox()
+        for label, key in LINE_MODELS:
+            self.line_model.addItem(label, key)
+        self.line_model.setToolTip("Dublety: f∓ = D ∓ √(E² + (γB∥ + A∥m_I)²) ze strukturą ¹⁴N. Automatyczny wybiera model o niższym BIC.")
+        model_row.addWidget(self.line_model, 1)
+        model_row.addWidget(QLabel("B maks."))
+        self.max_field = QDoubleSpinBox()
+        self.max_field.setRange(0, 50)
+        self.max_field.setDecimals(3)
+        self.max_field.setSingleStep(.05)
+        self.max_field.setSuffix(" mT")
+        self.max_field.setSpecialValueText("bez granicy")
+        self.max_field.setKeyboardTracking(False)
+        self.max_field.setToolTip("Górna granica |B∥| dubletów, np. pole cewki z zapasem. Chroni przed dopasowaniem falowania tła jako dodatkowych grup NV.")
+        model_row.addWidget(self.max_field)
+        self.refit_button = QPushButton("Dopasuj")
+        self.refit_button.setToolTip("Dopasuj widmo ponownie z wybranym modelem, E i granicą pola.")
+        model_row.addWidget(self.refit_button)
+        layout.addLayout(model_row)
         inputs = QHBoxLayout()
         inputs.addWidget(QLabel("E (ZFS)"))
         self.strain = QDoubleSpinBox()
@@ -94,8 +136,11 @@ class SpectrumPanel(QWidget):
         self.strain.setDecimals(4)
         self.strain.setSuffix(" MHz")
         self.strain.setKeyboardTracking(False)
-        self.strain.setToolTip("E z kalibracji pola zerowego. 0 oznacza przyjęcie modelu bez rozszczepienia od naprężeń.")
+        self.strain.setToolTip("E z widma przy zerowym polu. 0 oznacza model bez rozszczepienia od naprężeń; dublety mają wtedy swobodne Δ i nie dają B∥.")
         inputs.addWidget(self.strain)
+        self.zero_field_button = QPushButton("E z tego widma (B = 0)")
+        self.zero_field_button.setToolTip("Dopasuj bieżące widmo zerowego pola dubletem D ± E i przyjmij E do kolejnych widm.")
+        inputs.addWidget(self.zero_field_button)
         inputs.addStretch()
         self.calculate_button = QPushButton("Oblicz pole")
         inputs.addWidget(self.calculate_button)
@@ -152,6 +197,9 @@ class SpectrumPanel(QWidget):
         self.load_button.clicked.connect(self.open_file)
         self.latest_button.clicked.connect(self.load_latest)
         self.calculate_button.clicked.connect(self.calculate)
+        self.refit_button.clicked.connect(self.refit)
+        self.zero_field_button.clicked.connect(self.fit_zero_field)
+        self.line_model.currentIndexChanged.connect(self.refit)
         self.save_button.clicked.connect(self.save_field)
         self.strain.valueChanged.connect(self.calculate)
         for low, high, axis, sign, _ in self.pair_fields:
@@ -199,16 +247,40 @@ class SpectrumPanel(QWidget):
         self.measured_curve.setData(series.x / 1e6, series.y)
         self.fit_curve.setData([], [])
         self.plot.enableAutoRange()
+        self._start_fit()
+
+    def options(self):
+        return spectrum_options(self.line_model.currentData(), self.strain.value(), self.max_field.value())
+
+    def refit(self, *_):
+        if self.series is not None and self.worker is None:
+            self._start_fit()
+
+    def fit_zero_field(self):
+        if self.series is not None and self.worker is None:
+            self._start_fit(zero_field=True)
+
+    def _start_fit(self, zero_field=False):
         self.fit = None
+        self.fit_curve.setData([], [])
         self._fill_pairs(())
-        self.fit_label.setText("Dopasowywanie rezonansów…")
-        self.worker = SpectrumWorker(series, self)
+        self.fit_label.setText("Dopasowywanie dubletu zeropolowego…" if zero_field else "Dopasowywanie rezonansów…")
+        options = self.options()
+        if zero_field and options["line_model"] == "lorentz":
+            options["line_model"] = "auto"
+        self.worker = SpectrumWorker(self.series, options, self, zero_field=zero_field)
         self.worker.fitted.connect(self._fitted)
+        self.worker.strain_found.connect(self._strain_found)
         self.worker.failed.connect(self._fit_failed)
         self.worker.finished.connect(self._fit_finished)
-        for control in (self.pair_table, self.load_button, self.latest_button, self.calculate_button):
+        for control in (self.pair_table, self.load_button, self.latest_button, self.calculate_button,
+                        self.refit_button, self.zero_field_button, self.line_model):
             control.setEnabled(False)
         self.worker.start()
+
+    def _strain_found(self, reference):
+        with QSignalBlocker(self.strain):
+            self.strain.setValue(round(reference.strain_mhz, 4))
 
     def _fill_pairs(self, pairs):
         self.suggestions = tuple(pairs)
@@ -224,11 +296,24 @@ class SpectrumPanel(QWidget):
 
     def _fitted(self, fit):
         self.fit = fit
-        self.fit_curve.setData(fit.x_mhz, fit.y)
-        frequencies = " / ".join(f"{line.frequency_mhz:.4f}" for line in fit.resonances)
-        pairs = suggest_pairs(fit)
-        self.fit_label.setText(f"Linie (MHz) {frequencies} · R² {fit.r_squared:.3f}. " +
-                               ("Sprawdź przypisanie par Zeemana." if pairs else "Brak automatycznie rozdzielonych par Zeemana."))
+        self.fit_curve.setData(fit.x/1e6, fit.y)
+        field = fit.field
+        pairs = tuple(ZeemanPair(**pair) for pair in field["pairs"])
+        gain = field["comparison"]["bic_gain_doublet"]
+        comparison = f" · ΔBIC dublety−Lorentz {gain:+.0f}" if gain is not None else ""
+        if field["model"] == "spin1_doublets":
+            p = fit.parameters
+            text = (f"{fit.model} · D = {p['center_mhz']:.3f} MHz · FWHM {p['fwhm_mhz']:.2f} MHz · R² {fit.r_squared:.4f}{comparison}. ")
+            if field["strain_fitted"]:
+                text += ("Półrozszczepienie Δ = √(E² + (γB∥)²). Przy B = 0 równe E; użyj „E z tego widma”, "
+                         "a potem wczytaj widma w polu.")
+            else:
+                text += "Dublety: " + " / ".join(f"{group['low_mhz']:.3f}–{group['high_mhz']:.3f} MHz" for group in field["doublets"])
+        else:
+            frequencies = " / ".join(f"{line['frequency_mhz']:.4f}" for line in field["lines"])
+            text = (f"Linie (MHz) {frequencies} · R² {fit.r_squared:.3f}{comparison}. " +
+                    ("Sprawdź przypisanie par Zeemana." if pairs else "Brak automatycznie rozdzielonych par Zeemana."))
+        self.fit_label.setText(text)
         self._fill_pairs(pairs)
 
     def _fit_failed(self, message):
@@ -237,7 +322,8 @@ class SpectrumPanel(QWidget):
     def _fit_finished(self):
         worker, self.worker = self.worker, None
         worker.deleteLater()
-        for control in (self.pair_table, self.load_button, self.calculate_button):
+        for control in (self.pair_table, self.load_button, self.calculate_button, self.refit_button,
+                        self.zero_field_button, self.line_model):
             control.setEnabled(True)
         self.latest_button.setEnabled(self.latest is not None)
         if self.closing:
@@ -282,7 +368,8 @@ class SpectrumPanel(QWidget):
             self.field_label.setText(f"B równ. = {formatted} mT")
         else:
             self.field_label.setText("Projekcje pola na osie NV")
-        detail = f"Model osiowy · E = {self.strain.value():g} MHz · γ = 28,02495 MHz/mT. Linie muszą tworzyć pary Zeemana."
+        model = "dublety spinu 1" if self.fit is not None and self.fit.field["model"] == "spin1_doublets" else "model osiowy"
+        detail = f"{model[0].upper()+model[1:]} · E = {self.strain.value():g} MHz · γ = 28,02495 MHz/mT. Linie muszą tworzyć pary Zeemana."
         if estimate.vector_mt is not None:
             detail += "\nUkład krystaliczny [100]/[010]/[001]: " + " · ".join(f"B{a} {b:+.4f} mT" for a,b in zip("xyz", estimate.vector_mt))
             detail += f" · reszta {estimate.vector_residual_mt:.4f} mT."
@@ -301,9 +388,13 @@ class SpectrumPanel(QWidget):
         if not path:
             return
         try:
+            line_fit = None
+            if self.fit is not None:
+                line_fit = {"model": self.fit.model, "parameters": self.fit.parameters, "r_squared": self.fit.r_squared,
+                            "doublets": self.fit.field.get("doublets"), "comparison": self.fit.field["comparison"]}
             document = {"source": self.source, "simulated": self.simulated_source, "model": "axial_NV_Zeeman",
                         "strain_mhz": self.strain.value(), "pairs": [asdict(pair) for pair in self.estimation_pairs],
-                        "field": asdict(self.estimate)}
+                        "field": asdict(self.estimate), "line_fit": line_fit}
             Path(path).write_text(json.dumps(document, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
             self.detail_label.setText(f"Zapisano {Path(path).name}")
         except OSError as exc:

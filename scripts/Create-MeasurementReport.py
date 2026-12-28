@@ -15,9 +15,10 @@ import numpy as np
 from scipy.optimize import brentq, curve_fit
 from scipy.special import voigt_profile
 
+from nv_lab.plot_style import apply_origin_style
 from nv_lab.campaign_analysis import (
     MODE_LABELS, AnalysisFit, _axis, _number, _page, _paragraph, _plot_style,
-    _primary_parameters, _table, _waveform_page, _readout_page, analyze_series,
+    _primary_parameters, _table, _waveform_page, _readout_page, analyze_series, analyze_spectrum,
     compare_readout, group_mean, load_scans, pulsed_signal, repeat_statistics, write_csv,
 )
 from nv_lab.core.fitting import MeasurementSeries
@@ -768,6 +769,14 @@ def line_shape_records(results):
     """Compare single-line shapes with the same linear background in MHz."""
     records, curves = [], {}
     for label, group, series, fitted in results:
+        doublet = None
+        if fitted is not None and fitted.parameters.get("line_model") == "doublet":
+            # Compare the single-line shapes against the selected strain doublet.
+            doublet = fitted
+            try:
+                fitted = analyze_spectrum(series, line_model="lorentz")
+            except ValueError:
+                fitted = None
         if fitted is None or fitted.parameters["lines"] != 1:
             continue
         x, y = series.x/1e6, series.y
@@ -809,6 +818,12 @@ def line_shape_records(results):
                                dense+origin, voigt(dense, *params), 6)
         except (RuntimeError, ValueError):
             pass
+        if doublet is not None:
+            q = doublet.parameters
+            groups = q["doublets"]
+            count = 4 + int(q["strain_fitted"]) + (0 if q["strain_fitted"] else groups) + groups
+            models["Dublet E + ¹⁴N"] = (q["center_mhz"], q["fwhm_mhz"], q["height"], np.interp(series.x, doublet.x, doublet.y),
+                                        doublet.x/1e6, doublet.y, count)
         current = []
         for name, (c, w, h, predicted, dense_x, dense_y, count) in models.items():
             residual = y-predicted
@@ -1424,8 +1439,7 @@ def create_report(campaigns, output, preview):
     station_snapshot = json.loads(snapshot_path.read_text(encoding="utf-8-sig")) if snapshot_path.is_file() else None
     figures = output / "figures"
     figures.mkdir(exist_ok=True)
-    plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10, "pdf.fonttype": 42,
-                         "axes.labelcolor": "#253550", "axes.edgecolor": "#8d9fba", "savefig.facecolor": "white"})
+    apply_origin_style(plt)
     scan_rows, point_rows = [], []
     with PdfPages(output/"fity_wszystkich_skanow.pdf", metadata={"Title": "NV Lab — atlas fitów pomiarowych"}) as pdf:
         page = 1

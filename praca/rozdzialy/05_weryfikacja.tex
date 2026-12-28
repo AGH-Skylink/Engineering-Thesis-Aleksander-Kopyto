@@ -1,0 +1,54 @@
+\chapter{Weryfikacja działania}
+\label{rozdz:weryfikacja}
+
+\objetosc{2}{Zepp, rozdz.~8.1 „Stanowisko testowe” i 8.2 „Napotkane problemy” (2~str.)}
+
+\section{Testy automatyczne}
+\label{sec:testy}
+\strony{1}
+
+\begin{doopisania}
+  \item Strategia: testy jednostkowe kompilatora i analizy, testy procedur z fałszywymi odpowiedziami SCPI i lokalnymi serwerami, testy GUI w Qt, symulatory. Liczby z tab.~\ref{tab:testy}; przed oddaniem uruchom testy ponownie i podaj datę i wynik.
+  \item Przejście na sterowniki QCoDeS sprawdzone porównaniem transkryptów: \plik{scripts/Compare-DriverTranscripts.py} puszcza te same procedury przez kod z rewizji \texttt{f8dd1df} i przez obecny i porównuje każde polecenie. Wynik: 185 wywołań oscyloskopu, 83 zasilacza i strumienie czterech trybów impulsowych identyczne; zmiana formatu jednej liczby zostaje wykryta.
+  \item Jeden przykład błędu wykrytego przez testy, np. parametr kanału HMP4040 poza blokiem \texttt{selected(n)} nie wybierał wyjścia albo stary trigger przyjęty jako nowy.
+\end{doopisania}
+\zrodla{\plik{tests/}, polecenie \texttt{python -m pytest} (zmienne \texttt{PYTHONPATH=src}, \texttt{PYTHONIOENCODING=utf-8}).}
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Testy automatyczne według obszaru (pytest, 26.12.2026).}
+  \label{tab:testy}
+  \begin{tabularx}{\linewidth}{@{}Xr@{}}
+    \toprule
+    Obszar (moduły testów) & Testy \\
+    \midrule
+    Sterowniki QCoDeS i procedury przyrządów (\texttt{qcodes\_drivers}, \texttt{hardware\_integration}, \texttt{scope\_*}, \texttt{visa\_support}) & 40 \\
+    Analiza, dopasowania i kalibracja pola (\texttt{magnetics}, \texttt{campaign\_analysis}, \texttt{fitting}, \texttt{field\_campaign}) & 40 \\
+    Interfejs graficzny (\texttt{ui}) & 36 \\
+    Kompilator sekwencji i silnik impulsowy (\texttt{pulsed}, \texttt{sequences}) & 26 \\
+    Pomiar CW, STOP i sprzątanie po błędach (\texttt{odmr}) & 17 \\
+    CLI, wersja EXE i styl wykresów (\texttt{measurement\_cli}, \texttt{packaged}, \texttt{plot\_style}) & 7 \\
+    \midrule
+    Razem & 166 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Uruchomienie na stanowisku i napotkane problemy}
+\label{sec:problemy}
+\strony{1}
+
+\begin{doopisania}
+  \item Lista problemów jak u Zeppa: objaw, przyczyna, rozwiązanie, test, który go pilnuje. Wybierz 4--5 z tych:
+  \begin{itemize}
+    \item oscyloskop zgłaszał się jako DSO-X~3034A, a sterownik przyjmował tylko 2014A;
+    \item po zdarzeniu AER program mógł odczytać stare uśrednienie;
+    \item różna polaryzacja lasera w podglądzie i przy wykonaniu w starym kodzie;
+    \item USB w Windows wymagało PyVISA-py i libusb w paczce EXE, a HMP4040 przez HO720 własnego łącza FTDI;
+    \item nagrzewanie cewki i obcinanie sygnału przez zakres oscyloskopu;
+    \item pierwsze skany CW bez widocznego rezonansu (rysunek audytu jest w rezerwie).
+  \end{itemize}
+  \item Test \texttt{NVLab.exe} z symulatorem i testową kampanią ośmiu pól: jedno zdanie.
+  \item Wniosek jak u Zeppa: symulator nie zastąpi testu na aparaturze; wskaż, które problemy wyszły dopiero na stanowisku.
+\end{doopisania}
+\zrodla{\plik{docs/AUDYT_ODMR_STANOWISKA.txt}, \plik{docs/SPRZET_I_ZRODLA.md}, \plik{docs/NOCNA_ANALIZA_CW_2026-12-06.txt}, \plik{build/nvlab-dec23-cooling-smoke/report.json}.}

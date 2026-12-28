@@ -1,0 +1,50 @@
+\chapter{Wstęp}
+\label{rozdz:wstep}
+
+\objetosc{2}{Zepp, rozdz.~1 „Cel i zakres pracy” (1,5~str.); Grzywa, podrozdz.~1.3 „Motywacja i cel pracy”}
+
+\section{Motywacja}
+\label{sec:motywacja}
+\strony{0,7}
+
+\begin{doopisania}
+  \item Do czego służy pomiar pola magnetycznego w kosmosie (pole planet, wiatr słoneczny, orientacja satelity) i jakie ograniczenia mają magnetometry transduktorowe (fluxgate): dryft kalibracji, masa. 2--3 zdania z cytowaniem przeglądu.
+  \item Co daje centrum NV: działa w temperaturze pokojowej, mierzy pole przez częstotliwość ze stałą fizyczną $\gamma$, cztery orientacje osi dają pomiar wektorowy, czujnik jest mały.
+  \item Praca dotyczy stanowiska testowego, a nie przyrządu lotnego. Oprogramowanie ma pozwolić scharakteryzować czujnik: położenie rezonansu, kontrast, czasy relaksacji i odpowiedź na znane pole.
+\end{doopisania}
+\zrodla{\cite{rondin2014} (wstęp), \cite{barry2020} (§I), \cite{childress2025} (wstęp).}
+\begin{uwaga}
+W folderze \plik{literatura/} nie ma źródeł o magnetometrach kosmicznych. Dodaj 1--2 przeglądy i zapytaj opiekuna, z jakiego projektu wywodzi się stanowisko. Nie przypisuj mu cech lotnych, np. kwalifikacji kosmicznej, jeśli ich nie badano.
+\end{uwaga}
+
+\section{Cel i zakres pracy}
+\label{sec:cel}
+\strony{1,3}
+
+\begin{doopisania}
+  \item Punkt wyjścia: stanowisko ODMR z zespołem centrów NV w Zakładzie Fotoniki IF UJ, sterowane dotąd jednoplikowymi skryptami opiekuna, bez potwierdzenia akwizycji ze sprzętu i z niepełnymi metadanymi. Jeden akapit, szczegóły w podrozdz.~\ref{sec:stary-kod}.
+  \item Cel jednym zdaniem, zgodnie z kartą tematu. Etapy z karty i rozdziały, w których je opisano (tab.~\ref{tab:etapy}).
+  \item Zakres: pięć trybów pomiaru (CW ODMR, Pulsed ODMR, Rabi, T1, echo Hahna), sterowanie cewką i kampanie w funkcji pola, analiza danych i kalibracja pola, GUI, CLI i \texttt{NVLab.exe}.
+  \item Kryteria sukcesu: wszystkie tryby uruchomione na aparaturze; wymiana urządzenia na symulator bez zmian w silniku pomiaru; odtworzenie sygnału z surowych danych; testy automatyczne; kampania na stanowisku.
+  \item Wkład własny i rola narzędzi AI: jedno zdanie z odesłaniem do podrozdz.~\ref{sec:ai}.
+  \item Na końcu jeden akapit o układzie pracy, po zdaniu na rozdział. Napisz go na samym końcu.
+\end{doopisania}
+\zrodla{karta tematu (\plik{tematOpis.txt}), \plik{docs/AUDYT_ODMR_STANOWISKA.txt}, \plik{prace_mrozka/}.}
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Etapy realizacji z karty tematu i miejsca, w których je opisano.}
+  \label{tab:etapy}
+  \begin{tabularx}{\linewidth}{@{}Xl@{}}
+    \toprule
+    Etap z karty tematu & Rozdział \\
+    \midrule
+    Zapoznanie się z zasadą działania magnetometru NV i z aparaturą & \ref{rozdz:nv} \\
+    Przygotowanie sterowników urządzeń w środowisku QCoDeS & \ref{sec:qcodes} \\
+    Procedury automatyzujące pomiary i akwizycję danych & \ref{rozdz:procedury} \\
+    Integracja elementów oprogramowania & \ref{sec:architektura}, \ref{sec:gui} \\
+    Testy na stanowisku pomiarowym & \ref{rozdz:weryfikacja}, \ref{rozdz:wyniki} \\
+    Rezultat: działające, udokumentowane oprogramowanie o modułowej strukturze & \ref{sec:architektura}, \ref{sec:realizacja} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

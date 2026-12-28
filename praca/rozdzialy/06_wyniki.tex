@@ -1,0 +1,129 @@
+\chapter{Wyniki pomiarów i dyskusja}
+\label{rozdz:wyniki}
+
+\objetosc{5,5}{Grzywa, rozdz.~3 „Wyniki i dyskusja” (tam 11~str., tu mniej, bo połowa pracy to oprogramowanie); Zepp, podrozdz.~8.3}
+
+\begin{doopisania}
+  \item Na początku trzy kampanie jednym akapitem: (A) 20.12.2026, prąd zerowy, \qty{-10}{\dBm}, po trzy powtórzenia każdego trybu i seria o zwiększonym uśrednianiu (31 skanów); (B) 21.12.2026, Rabi i Pulsed ODMR z gęstszą osią; (C) od 22.12.2026, kampania w funkcji pola (26 z 41 kombinacji, \num{12169} punktów).
+  \item Przy każdym wyniku warunki i definicja niepewności: rozrzut powtórzeń albo niepewność dopasowania. Jak u Grzywy: najpierw wynik, potem dyskusja i porównanie z literaturą.
+\end{doopisania}
+\begin{uwaga}
+Rysunki kampanii (A) są w dawnym stylu i dopasowano je pojedynczym Lorentzem. Wygeneruj je ponownie na komputerze z danymi (\plik{scripts/Create-MeasurementReport.py}, potem \plik{scripts/Collect-ThesisFigures.py}). Dane kampanii (C) zaktualizuj po pobraniu końcowego manifestu.
+\end{uwaga}
+
+\section{Analiza danych i model linii ODMR}
+\label{sec:model-linii}
+\strony{1,2}
+
+\begin{doopisania}
+  \item Dopasowania jednym akapitem: niepewności z macierzy kowariancji, $R^2$, kryterium BIC $= n\ln(\mathrm{RSS}/n) + k\ln n$ i progi rozpoznania parametru.
+  \item Pojedynczy Lorentz zawyża szerokość (\qty{11.08}{\MHz} zamiast \qty{7.53}{\MHz}) i zostawia uporządkowane reszty (rys.~\ref{rys:model-linii}). Model dubletów spinu 1 z równania na $f_\mp$; liczbę grup orientacji wybiera BIC.
+  \item $E$ z widma przy \qty{0}{\ampere}: $D = \qty{2869.968 \pm 0.038}{\MHz}$, $E = \qty{1.604 \pm 0.067}{\MHz}$; interpretacja przez naprężenia \cite{mrozek2016phd}. Dla porównania wynik kampanii (A) pojedynczym Lorentzem: $f_0 = \qty{2870.053 \pm 0.043}{\MHz}$, FWHM \qty{11.73 \pm 0.08}{\MHz}, kontrast \qty{7.09}{\percent}.
+\end{doopisania}
+\zrodla{\plik{src/nv_lab/core/fitting.py}, \plik{src/nv_lab/core/magnetics.py}, \plik{src/nv_lab/campaign_analysis.py}, \plik{scripts/Compare-ODMRLineModels.py}.}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.85\linewidth]{pole/model_linii_odmr}
+  \caption{Widmo CW ODMR przy prądzie \qty{0}{\ampere} dopasowane jedną funkcją Lorentza (FWHM \qty{11.1}{\MHz}) i dubletem spinu 1 ze strukturą $^{14}$N ($D = \qty{2869.968}{\MHz}$, $E = \qty{1.60}{\MHz}$, FWHM składowej \qty{7.53}{\MHz}). Pod spodem reszty obu dopasowań.}
+  \label{rys:model-linii}
+\end{figure}
+
+\section{Pomiary impulsowe przy zerowym polu}
+\label{sec:wyniki-impulsowe}
+\strony{1,5}
+
+\begin{doopisania}
+  \item Pulsed ODMR: FWHM \qty{9.35 \pm 0.27}{\MHz}, węższa niż w CW przy tej samej nastawie, zgodnie z brakiem poszerzenia mocą \cite{dreau2011}.
+  \item Rabi: $f_R = \qty{2.19 \pm 0.04}{\MHz}$, pierwsze maksimum \qty{156}{\ns}; współczynnik $k = \qty{6.63 \pm 0.25}{\MHz}/\sqrt{\mathrm{mW}}$ wobec \qty{4.433 \pm 0.046}{\MHz}/$\sqrt{\mathrm{mW}}$ w \cite[rys.~15]{kaldan2020}. Różnica może wynikać z toru MW.
+  \item T1: \qty{5.55 \pm 0.18}{\ms}, kontrola poza rezonansem przy \qty{2820}{\MHz} pokazuje, że zanik pochodzi od spinu.
+  \item T2: \qty{60.1 \pm 4.0}{\us}, model prosty i rozciągnięty porównane przez BIC.
+\end{doopisania}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{kampania_20261220/pulsed_odmr_porownanie}\caption{Pulsed ODMR}\end{subfigure}\hfill
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{kampania_20261220/rabi_porownanie}\caption{oscylacje Rabiego}\end{subfigure}\\[2mm]
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{kampania_20261220/t1_porownanie}\caption{T1}\end{subfigure}\hfill
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{kampania_20261220/t2_porownanie}\caption{echo Hahna}\end{subfigure}
+  \caption{Pomiary impulsowe przy zerowym prądzie cewki i \qty{-10}{\dBm} (kampania z 20.12.2026): średnia z trzech powtórzeń i pomiar o zwiększonym uśrednianiu z dopasowaniami.}
+  \label{rys:impulsowe}
+  \notarys{Dawny styl: wygeneruj ponownie. Zależność Rabiego od mocy i kontrole poza rezonansem są w rezerwie.}
+\end{figure}
+
+\section{Kalibracja pola cewki}
+\label{sec:kalibracja-pola}
+\strony{1,2}
+
+\begin{doopisania}
+  \item Wspólny model spinu 1 dopasowany do wszystkich widm CW (rys.~\ref{rys:kalibracja}a): kierunek [110], $\qty{0.5355 \pm 0.0056}{\mT\per\ampere}$, $E = \qty{1.695 \pm 0.027}{\MHz}$; model z $E=0$ gorszy o $\Delta\mathrm{BIC} = 827$.
+  \item Walidacja: pomijanie kolejnych widm daje \qtyrange{0.480}{0.538}{\mT\per\ampere}, widma impulsowe \qty{0.524}{\mT\per\ampere}.
+  \item Trzy kalibracje (rys.~\ref{rys:kalibracja}b): rzut z zewnętrznego dubletu \qty{0.436 \pm 0.058}{\mT\per\ampere}, model spinu 1 \qty{0.5355}{\mT\per\ampere}, geometria środka cewki \qty{1.30}{\mT\per\ampere}. Skąd różnice: rzut a moduł, położenie próbki względem cewki.
+  \item Ograniczenia: brak niezależnego pomiaru pola, liniowa zależność $B(I)$, nieznana orientacja kryształu.
+\end{doopisania}
+\zrodla{\plik{src/nv_lab/core/field_calibration.py}, \plik{scripts/Create-FieldReport.py}, \cite{chipaux2015}, \cite{clevenson2018}, \cite{chen2020}.}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{pole/modul_pola_wspolny_model_spinu_1}\caption{}\end{subfigure}\hfill
+  \begin{subfigure}[b]{.49\linewidth}\includegraphics[width=\linewidth]{pole/kalibracja_pola_z_odmr}\caption{}\end{subfigure}
+  \caption{Kalibracja cewki z widm ODMR: (a) widma CW dla sześciu wartości pola i wspólny model spinu 1 (kierunek [110], $|B|/I = \qty{0.5355 \pm 0.0056}{\mT\per\ampere}$, $E = \qty{1.695 \pm 0.027}{\MHz}$); (b) rzuty pola z dopasowanych dubletów, moduł z modelu spinu 1 i model geometryczny środka cewki.}
+  \label{rys:kalibracja}
+\end{figure}
+
+\section{Dynamika spinu w funkcji pola}
+\label{sec:dynamika}
+\strony{0,8}
+
+\begin{doopisania}
+  \item Parametry z tab.~\ref{tab:wyniki-pole}: kontrast maleje z \qty{5.9}{\percent} do \qty{3.6}{\percent}; szerokość składowej dubletu stała (\qtyrange{6.8}{7.9}{\MHz}), więc wzrost szerokości Lorentza wynikał z nierozdzielonego dubletu.
+  \item T2 spada z \qty{80.6}{\us} do \qty{28.9}{\us}: wymień możliwe przyczyny bez przesądzania. T1 bez wyraźnego trendu (\qtyrange{5.7}{6.8}{\ms}) \cite{mrozek2015t1,jarmola2012}. Kalibracja $\pi$ działała automatycznie przy każdym polu.
+\end{doopisania}
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Wyniki kampanii w funkcji pola według prądu cewki (migawka kampanii, stan RUNNING). Pole z modelu spinu 1.}
+  \label{tab:wyniki-pole}
+  \begin{tabular}{@{}rrrrrrrrr@{}}
+    \toprule
+    $I$ (A) & $B$ (mT) & FWHM CW (MHz) & $C_\mathrm{CW}$ (\%) & $C_\mathrm{P}$ (\%) & $f_R$ (MHz) & $\pi$ (ns) & $T_1$ (ms) & $T_2$ ($\mu$s) \\
+    \midrule
+    0     & 0      & 7,53 & 5,92 & --- & --- & --- & --- & --- \\
+    0,1   & 0,0535 & 7,10 & 5,73 & 5,17 & 0,918 & 220 & 6,53 & 80,6 \\
+    0,162 & 0,0868 & 7,05 & 5,56 & 4,93 & 1,528 & 201 & 5,73 & 76,3 \\
+    0,264 & 0,1414 & 7,14 & 5,24 & 4,59 & 0,957 & 209 & 6,10 & 56,9 \\
+    0,428 & 0,2292 & 7,94 & 4,63 & 3,81 & 1,109 & 187 & 6,82 & 38,7 \\
+    0,696 & 0,3727 & 6,80 & 3,55 & 2,84 & 1,668 & 189 & 5,99 & 28,9 \\
+    \bottomrule
+  \end{tabular}
+  \notarys{Uzupełnij niepewności z \texttt{parametry\_fitow.csv} i wiersze dla 1,13--2,98~A po zakończeniu kampanii.}
+\end{table}
+
+\section{Porównanie z literaturą i niepewności}
+\label{sec:literatura}
+\strony{0,8}
+
+\begin{doopisania}
+  \item Tabela jak u Grzywy (tab.~\ref{tab:literatura}); które porównania dotyczą tej samej wielkości, a które pokazują różnice materiałowe.
+  \item Niepewności statystyczne (dopasowanie a rozrzut powtórzeń) i systematyczne: temperatura i przesunięcie $D$, nieznana moc przy próbce, nagrzewanie cewki, brak gaussomierza, nieukończona kampania (C).
+\end{doopisania}
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Porównanie z literaturą. Własne wartości: kampania z 20.12.2026 (zerowy prąd cewki, \qty{-10}{\dBm}) i kampania w funkcji pola.}
+  \label{tab:literatura}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{3cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Wielkość & Ten projekt & Literatura & Warunki i źródło \\
+    \midrule
+    FWHM CW & \qty{7.5}{\MHz} (dublet), \qty{11.7}{\MHz} (Lorentz) & około \qty{10}{\MHz} & zespół NV, \qty{2.8}{\mT} \cite{mrozek2016cpo} \\
+    $f_R$ & \qty{2.19 \pm 0.04}{\MHz} & \num{1.2} i \qty{1.6}{\MHz} & \cite{mrozek2016cpo} \\
+     & & \qty{2.69 \pm 0.02}{\MHz} & pracownia dydaktyczna \cite{sewani2020} \\
+    $T_1$ & \qty{5.55 \pm 0.18}{\ms} & około \qty{6}{\ms} & \qty{300}{\kelvin}, \qty{2.5}{\mT} \cite{jarmola2012} \\
+     & & \qty{3.121 \pm 0.044}{\ms} & próbka W7, $B\approx0$ \cite{kaldan2020} \\
+    $T_2$ & \qty{60.1 \pm 4.0}{\us} & \qty{57 \pm 4}{\us} & HPHT, \qty{8.65}{\mT} \cite{rubinas2018} \\
+     & & \qty{63 \pm 10}{\us} & \qty{5.84}{\mT} \cite{yang2022} \\
+     & & \qtyrange{23}{631}{\us} & różne próbki i orientacje \cite{stanwix2010} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

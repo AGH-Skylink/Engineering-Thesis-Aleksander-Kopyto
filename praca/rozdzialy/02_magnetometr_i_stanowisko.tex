@@ -1,0 +1,87 @@
+\chapter{Magnetometr z centrami NV i stanowisko pomiarowe}
+\label{rozdz:nv}
+
+\objetosc{5}{Grzywa, rozdz.~1 (fizyka zjawiska) i 2 (aparatura); Zepp, rozdz.~2 (metoda pomiaru i stanowisko, 5~str.)}
+
+\begin{doopisania}
+  \item Tylko tyle fizyki, ile potrzeba do procedur i analizy. Numeruj wzory, z których korzysta program, bo rozdz.~\ref{rozdz:wyniki} się do nich odwołuje.
+\end{doopisania}
+
+\section{Centrum NV i optyczny odczyt spinu}
+\label{sec:nv}
+\strony{1}
+
+\begin{doopisania}
+  \item Atom azotu obok wakancji, stan NV$^-$, spin $S=1$, cztery orientacje osi wzdłuż $\langle 111\rangle$. Stan podstawowy $^3A_2$ z rozszczepieniem $D \approx \qty{2.87}{\GHz}$; zależność $D$ od temperatury jednym zdaniem (errata \cite{acosta2010}).
+  \item Pompowanie światłem \qty{532}{\nm}: przejście międzysystemowe zachodzi częściej ze stanów $m_s=\pm1$, co polaryzuje spin do $m_s=0$. Stąd kontrast $C=(S_\mathrm{OFF}-S_\mathrm{ON})/S_\mathrm{OFF}$, czyli definicja używana w programie.
+  \item Odczyt trwa około mikrosekundy, bo światło ponownie polaryzuje spin. Z tego wynikają okna integracji (podrozdz.~\ref{sec:cykl-punktu}).
+  \item Własny schemat poziomów (rys.~\ref{rys:poziomy}).
+\end{doopisania}
+\zrodla{\cite{doherty2013} (§2--4), \cite{rondin2014} (§2.1), \cite{dreau2011} (§II.A), \cite{mrozek2016phd} (rozdz.~1--2.1), \cite{kaldan2020} (PDF 4--7, 12).}
+
+\rysunekdozrobienia{Schemat poziomów NV$^-$: $^3A_2$ ($m_s=0,\pm1$, $D$), $^3E$, stany singletowe, przejście międzysystemowe (ISC), pompowanie \qty{532}{\nm} i fluorescencja. Wystarczy połowa szerokości strony.}{Schemat poziomów energetycznych centrum NV$^-$.}{rys:poziomy}
+
+\section{Hamiltonian, efekt Zeemana i dublet zeropolowy}
+\label{sec:hamiltonian}
+\strony{1}
+
+\begin{doopisania}
+  \item Hamiltonian stanu podstawowego z numerem równania:
+  \[ H = D S_z^2 + E\,(S_x^2-S_y^2) + \gamma\,\mathbf{B}\cdot\mathbf{S} + A_\parallel S_z I_z . \]
+  \item Częstotliwości przejść dla jednej orientacji, $\gamma = \qty{28.025}{\MHz\per\mT}$, $A_\parallel(^{14}\mathrm{N}) = \qty{-2.16}{\MHz}$:
+  \[ f_\mp = D \mp \sqrt{E^2 + (\gamma B_\parallel + A_\parallel m_I)^2}. \]
+  \item $E$ pochodzi od naprężeń sieci i lokalnych pól elektrycznych \cite[§2.1, rys.~2.3b]{mrozek2016phd}, dlatego przy $B=0$ widać dublet. Dla $\gamma B_\parallel < E$ rozszczepienie rośnie jak $E + (\gamma B_\parallel)^2/(2E)$, więc małe pola słabo wyznaczają $B_\parallel$. Satelity $^{13}$C (około \qty{\pm 60}{\MHz}) leżą poza zakresem skanów: jedno zdanie.
+  \item Cztery orientacje dają do ośmiu linii; każda para wyznacza rzut pola na swoją oś, a z rzutów odtwarza się moduł i wektor pola.
+\end{doopisania}
+\zrodla{\cite{doherty2013} (§5), \cite{rondin2014} (§2.1--2.2), \cite{chipaux2015} (§2--3), \cite{yang2022}, \cite{mrozek2016phd} (§2.1, §2.2.1); kod: \plik{src/nv_lab/core/magnetics.py}, \plik{src/nv_lab/core/field_calibration.py}.}
+
+\section{Spektroskopia CW ODMR i metody impulsowe}
+\label{sec:metody}
+\strony{1}
+
+\begin{doopisania}
+  \item CW ODMR: laser i mikrofale jednocześnie, przemiatanie częstotliwości, linia Lorentza, FWHM i kontrast, poszerzenie mocą. Pomiar parowany RF~OFF/RF~ON usuwa dryf lasera i detektora.
+  \item Pulsed ODMR: impuls $\pi$ o stałej długości, bez poszerzenia mocą \cite{dreau2011}. Oscylacje Rabiego: $f_R \propto \sqrt{P}$, impulsy $\pi$ i $\pi/2$.
+  \item T1: sekwencja z impulsem $\pi$ i bez niego, model $A\,e^{-\tau/T_1}+C$ \cite{mrozek2015t1,jarmola2012}. Echo Hahna: $\pi/2$--$\tau$--$\pi$--$\tau$--$\pi/2$ z fazą ostatniego impulsu \ang{0} lub \ang{180}, modele prosty i rozciągnięty $\exp[-(2\tau/T_2)^p]$.
+  \item Wzory wszystkich modeli dopasowywanych przez program zbierz w jednym miejscu, np. w krótkiej tabeli. Sekwencje są na rys.~\ref{rys:sekwencje}.
+  \item Czułość $\eta \propto \Delta\nu / (C\sqrt{R})$ \cite{barry2020}: jedno zdanie, bo z niej wynika, dlaczego węższa linia i większy kontrast są celem.
+\end{doopisania}
+\zrodla{\cite{jensen2013} (§I--III), \cite{dreau2011} (§II--III), \cite{sewani2020} (PDF 6--10), \cite{vallabhapurapu2021}, \cite{stanwix2010}, \cite{bauch2020}, \cite{barry2020} (§II--IV), \cite{mrozek2016phd} (§2.2--2.4), \cite{kaldan2020} (PDF 12--26).}
+
+\section{Stanowisko pomiarowe}
+\label{sec:stanowisko}
+\strony{2}
+
+\begin{doopisania}
+  \item Całość na schemacie blokowym (rys.~\ref{rys:schemat-stanowiska}), potem po jednym akapicie na przyrząd: rola, połączenie, ograniczenia ważne dla programu, model i firmware z \texttt{*IDN?} (\plik{dist/stanowisko_przed_kampania_20261221.json}).
+  \item Optyka i próbka: laser, modulator AOM (bramka aktywna stanem niskim na D3), obiektyw, filtry, fotodioda. Próbka: typ, koncentracja NV, orientacja.
+  \item SG386: LAN, limity w sterowniku (\qtyrange{2}{3}{\GHz}, \qtyrange{-50}{-10}{\dBm}), modulacja I/Q z A0 i A1, antena. Moc przy próbce nie jest znana; nastawa we wszystkich kampaniach to \qty{-10}{\dBm}.
+  \item Pulse Streamer jako zegar eksperymentu: rozdzielczość, stan końcowy po sekwencji, mapa kanałów (tab.~\ref{tab:kanaly}).
+  \item DSO-X 3034A: uśrednianie AVER, format WORD/LSBF i preambuła, potwierdzenie świeżego triggera (podrozdz.~\ref{sec:cykl-punktu}).
+  \item Cewka i HMP4040: cewka kwadratowa, 100 zwojów, boki \qtylist{80;90}{\mm}, \qty{0.84}{\ohm}; z geometrii \qty{1.30}{\mT\per\ampere} \cite{pavic2011}, a z widm \qty{0.5355}{\mT\per\ampere} (podrozdz.~\ref{sec:kalibracja-pola}). Limity \qty{2.98}{\ampere} i \qty{5}{\volt}, łącze HO720, nagrzewanie ($\alpha_\mathrm{Cu}$ \cite{nbs_copper}).
+\end{doopisania}
+\zrodla{\cite{srs_sg380}, \cite{swabian_ps}, \cite{keysight3000x}, \cite{rs_hmp_manual}, \cite{rs_hmp_datasheet}, \cite{mrozek2016phd} (§2.1), \cite{kaldan2020} (PDF 7--10), \plik{docs/SPRZET_I_ZRODLA.md}, \plik{docs/KALIBRACJA_CEWKI.md}, \plik{docs/TRIGGERY_STANOWISKA.txt}.}
+\begin{uwaga}
+Sygnatura próbki jest nieznana; do czasu jej potwierdzenia nie porównuj T1 i T2 z próbką W7 z~\cite{kaldan2020} jako z tą samą próbką. Zdjęcia stołu i ekranu oscyloskopu oraz rysunek pola cewki są w \plik{praca/rozdzialy/rezerwa.tex}; dodaj jedno z nich tylko wtedy, gdy zmieścisz się w budżecie.
+\end{uwaga}
+
+\rysunekdozrobienia{Schemat blokowy: komputer -- SG386 -- przełącznik -- antena -- próbka; laser -- AOM -- próbka -- fotodioda -- oscyloskop; Pulse Streamer: D0 (trigger), D1 (MW), D3 (laser), A0/A1 (I/Q); HMP4040 -- cewka. Punktem wyjścia może być schemat z panelu pomocy programu.}{Schemat blokowy stanowiska pomiarowego.}{rys:schemat-stanowiska}
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Przypisanie wyjść Pulse Streamera i kanałów oscyloskopu.}
+  \label{tab:kanaly}
+  \begin{tabularx}{\linewidth}{@{}llX@{}}
+    \toprule
+    Wyjście & Sygnał & Uwagi \\
+    \midrule
+    D0 & trigger oscyloskopu (CH1) & impuls \qty{300}{\ns} przed każdym odczytem \\
+    D1 & bramka mikrofal & przełącznik MW \\
+    D3 & laser (AOM) & aktywny w stanie niskim: ON $=0$, OFF $=1$ \\
+    A0, A1 & I, Q do SG386 & \qty{\pm 0.5}{\volt}; znak I zmienia fazę ostatniego $\pi/2$ w echu \\
+    \midrule
+    CH2 & fotodioda & sygnał fluorescencji \\
+    CH3, CH4 & tor anteny, MODULATION OUT SG386 & kanały pomocnicze \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

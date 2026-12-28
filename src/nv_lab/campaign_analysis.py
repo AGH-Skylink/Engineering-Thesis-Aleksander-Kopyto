@@ -14,8 +14,10 @@ import numpy as np
 from scipy.optimize import curve_fit
 
 from nv_lab.core.fitting import MeasurementSeries, fit_curve, measurement_series
-from nv_lab.core.magnetics import GAMMA_MHZ_PER_MT, estimate_field, fit_spectrum, suggest_pairs
+from nv_lab.core.magnetics import (GAMMA_MHZ_PER_MT, doublet_pairs, doublet_transitions, estimate_field, fit_spectrum,
+                                   fit_spin1_doublets, fit_zero_field_doublet, suggest_pairs)
 from nv_lab.core.odmr import Waveform
+from nv_lab.plot_style import apply_origin_style, origin_axes
 from nv_lab.core.pulsed import FIXED_DARK_MODES, PulsedConfig, paired_contrast, window_means
 from nv_lab.core.rabi import compare_rabi_models
 
@@ -150,24 +152,115 @@ def _std(covariance, index, scale=1.):
     return float(math.sqrt(value)*abs(scale)) if math.isfinite(value) and value >= 0 else None
 
 
-def analyze_spectrum(series):
-    fit = fit_spectrum(series)
+SPECTRUM_LINE_MODELS = ("auto", "lorentz", "doublet")
+# BIC gain required in "auto" before spin-1 doublets replace the Lorentzian sum.
+DOUBLET_BIC_MARGIN = 6.
+
+
+def _bic_against_constant(count, r_squared, extra_parameters):
+    # Both spectrum models report R² on the original samples.
+    return (-count*math.log(max(1-r_squared, np.finfo(float).tiny))
+            - extra_parameters*math.log(count))
+
+
+def _lorentz_analysis(series, fit, comparison):
     lines = fit.resonances
     dominant = max(lines, key=lambda line: abs(line.amplitude))
     pairs = suggest_pairs(fit)
-    field = {"lines": [asdict(line) for line in lines], "pairs": [asdict(pair) for pair in pairs],
+    field = {"model": "lorentz", "lines": [asdict(line) for line in lines], "pairs": [asdict(pair) for pair in pairs],
              "strain_mhz": 0., "estimate": asdict(estimate_field(pairs)) if pairs else None,
-             "resolution_scale_mt": dominant.fwhm_mhz/(2*GAMMA_MHZ_PER_MT)}
-    parameters = {"center_mhz": dominant.frequency_mhz, "center_std_mhz": dominant.center_std_mhz,
+             "resolution_scale_mt": dominant.fwhm_mhz/(2*GAMMA_MHZ_PER_MT), "comparison": comparison}
+    parameters = {"line_model": "lorentz", "center_mhz": dominant.frequency_mhz, "center_std_mhz": dominant.center_std_mhz,
                   "fwhm_mhz": dominant.fwhm_mhz, "fwhm_std_mhz": dominant.fwhm_std_mhz,
                   "height": dominant.amplitude, "height_std": dominant.amplitude_std,
                   "measured_max": float(np.max(series.y)), "measured_min": float(np.min(series.y)),
-                  "lines": len(lines)}
-    # fit_spectrum's R² comes directly from the original samples.
-    delta_bic = (-len(series.x)*math.log(max(1-fit.r_squared, np.finfo(float).tiny))
-                 - (1+3*len(lines))*math.log(len(series.x)))
-    return AnalysisFit(f"Lorentz × {len(lines)}", fit.x_mhz*1e6, fit.y, parameters,
-                       fit.r_squared, delta_bic, field)
+                  "lines": len(lines), "lorentz_fwhm_mhz": dominant.fwhm_mhz, "lorentz_lines": len(lines),
+                  "bic_gain_doublet": comparison["bic_gain_doublet"]}
+    delta_bic = _bic_against_constant(len(series.x), fit.r_squared, 1+3*len(lines))
+    return AnalysisFit(f"Lorentz × {len(lines)}", fit.x_mhz*1e6, fit.y, parameters, fit.r_squared, delta_bic, field)
+
+
+def _doublet_analysis(series, fit, lorentz, comparison):
+    lines = doublet_transitions(fit)
+    # A free E absorbs the splitting of a single group, so it yields no B∥.
+    pairs = () if fit.strain_fitted else doublet_pairs(fit)
+    estimate = estimate_field(pairs, fit.strain_mhz) if pairs else None
+    groups = []
+    for doublet, (low, high) in zip(fit.doublets, fit.transitions_mhz()):
+        groups.append({"axial_mhz": doublet.axial_mhz, "axial_std_mhz": doublet.axial_std_mhz,
+                       "projection_mt": None if fit.strain_fitted else doublet.projection_mt,
+                       "projection_std_mt": None if fit.strain_fitted else doublet.projection_std_mt,
+                       "amplitude": doublet.amplitude, "amplitude_std": doublet.amplitude_std,
+                       "low_mhz": low, "high_mhz": high})
+    field = {"model": "spin1_doublets", "lines": [asdict(line) for line in lines], "pairs": [asdict(pair) for pair in pairs],
+             "strain_mhz": fit.strain_mhz, "strain_std_mhz": fit.strain_std_mhz, "strain_fitted": fit.strain_fitted,
+             "hyperfine_14n": fit.hyperfine, "D_mhz": fit.center_mhz, "D_std_mhz": fit.center_std_mhz,
+             "doublets": groups, "estimate": asdict(estimate) if estimate else None,
+             "resolution_scale_mt": fit.fwhm_mhz/(2*GAMMA_MHZ_PER_MT), "comparison": comparison}
+    dominant = max(fit.doublets, key=lambda doublet: abs(doublet.amplitude))
+    height_std = (abs(fit.peak_contrast*dominant.amplitude_std/dominant.amplitude)
+                  if dominant.amplitude_std is not None and dominant.amplitude else None)
+    lorentz_dominant = max(lorentz.resonances, key=lambda line: abs(line.amplitude)) if lorentz else None
+    parameters = {"line_model": "doublet", "center_mhz": fit.center_mhz, "center_std_mhz": fit.center_std_mhz,
+                  "fwhm_mhz": fit.fwhm_mhz, "fwhm_std_mhz": fit.fwhm_std_mhz,
+                  "height": fit.peak_contrast, "height_std": height_std,
+                  "measured_max": float(np.max(series.y)), "measured_min": float(np.min(series.y)),
+                  "lines": len(lines), "doublets": len(fit.doublets),
+                  "strain_mhz": fit.strain_mhz, "strain_std_mhz": fit.strain_std_mhz, "strain_fitted": fit.strain_fitted,
+                  "projections_mt": [group["projection_mt"] for group in groups] if not fit.strain_fitted else [],
+                  "lorentz_fwhm_mhz": lorentz_dominant.fwhm_mhz if lorentz_dominant else None,
+                  "lorentz_lines": len(lorentz.resonances) if lorentz else None,
+                  "bic_gain_doublet": comparison["bic_gain_doublet"]}
+    axial = 0 if fit.strain_fitted else len(fit.doublets)
+    extra = 3 + int(fit.strain_fitted) + axial + len(fit.doublets)
+    delta_bic = _bic_against_constant(len(series.x), fit.r_squared, extra)
+    nucleus = ", ¹⁴N" if fit.hyperfine else ""
+    if fit.strain_fitted:
+        label = f"Dublet symetryczny (Δ = {fit.strain_mhz:.2f} MHz{nucleus})"
+    else:
+        label = f"Dublety spinu 1 × {len(fit.doublets)} (E = {fit.strain_mhz:.2f} MHz{nucleus})"
+    return AnalysisFit(label, fit.x_mhz*1e6, fit.y, parameters, fit.r_squared, delta_bic, field)
+
+
+def analyze_spectrum(series, *, line_model="auto", strain_mhz=None, max_axial_mhz=None, hyperfine=True):
+    """Fit an ODMR spectrum and describe its resonances and field.
+
+    "lorentz" fits a BIC-selected sum of Lorentzians. "doublet" fits spin-1
+    strain doublets D ± sqrt(E² + (γB∥ + A·m_I)²) (Mrózek, PhD thesis,
+    sec. 2.1). "auto" keeps the doublets when they lower BIC by more than
+    DOUBLET_BIC_MARGIN. With strain_mhz, E from the zero-field spectrum, BIC
+    also selects the number of NV orientation groups and each group gives
+    B∥. Without it a single symmetric doublet with free half-splitting
+    Δ = sqrt(E² + (γB∥)²) is compared, because one spectrum does not
+    separate E from B∥.
+    """
+    if line_model not in SPECTRUM_LINE_MODELS:
+        raise ValueError(f"Nieznany model linii: {line_model}.")
+    lorentz = lorentz_error = doublet = doublet_error = None
+    try:
+        lorentz = fit_spectrum(series)
+    except ValueError as exc:
+        if line_model == "lorentz":
+            raise
+        lorentz_error = str(exc)
+    if line_model != "lorentz":
+        try:
+            if strain_mhz is None:
+                doublet = fit_zero_field_doublet(series, hyperfine=hyperfine)
+            else:
+                doublet = fit_spin1_doublets(series, strain_mhz, hyperfine=hyperfine, max_axial_mhz=max_axial_mhz)
+        except ValueError as exc:
+            if line_model == "doublet" or lorentz is None:
+                raise ValueError(f"{exc} {lorentz_error or ''}".strip()) from exc
+            doublet_error = str(exc)
+    gain = lorentz.bic-doublet.bic if lorentz is not None and doublet is not None else None
+    comparison = {"lorentz_bic": lorentz.bic if lorentz else None, "doublet_bic": doublet.bic if doublet else None,
+                  "lorentz_r_squared": lorentz.r_squared if lorentz else None,
+                  "doublet_r_squared": doublet.r_squared if doublet else None,
+                  "bic_gain_doublet": gain, "doublet_error": doublet_error, "requested": line_model,
+                  "margin": DOUBLET_BIC_MARGIN}
+    use_doublet = doublet is not None and (line_model == "doublet" or lorentz is None or gain > DOUBLET_BIC_MARGIN)
+    return _doublet_analysis(series, doublet, lorentz, comparison) if use_doublet else _lorentz_analysis(series, lorentz, comparison)
 
 
 def analyze_rabi(series, initial):
@@ -242,11 +335,12 @@ def analyze_relaxation(series, initial):
     return AnalysisFit("Zanik wykładniczy + offset", dense*span, model(dense, *params), parameters, r_squared, delta_bic)
 
 
-def analyze_series(series, *, detailed_rabi=False):
+def analyze_series(series, *, detailed_rabi=False, spectrum_options=None):
+    """Fit any recorded mode; spectrum_options are passed to analyze_spectrum."""
     if not np.all(np.isfinite(series.y)):
         raise ValueError("Nonfinite measurement values.")
     if series.mode in ("CW_ODMR", "PULSED_ODMR"):
-        return analyze_spectrum(series)
+        return analyze_spectrum(series, **(spectrum_options or {}))
     initial = fit_curve(series)
     if series.mode != "RABI":
         return analyze_relaxation(series, initial)
@@ -483,9 +577,8 @@ def _table(figure, rectangle, columns, rows, widths=None, fontsize=9):
 
 
 def _plot_style(axis):
-    axis.grid(alpha=.22, linewidth=.5)
-    axis.spines[["top", "right"]].set_visible(False)
-    axis.tick_params(labelsize=9, colors="#344765")
+    """Origin-like axes for every report figure (see nv_lab.plot_style)."""
+    origin_axes(axis)
 
 
 def _summary_page(plt, pdf, manifest, scans, groups):
@@ -743,8 +836,7 @@ def write_report(path, manifest, scans, groups, windows):
     from matplotlib import pyplot as plt
     from matplotlib.backends.backend_pdf import PdfPages
 
-    plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10, "axes.labelcolor": "#253550",
-                         "axes.edgecolor": "#8d9fba", "pdf.fonttype": 42})
+    apply_origin_style(plt)
     with PdfPages(path, metadata={"Title": "NV Lab — kampania pomiarowa", "Subject": "ODMR, Rabi, T1, T2 echo i pole magnetyczne"}) as pdf:
         _summary_page(plt, pdf, manifest, scans, groups)
         page = 2

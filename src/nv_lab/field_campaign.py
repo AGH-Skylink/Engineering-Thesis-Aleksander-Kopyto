@@ -18,7 +18,8 @@ from nv_lab.campaign import write_manifest
 from nv_lab.campaign_analysis import analyze_series, audit_run
 from nv_lab.core.coil import SquareCoil, logarithmic_field_currents
 from nv_lab.core.fitting import measurement_series
-from nv_lab.core.magnetics import GAMMA_MHZ_PER_MT, estimate_field, fit_spectrum, suggest_pairs, ZeemanPair
+from nv_lab.core.magnetics import (GAMMA_MHZ_PER_MT, estimate_field, fit_spectrum, fit_spin1_doublets,
+                                   fit_zero_field_doublet, suggest_pairs, ZeemanPair)
 from nv_lab.core.odmr import CW_AVERAGED_TIME_RANGE_S, CWConfig, SCOPE_AVERAGES, StationConfig
 from nv_lab.core.pulsed import PulsedConfig, compile_pulsed
 from nv_lab.experiments.cw_odmr import Cancelled, run_cw, utc_now
@@ -236,7 +237,38 @@ def cw_configuration(current, coil, step_mhz, averages):
                     averages=1, scope_average_count=averages, scope_scale_v_div=.05, scope_offset_v=0.)
 
 
-def calibration_result(document, reference_mhz=2870., expected_field_mt=None):
+# Residual laboratory field (about the geomagnetic field) added to the doublet field bound.
+DOUBLET_RESIDUAL_FIELD_MT = .06
+
+
+def doublet_model(series, expected_field_mt=None, strain_mhz=None):
+    """Spin-1 strain-doublet fit recorded next to the line calibration; never stops acquisition.
+
+    At zero current it yields D and E (Mrózek, PhD thesis, sec. 2.1); later
+    spectra reuse that E and bound γB∥ by the expected coil field.
+    """
+    try:
+        if expected_field_mt is None:
+            fit = fit_zero_field_doublet(series)
+        elif strain_mhz is not None:
+            bound = GAMMA_MHZ_PER_MT*(1.3*abs(expected_field_mt)+DOUBLET_RESIDUAL_FIELD_MT)
+            fit = fit_spin1_doublets(series, strain_mhz, max_axial_mhz=bound)
+        else:
+            return None
+    except (ValueError, RuntimeError) as exc:
+        return {"error": str(exc)}
+    groups = [{"axial_mhz": doublet.axial_mhz, "axial_std_mhz": doublet.axial_std_mhz,
+               "projection_mt": None if fit.strain_fitted else doublet.projection_mt,
+               "projection_std_mt": None if fit.strain_fitted else doublet.projection_std_mt,
+               "amplitude": doublet.amplitude, "low_mhz": low, "high_mhz": high}
+              for doublet, (low, high) in zip(fit.doublets, fit.transitions_mhz())]
+    return {"D_mhz": fit.center_mhz, "D_std_mhz": fit.center_std_mhz, "strain_mhz": fit.strain_mhz,
+            "strain_std_mhz": fit.strain_std_mhz, "strain_fitted": fit.strain_fitted, "hyperfine_14n": fit.hyperfine,
+            "fwhm_mhz": fit.fwhm_mhz, "fwhm_std_mhz": fit.fwhm_std_mhz, "peak_contrast": fit.peak_contrast,
+            "r_squared": fit.r_squared, "bic": fit.bic, "doublets": groups}
+
+
+def calibration_result(document, reference_mhz=2870., expected_field_mt=None, strain_mhz=None):
     series = measurement_series(document["config"], document["points"])
     spectrum = fit_spectrum(series)
     lines = sorted(spectrum.resonances, key=lambda item: item.frequency_mhz)
@@ -273,9 +305,13 @@ def calibration_result(document, reference_mhz=2870., expected_field_mt=None):
         outer = max(pairs, key=lambda pair: pair.high_mhz-pair.low_mhz)
         target = outer.low_mhz
         branch = "zewnętrzna gałąź f−"
+    doublets = doublet_model(series, expected_field_mt, strain_mhz)
+    if doublets is not None and "bic" in doublets:
+        doublets["bic_gain_over_lorentz"] = spectrum.bic-doublets["bic"]
     return {"lines": [asdict(line) for line in lines], "pairs": [asdict(pair) for pair in pairs],
             "field": asdict(field) if field else None, "frequency_mhz": target, "branch": branch,
-            "r_squared": spectrum.r_squared, "sample_step_mhz": spectrum.sample_step_mhz,"reference_mhz":reference_mhz}
+            "r_squared": spectrum.r_squared, "sample_step_mhz": spectrum.sample_step_mhz,"reference_mhz":reference_mhz,
+            "doublet_model": doublets}
 
 
 def pulse_configuration(mode, frequency_mhz, pi, args, cw):
@@ -437,9 +473,14 @@ def main(argv=None):
                 try:
                     baseline=previous_scan(manifest,0.,"CW",calibrated=True)
                     reference=baseline["calibration"]["frequency_mhz"] if baseline else 2870.
-                    cal = calibration_result(document,reference,coil.field_factor_mt_per_a()*current if current>0 else None)
+                    strain=((baseline["calibration"].get("doublet_model") or {}).get("strain_mhz") if baseline else None)
+                    cal = calibration_result(document,reference,coil.field_factor_mt_per_a()*current if current>0 else None,strain)
                     entry["calibration"] = cal
                     logger.info("CW | %.3f A | %s %.6f MHz | %d linii", current, cal["branch"], cal["frequency_mhz"], len(cal["lines"]))
+                    doublets = cal.get("doublet_model") or {}
+                    if "bic" in doublets:
+                        logger.info("CW | %.3f A | dublety %d | D %.3f MHz | E %.3f MHz | ΔBIC względem Lorentza %.0f", current,
+                                    len(doublets["doublets"]), doublets["D_mhz"], doublets["strain_mhz"], doublets["bic_gain_over_lorentz"])
                 except (ValueError, RuntimeError) as exc:
                     entry["fit_error"] = str(exc)
                     write_manifest(manifest_path, manifest)

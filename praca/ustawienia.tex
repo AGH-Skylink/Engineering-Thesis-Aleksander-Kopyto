@@ -1,0 +1,92 @@
+% Pakiety, wygląd i makra szkicu. Przełącznik \szkictrue / \szkicfalse jest w main.tex.
+
+\usepackage{iftex}
+\ifPDFTeX            % pdfLaTeX (domyślny na Overleaf)
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+\else                % XeLaTeX, LuaLaTeX, Tectonic
+  \usepackage{fontspec}
+\fi
+\usepackage[polish]{babel}
+\usepackage{microtype}
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{siunitx}
+\sisetup{output-decimal-marker={,}, separate-uncertainty=true, range-phrase={--}, range-units=single,
+         list-final-separator={ i }, list-pair-separator={ i }, per-mode=symbol}
+\DeclareSIUnit\dBm{dBm}
+\DeclareSIUnit\mT{mT}
+\usepackage{graphicx}
+\graphicspath{{rysunki/}}
+\usepackage{subcaption}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{booktabs,tabularx,array}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{comment}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+\usepackage{csquotes}
+\usepackage[backend=biber,style=numeric,sorting=none,maxbibnames=4,minbibnames=1,giveninits=true]{biblatex}
+\addbibresource{bibliografia.bib}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{szkic}{HTML}{0B4F8A}
+\definecolor{ostrzezenie}{HTML}{A61B1B}
+\definecolor{szary}{HTML}{555555}
+
+% Ścieżka pliku w repozytorium; łamie się na ukośnikach i podkreśleniach. Nie używaj w podpisach rysunków.
+\newcommand{\plik}[1]{\nolinkurl{#1}}
+\def\UrlBreaks{\do\/\do\_\do\-\do\.}
+\setcounter{biburllcpenalty}{7000}
+\setcounter{biburlucpenalty}{8000}
+
+\renewcommand{\lstlistingname}{Listing}
+\lstset{basicstyle=\ttfamily\footnotesize, columns=fullflexible, keepspaces=true, frame=single,
+        rulecolor=\color{black!30}, numbers=left, numberstyle=\tiny\color{szary}, xleftmargin=2em,
+        breaklines=true, showstringspaces=false, language=Python, upquote=true,
+        keywordstyle=\bfseries, commentstyle=\itshape\color{szary},
+        literate={ą}{{\k{a}}}1 {ć}{{\'c}}1 {ę}{{\k{e}}}1 {ł}{{\l{}}}1 {ń}{{\'n}}1 {ó}{{\'o}}1 {ś}{{\'s}}1 {ź}{{\'z}}1 {ż}{{\.z}}1}
+
+\setlist[itemize]{topsep=2pt,itemsep=1pt}
+
+% ---------------------------------------------------------------------------
+% Elementy szkicu. Po \szkicfalse w main.tex znikają; zostaje sam tekst pracy.
+% ---------------------------------------------------------------------------
+\ifszkic
+  % Lista zadań do napisania w danym podrozdziale.
+  \newenvironment{doopisania}
+    {\begin{tcolorbox}[breakable, enhanced, colback=szkic!5, colframe=szkic!70, boxrule=.5pt, arc=1mm,
+                       fonttitle=\bfseries\small, fontupper=\small, title={Do opisania}, left=2mm, right=2mm]
+     \begin{itemize}[label=$\square$, leftmargin=1.4em]}
+    {\end{itemize}\end{tcolorbox}}
+  % Rzeczy, które trzeba ustalić przed pisaniem (brak danych, niezgodność z tematem).
+  \newenvironment{uwaga}
+    {\begin{tcolorbox}[breakable, colback=ostrzezenie!5, colframe=ostrzezenie!70, boxrule=.5pt, arc=1mm,
+                       fonttitle=\bfseries\small, fontupper=\small, title={Uwaga}, left=2mm, right=2mm]}
+    {\end{tcolorbox}}
+  \newcommand{\zrodla}[1]{\par{\raggedright\noindent\small\color{szary}\textbf{Źródła i materiały:} #1\par}\medskip}
+  \newcommand{\objetosc}[2]{\noindent{\small\color{szkic}\textbf{Objętość:} #1~str. \quad \textbf{Wzór:} #2}\par\medskip}
+  % Budżet podrozdziału w stronach, razem z jego rysunkami i tabelami.
+  \newcommand{\strony}[1]{\noindent{\small\color{szkic}\textbf{Budżet:} około #1~str. z rysunkami i tabelami}\par\smallskip}
+  \newcommand{\notarys}[1]{\par{\footnotesize\color{ostrzezenie}#1}}
+\else
+  \excludecomment{doopisania}
+  \excludecomment{uwaga}
+  \newcommand{\zrodla}[1]{}
+  \newcommand{\objetosc}[2]{}
+  \newcommand{\strony}[1]{}
+  \newcommand{\notarys}[1]{}
+\fi
+
+% Miejsce na rysunek, którego jeszcze nie ma: {co narysować}{podpis}{etykieta}.
+\newcommand{\rysunekdozrobienia}[3]{%
+  \begin{figure}[htbp]\centering
+    \fcolorbox{szary}{black!3}{\parbox[c][4.2cm][c]{.82\linewidth}{\centering\small
+      \textbf{Rysunek do przygotowania}\\[3pt]#1}}
+    \caption{#2}\label{#3}
+  \end{figure}}

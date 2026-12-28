@@ -166,6 +166,33 @@ Nie potwierdzono połączenia ani pomiaru na fizycznym stanowisku. Weryfikacja
 autora, ustalenia dotyczące kalibracji oraz wyniki laboratoryjne: **do uzupełnienia
 przez autora po rzeczywistym wykonaniu**. Szczegółowy raport testów:
 `WYNIKI_TESTOW_2026-11-16.md`.
+### Sterowniki QCoDeS — 2026-12-26 (Claude Code)
+
+- Narzędzie: Claude Code (model Claude Opus 5.5), na prośbę autora: „dopisz sterowniki
+  QCoDeS dla oscyloskopu, HMP4040 i Pulse Streamera”. To kod wygenerowany przez AI.
+- Nowe pliki: pakiet `src/nv_lab/hardware/qcodes_drivers/` (`KeysightInfiniiVision`,
+  `RohdeSchwarzHMP4040`, `SwabianPulseStreamer`, opakowanie łącza `_transport.py`),
+  `src/nv_lab/hardware/infiniivision_format.py` (przeniesione dekodowanie preambuły),
+  `tests/test_qcodes_drivers.py`, `scripts/Compare-DriverTranscripts.py`.
+- Zmienione: procedury `dsox2014a.py`, `hmp4040.py`, `station.py`, `coil_guard.py`,
+  `diagnostics.py`, `ui/live_scope.py`, `scripts/Read-StationSnapshot.py` korzystają
+  teraz ze sterowników; `hameg_usb.py` dostał atrybuty `timeout` i `resource_name`;
+  atrapa w `tests/test_magnetics.py` dostała `close()`. Usunięto plany
+  `qcodes_adapter_TODO.py` i `swabian_adapter_TODO.py`. Sterownik SG386 nie był zmieniany.
+- Źródła poleceń: instrukcje Keysight InfiniiVision 3000 X i R&S HMP z `literatura/`
+  (strony w nagłówkach modułów), API zainstalowanego klienta `pulsestreamer` 2.1.2.
+- Weryfikacja agenta: te same procedury puszczone przez adaptery z rewizji `f8dd1df`
+  i przez nowy kod dały identyczne ciągi poleceń (185 wywołań oscyloskopu, 83 HMP4040,
+  strumienie Rabi, Pulsed ODMR, T1 i T2), w Pythonie 3.14 z QCoDeS 0.62.0 i w 3.12
+  z QCoDeS 0.63.0. Kontrola negatywna (zmiana formatu jednej liczby) została wykryta.
+  Komplet 166 testów przechodzi w `.venv`. Podczas testów znaleziono i poprawiono błąd:
+  parametr kanału HMP4040 użyty poza blokiem `selected(n)` nie wybierał wyjścia.
+- Nie testowano na stanowisku (niepodłączone). Nie wykonano żadnego pomiaru.
+- Przegląd kodu przez autora, test na stanowisku i decyzja o przyjęciu: [do uzupełnienia przez autora].
+
+Wcześniejsze sesje Claude Code (model dubletów linii ODMR i styl wykresów raportów,
+szkielet pracy w LaTeX-u z 25.12.2026) nie mają jeszcze wpisu: [do uzupełnienia przez autora].
+
 „W trakcie przygotowania projektu korzystano z ChatGPT i OpenAI Codex do porządkowania wymagań, przeglądu dokumentacji technicznej, analizy przekazanego kodu oraz generowania fragmentów interfejsu, sterowników, symulatorów, silnika CW ODMR i testów. Zakres oraz pochodzenie poszczególnych elementów opisano w rejestrze wykorzystania AI. Weryfikacja wykonana samodzielnie przez autora obejmowała [wpisać wyłącznie wykonane działania i dowody]. Samodzielny wkład autora obejmuje [wypisać wyłącznie rzeczywiście wykonane działania].”
 
 Nie ujawniaj danych poufnych laboratorium i nie przedstawiaj wyników syntetycznych jako eksperymentalnych. Pamiętaj o prawach do udostępnionego kodu historycznego.

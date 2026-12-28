@@ -11,10 +11,29 @@ from nv_lab.core.pulsed import PulsedConfig
 from nv_lab.experiments.cw_odmr import run_cw
 from nv_lab.experiments.pulsed import run_pulsed
 from nv_lab.hardware.simulators import SimStation
-from nv_lab.field_campaign import FieldAtPoints, point_budget
+from nv_lab.field_campaign import FieldAtPoints, doublet_model, point_budget
 
 
 class FieldPointTests(unittest.TestCase):
+    def test_calibration_records_strain_doublet(self):
+        import math
+        import numpy as np
+        from nv_lab.core.fitting import MeasurementSeries
+        from nv_lab.core.magnetics import GAMMA_MHZ_PER_MT
+        x = np.linspace(2840, 2900, 401)
+        def spectrum(axial):
+            y = .4 + sum(4/3*sum(1/(1+4*((x-f)/7.)**2) for f in (2870-h, 2870+h))
+                         for h in (math.hypot(1.6, axial-2.16*state) for state in (-1, 0, 1)))
+            return MeasurementSeries("CW_ODMR", x*1e6, y+np.random.default_rng(4).normal(0, .03, len(x)), "%")
+        zero = doublet_model(spectrum(0.))
+        self.assertTrue(zero["strain_fitted"])
+        self.assertAlmostEqual(zero["strain_mhz"], 1.6, delta=.2)
+        field = doublet_model(spectrum(GAMMA_MHZ_PER_MT*.1), .2, zero["strain_mhz"])
+        self.assertAlmostEqual(field["doublets"][-1]["projection_mt"], .1, delta=.015)
+        self.assertIsNone(doublet_model(spectrum(0.), .2))
+        flat = MeasurementSeries("CW_ODMR", x*1e6, np.random.default_rng(1).normal(0, .03, len(x)), "%")
+        self.assertIn("error", doublet_model(flat))
+
     def test_field_cooling_increases_before_warm_limit(self):
         guard=SimpleNamespace(simulated=False,resistance_ohm=.81)
         field=FieldAtPoints(guard,2.98,Event(),CWConfig(averages=1,scope_average_count=256),StationConfig())
