@@ -1,13 +1,13 @@
 {
-  "updated": "2026-12-29T18:49:19+01:00",
-  "status_0050A": "QUEUED",
-  "detail": "0.050 A po szesciu polach i weryfikacji OFF",
+  "updated": "2026-12-29T19:55:20+01:00",
+  "status_0050A": "HALTED",
+  "detail": "primary state ERROR",
   "planned_points": 16722,
   "planned_scans": 36,
   "additional_current_a": 0.05,
   "additional_field_mt": 0.02763643107969767,
-  "accepted_previous_scan_count": 0,
-  "last_scan": "I_0.000A/cw/attempt-1",
-  "last_log": "2026-12-29 18:49:07,716 | INFO | HW | 163/487 2866.012612 MHz: ON=0.0262565 V OFF=0.0275109 V",
-  "completed_scan_points": 0
+  "accepted_previous_scan_count": 1,
+  "last_scan": "I_0.100A/cw/attempt-1",
+  "last_log": "RuntimeError: RuntimeError: Rezystancja obwodu cewki 2.2959 Ω osiągnęła próg 0.900 Ω. Wyłączam cewkę.",
+  "completed_scan_points": 487
 }

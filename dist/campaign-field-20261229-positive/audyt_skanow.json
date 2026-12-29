@@ -1,0 +1,22 @@
+{
+  "I_0.000A/cw/attempt-1": {
+    "points": 487,
+    "requested_averages": 256,
+    "traces": 974,
+    "clipped": 0,
+    "insufficient_averages": 0,
+    "unverified_trigger": 0,
+    "invalid_trace": 0,
+    "wrong_channel": 0,
+    "unmatched_pairs": 0,
+    "min_samples": 1000,
+    "max_signal_error": 0.0,
+    "cleanup_errors": [],
+    "valid": true,
+    "coil_ok": true,
+    "max_r_ohm": null,
+    "max_i_a": 0.0,
+    "field_mt": 0.0,
+    "mode": "CW"
+  }
+}
