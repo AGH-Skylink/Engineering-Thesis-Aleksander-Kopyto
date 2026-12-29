@@ -19,7 +19,7 @@ from nv_lab.ui.pulse_settings import PulseSettingsDialog
 from nv_lab.ui.fit_dialog import FitDialog
 from nv_lab.experiments.cw_odmr import run_cw
 from nv_lab.experiments.storage import RunJournal, save_csv, save_run
-from nv_lab.hardware.hmp4040 import CoilSettings, MAX_COIL_CURRENT_A
+from nv_lab.hardware.hmp4040 import CoilSettings, MAX_COIL_CURRENT_A, resistance_limit_reached
 from nv_lab.hardware.simulators import SimStation
 from nv_lab.ui.live_scope import LiveScopeWorker
 from nv_lab.ui.interpretation import InterpretationPanel
@@ -82,10 +82,13 @@ class AcquisitionWorker(QThread):
                     identity, states = self._read_coils()
                     active_coils = [state.channel for state in states if state.enabled]
                     self.coil_snapshot = {"identity":identity,"settings":asdict(settings),"channels":[asdict(state) for state in states]}
-                    if any(state.enabled and (state.current_limit_a > settings.safe_current_limit_a or abs(state.current_a) >= MAX_COIL_CURRENT_A) for state in states):
+                    if any(state.enabled and (state.current_limit_a > settings.safe_current_limit_a
+                                               or abs(state.current_a) > MAX_COIL_CURRENT_A
+                                               or ((state.channel == 4 or settings.resistance_ohm is not None)
+                                                   and resistance_limit_reached(state))) for state in states):
                         self.coil_snapshot["final"] = self._off_coils(active_coils)
                         active_coils = []
-                        raise RuntimeError("Przekroczono dopuszczalny prąd lub nastawę cewki. Cewka wyłączona.")
+                        raise RuntimeError("Zadziałało zabezpieczenie prądu lub rezystancji. Cewka wyłączona.")
                     if len(active_coils) == 1 and settings.resistance_ohm is not None:
                         from nv_lab.hardware.coil_guard import CoilGuard
                         from nv_lab.field_campaign import FieldAtPoints

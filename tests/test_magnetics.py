@@ -300,6 +300,8 @@ class CoilControlTests(unittest.TestCase):
     def test_connected_channel_and_limit(self):
         settings=CoilSettings(channels=(4,1,2),connected_channels=(4,),max_current_a=3.,resistance_ohm=.84)
         self.assertEqual(settings.active_channels,(4,))
+        self.assertEqual(settings.safe_current_limit_a,.300)
+        self.assertEqual(settings.max_current_a,.300)
         with self.assertRaises(ValueError):
             CoilSettings(channels=(4,1,2),connected_channels=(3,))
 
@@ -308,8 +310,8 @@ class CoilControlTests(unittest.TestCase):
         supply.set_output(2,True)
         window=_CurrentWindow(supply,4,.84,3.)
         with self.assertRaises(ValueError): window.enable(4.,10.)
-        state=window.enable(.5,10.)
-        self.assertAlmostEqual(state["current_a"],.5)
+        state=window.enable(.25,10.)
+        self.assertAlmostEqual(state["current_a"],.25)
         window.expires=time.monotonic()-1
         with self.assertRaisesRegex(RuntimeError,"czas okna"):
             window.status()
@@ -319,22 +321,50 @@ class CoilControlTests(unittest.TestCase):
     def test_coil_window_stops_on_resistance_rise(self):
         supply=SimHMP4040(.84)
         window=_CurrentWindow(supply,4,.84,3.)
-        window.enable(1.,10.)
-        supply.resistance_ohm=.92
+        window.enable(.25,10.)
+        supply.resistance_ohm=.9
         with self.assertRaisesRegex(RuntimeError,"Rezystancja"):
             window.status()
         self.assertFalse(supply.read_state(4).enabled)
+        self.assertTrue(window.limit_fault)
+
+    def test_resistance_limit_on_first_readback_is_absolute_and_latched(self):
+        supply = SimHMP4040(.8709)
+        window = _CurrentWindow(supply,4,.808838,.3)
+        self.assertFalse(window.enable(.3,3.)["warm"])
+        supply.resistance_ohm = .8999
+        self.assertTrue(window.status()["enabled"])
+        window.disable()
+        supply.resistance_ohm = .9000
+        with self.assertRaisesRegex(RuntimeError, "Rezystancja"):
+            window.enable(.2,3.)
+        self.assertFalse(supply.read_state(4).enabled)
+        supply.resistance_ohm = .84
+        with self.assertRaisesRegex(RuntimeError, "Rezystancja"):
+            window.enable(.2,3.)
+
+    def test_ch4_rejects_high_setpoint_before_applying_or_enabling(self):
+        resource = SupplyFixture()
+        resource.enabled[4] = False
+        resource.settings[4] = (5.,2.98)
+        supply = HMP4040Controller(resource)
+        with self.assertRaises(ValueError):
+            supply.apply(4,.3001,5.)
+        with self.assertRaisesRegex(RuntimeError, "0,300"):
+            supply.set_output(4,True)
+        self.assertNotIn("OUTP 1",resource.writes)
+        self.assertFalse(resource.enabled[4])
 
     def test_coil_window_latches_absolute_current_limit_fault(self):
         supply=SimHMP4040(.84)
         window=_CurrentWindow(supply,4,.84,3.)
         with self.assertRaises(ValueError):
-            window.enable(3.,10.)
-        window.enable(2.98,10.)
+            window.enable(.3001,10.)
+        window.enable(.300,10.)
         original_read=supply.read_state
         def excessive_read(channel):
             state=original_read(channel)
-            return replace(state,current_a=3.001) if state.enabled else state
+            return replace(state,current_a=.3001) if state.enabled else state
         supply.read_state=excessive_read
         with self.assertRaisesRegex(RuntimeError,"przekroczony"):
             window.status()

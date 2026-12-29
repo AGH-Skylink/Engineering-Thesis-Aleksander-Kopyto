@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QFileDialog, QGridLayo
 
 from nv_lab.campaign_analysis import analyze_series
 from nv_lab.core.fitting import measurement_series
-from nv_lab.core.magnetics import GAMMA_MHZ_PER_MT
+from nv_lab.core.magnetics import GAMMA_MHZ_PER_MT, fit_zero_field_doublet
 from nv_lab.core.measurement_file import MeasurementRecord, load_measurement
 
 
@@ -116,13 +116,24 @@ class InterpretationWorker(QThread):
     fitted = Signal(object)
     failed = Signal(str)
 
-    def __init__(self, series, parent=None):
+    def __init__(self, series, parent=None, reference=None, field_mt=None):
         super().__init__(parent)
         self.series = series
+        self.reference, self.field_mt = reference, field_mt
 
     def run(self):
         try:
-            self.fitted.emit(analyze_series(self.series, detailed_rabi=True))
+            options = {}
+            if self.reference and self.series.mode in SPECTRAL_MODES:
+                try:
+                    ref = fit_zero_field_doublet(load_measurement(self.reference).series)
+                except (OSError, KeyError, ValueError, RuntimeError):
+                    ref = None
+                if ref is not None and ref.r_squared >= .5:
+                    options["strain_mhz"] = ref.strain_mhz
+                    if self.field_mt is not None:
+                        options["max_axial_mhz"] = GAMMA_MHZ_PER_MT*(1.3*abs(self.field_mt)+.06)
+            self.fitted.emit(analyze_series(self.series, detailed_rabi=True, spectrum_options=options))
         except Exception as exc:
             self.failed.emit(str(exc))
 
@@ -277,6 +288,7 @@ class InterpretationPanel(QWidget):
         self.record = None
         self.fit = None
         self.worker = None
+        self.campaign_context = {}
         self.follow_latest = True
         self.closing = False
         layout = QVBoxLayout(self)
@@ -384,14 +396,20 @@ class InterpretationPanel(QWidget):
                 if not entries:
                     raise ValueError("Kampania nie zawiera ukończonych skanów.")
                 profile=manifest.get("coil_profile") or {}
-                factor=(profile.get("calibration") or {}).get("joint_spin1",{}).get("magnitude_mt_per_a")
+                factor=manifest.get("field_factor_mt_per_a") or ((profile.get("calibration") or {}).get("joint_spin1") or {}).get("magnitude_mt_per_a")
+                reference = next((path.parent / row["data"] for row in reversed(entries)
+                                  if row.get("mode") == "CW" and row.get("current_a") == 0
+                                  and (path.parent / row["data"]).is_file()), None)
+                self.campaign_context.clear()
                 with QSignalBlocker(self.campaign):
                     self.campaign.clear()
                     for entry in entries:
                         label=entry["name"]
+                        field = None
                         if factor is not None and "current_a" in entry:
-                            field=entry.get("measured_current_a",entry["current_a"])*factor
-                            label=f"{field:.3f} mT · {entry['mode']} · {Path(entry['name']).name}"
+                            field=entry.get("measured_current_a",entry["current_a"])*factor*manifest.get("coil_polarity",1)
+                            label=f"B cewki {field:.3f} mT · {entry.get('mode', label)} · {Path(entry['name']).name}"
+                        self.campaign_context[str(path.parent / entry["data"])] = (reference if entry.get("current_a") else None, field)
                         self.campaign.addItem(label, str(path.parent / entry["data"]))
                 self.campaign.show()
                 self._campaign_selected(0)
@@ -405,11 +423,12 @@ class InterpretationPanel(QWidget):
         if self.worker is not None or index < 0:
             return
         try:
-            self.set_record(load_measurement(self.campaign.itemData(index)))
+            source = self.campaign.itemData(index)
+            self.set_record(load_measurement(source), *self.campaign_context.get(source, (None, None)))
         except (OSError, KeyError, ValueError) as exc:
             self.metrics.setText(str(exc))
 
-    def set_record(self, record):
+    def set_record(self, record, reference=None, field_mt=None):
         if self.worker is not None:
             return
         self.record, self.fit = record, None
@@ -436,7 +455,9 @@ class InterpretationPanel(QWidget):
         self.residual_curve.setData([], [])
         self.plot.enableAutoRange()
         self.residual.enableAutoRange(axis="y")
-        self.worker = InterpretationWorker(series, self)
+        self.coil_field_mt = field_mt
+        self.reference_path = reference
+        self.worker = InterpretationWorker(series, self, reference, field_mt)
         self.worker.fitted.connect(self._fitted)
         self.worker.failed.connect(self._failed)
         self.worker.finished.connect(self._finished)
@@ -459,6 +480,9 @@ class InterpretationPanel(QWidget):
             self.plot.enableAutoRange()
             return
         metrics, meaning, references = _interpret(series.mode, fit, series.y_unit)
+        if self.coil_field_mt is not None and series.mode in SPECTRAL_MODES:
+            meaning += ("\n\nZnak przyrostu pola cewki wynika z podłączenia CH4. Rozszczepienie daje moduł projekcji. "
+                        "Przy 0 A pole otoczenia może być niezerowe.")
         if self.record.control:
             metrics = "Kontrola — parametry opisowe\n" + metrics
             meaning = ("Pomiar kontrolny służy do sprawdzenia odpowiedzi zależnej od sekwencji przy odstrojonym "
@@ -490,9 +514,11 @@ class InterpretationPanel(QWidget):
                                      label="1/e + tło", labelOpts={"position": .85, "color": "#218367"})
             self.markers.append(marker)
             self.plot.addItem(marker)
-        for position, title, color in positions:
+        for i, (position, title, color) in enumerate(positions):
+            height = .94 - .067*i if series.mode in SPECTRAL_MODES else .82
             marker = pg.InfiniteLine(pos=position, angle=90, pen=pg.mkPen(color, width=1, style=Qt.PenStyle.DashLine),
-                                     label=title, labelOpts={"position": .82, "color": color})
+                                     label=title, labelOpts={"position": height, "color": color,
+                                                             "fill": (255, 255, 255, 215)})
             self.markers.append(marker)
             self.plot.addItem(marker)
         self.plot.enableAutoRange()
@@ -523,6 +549,8 @@ class InterpretationPanel(QWidget):
                 document = {"source": self.record.source, "simulated": self.record.simulated,
                             "config": self.record.config, "mode": self.record.series.mode,
                             "control": self.record.control, "fit": self.fit.summary(),
+                            "coil_field_mt": self.coil_field_mt,
+                            "reference_zero_current": str(self.reference_path) if self.reference_path else None,
                             "interpretation": self.meaning.text()}
                 Path(path).write_text(json.dumps(document, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
                 self.source.setText(f"Zapisano {Path(path).name}")

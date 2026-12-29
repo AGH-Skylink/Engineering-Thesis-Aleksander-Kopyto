@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QF
 
 from nv_lab.core.odmr import SCOPE_AVERAGES
 from nv_lab.core.coil import logarithmic_field_currents
+from nv_lab.hardware.hmp4040 import MAX_COIL_RESISTANCE_OHM
 
 
 class FieldScanDialog(QDialog):
@@ -37,20 +38,27 @@ class FieldScanDialog(QDialog):
         self.field_factor=calibrated or self.profile["field_factor_geometry_mt_per_a"]
         resistance=self.profile.get("guard_resistance_ohm",self.profile["resistance_ohm"])
         header = QLabel(f"{'SYMULACJA' if simulated else 'SPRZĘT'} · CH{self.profile['channel']} · "
-                        f"R ≈ {resistance:.3f} Ω · {'ODMR' if calibrated else 'geometria'} {self.field_factor:.4f} mT/A")
+                        f"R odn. {resistance:.3f} Ω · odcięcie {MAX_COIL_RESISTANCE_OHM:.3f} Ω · "
+                        f"{'ODMR' if calibrated else 'geometria'} {self.field_factor:.4f} mT/A")
         header.setStyleSheet("font-weight:600; color:#24395b; padding:6px;")
         layout.addWidget(header)
         form = self.form = QFormLayout()
+        self.polarity = QComboBox()
+        self.polarity.addItem("Zgodnie z kalibracją (+B)", 1)
+        self.polarity.addItem("Potwierdzam fizyczne odwrócenie przewodów (−B)", -1)
+        self.polarity.setToolTip("Opis podłączenia. HMP4040 nie przełącza biegunowości.")
+        form.addRow("Podłączenie cewki CH4", self.polarity)
         self.field_spacing=QComboBox()
         self.field_spacing.addItem("Logarytmicznie w polu magnetycznym","log")
         self.field_spacing.addItem("Liniowo w prądzie zasilacza","linear")
+        self.field_spacing.addItem("6 pól · 0,100–0,300 A", "paired")
         form.addRow("Rozmieszczenie pól",self.field_spacing)
         self.field_start=self._field(min(.1,limit/2)*self.field_factor,limit*self.field_factor)
         self.field_stop=self._field(limit*self.field_factor,limit*self.field_factor)
         self.field_count=QSpinBox();self.field_count.setRange(2,32);self.field_count.setValue(8)
-        form.addRow("Pierwsze dodatnie pole",self.field_start)
-        form.addRow("Pole końcowe",self.field_stop)
-        form.addRow("Liczba dodatnich pól",self.field_count)
+        form.addRow("Początkowe |B|",self.field_start)
+        form.addRow("Końcowe |B|",self.field_stop)
+        form.addRow("Liczba pól poza zerem",self.field_count)
         self.field_preview=QLabel();self.field_preview.setWordWrap(True)
         form.addRow(self.field_preview)
         self.start_a, self.stop_a, self.step_a = self._current(0.,limit), self._current(limit,limit), self._current(.5,limit,.01)
@@ -83,6 +91,9 @@ class FieldScanDialog(QDialog):
         self.frequency_step.setSuffix(" MHz")
         self.frequency_step.setValue(.15)
         form.addRow("Krok częstotliwości CW",self.frequency_step)
+        self.focus = QCheckBox("4× gęściej wokół przejść NV · CW i Pulsed ODMR")
+        self.focus.setEnabled(bool(calibrated))
+        form.addRow("Siatka częstotliwości", self.focus)
         self.point_fields={}
         row=QHBoxLayout()
         for mode,label,value in (("RABI","Rabi",561),("PULSED_ODMR","Pulsed",709),("T1","T1",241),("T2","T2",401)):
@@ -127,6 +138,9 @@ class FieldScanDialog(QDialog):
         self.stop_button.clicked.connect(self.stop)
         self.close_button.clicked.connect(self.close)
         self.field_spacing.currentIndexChanged.connect(self._spacing_changed)
+        self.polarity.currentIndexChanged.connect(self._preview_fields)
+        self.focus.toggled.connect(self._focus_changed)
+        self.frequency_step.valueChanged.connect(self._focus_changed)
         for control in (self.field_start,self.field_stop,self.field_count):
             control.valueChanged.connect(self._preview_fields)
         self._spacing_changed()
@@ -143,20 +157,32 @@ class FieldScanDialog(QDialog):
 
     def _spacing_changed(self):
         logarithmic=self.field_spacing.currentData()=="log"
-        for control in (self.field_start,self.field_stop,self.field_count,self.field_preview):
+        paired = self.field_spacing.currentData() == "paired"
+        for control in (self.field_start,self.field_stop,self.field_count):
             self.form.setRowVisible(control,logarithmic)
+        self.form.setRowVisible(self.field_preview, logarithmic or paired)
         for control in (self.start_a,self.stop_a,self.step_a,self.pulse_step):
-            self.form.setRowVisible(control,not logarithmic)
+            self.form.setRowVisible(control,not logarithmic and not paired)
+        if paired:
+            self.frequency_step.setValue(.2)
+            self.focus.setChecked(self.focus.isEnabled())
         self._preview_fields()
 
     def _preview_fields(self):
-        if self.field_spacing.currentData()!="log":
+        if self.field_spacing.currentData()=="linear":
             return
         try:
             _,values=self._currents()
-            self.field_preview.setText("CW przy 0 A jako odniesienie · "+" · ".join(f"{value*self.field_factor:.3f} mT" for value in values))
+            self.field_preview.setText("CW przy 0 A jako odniesienie · "+" · ".join(f"{self.polarity.currentData()*value*self.field_factor:.3f} mT" for value in values))
         except ValueError as exc:
             self.field_preview.setText(str(exc))
+
+    def _focus_changed(self):
+        focused = self.focus.isChecked()
+        self.point_fields["PULSED_ODMR"].setEnabled(not focused)
+        self.form.labelForField(self.frequency_step).setText("Krok tła" if focused else "Krok częstotliwości CW")
+        self.focus.setText(f"CW i Pulsed · krok przy rezonansach {self.frequency_step.value()/4:g} MHz (4×)"
+                           if focused else "4× gęściej wokół przejść NV · CW i Pulsed ODMR")
 
     @staticmethod
     def _current(value, maximum, minimum=0.):
@@ -177,6 +203,11 @@ class FieldScanDialog(QDialog):
         return box
 
     def _currents(self):
+        if self.field_spacing.currentData() == "paired":
+            currents = [.100, .127, .162, .207, .264, .300]
+            if max(currents) > self.current_limit:
+                raise ValueError("Sześć pól przekracza limit profilu cewki.")
+            return [0., *currents], currents
         if self.field_spacing.currentData()=="log":
             currents=logarithmic_field_currents(self.field_start.value(),self.field_stop.value(),
                                                 self.field_count.value(),self.field_factor,self.current_limit)
@@ -197,6 +228,13 @@ class FieldScanDialog(QDialog):
     def start(self):
         try:
             currents, pulse = self._currents()
+            if self.focus.isChecked():
+                from nv_lab.core.resonance_grid import resonance_grid
+                for value in currents:
+                    grid = resonance_grid(self.profile, value, self.frequency_step.value())
+                    cap = 1001 if value in pulse and self.modes["PULSED_ODMR"].isChecked() else 5000
+                    if len(grid) > cap:
+                        raise ValueError(f"Siatka ma {len(grid)} punktów (limit {cap}). Zwiększ krok tła.")
             if not self.simulated and (self.profile["channel"] not in self.coils.active_channels
                     or self.profile["address"] != self.coils.address):
                 raise ValueError("Profil cewki różni się od ustawień podłączonego HMP4040.")
@@ -220,6 +258,10 @@ class FieldScanDialog(QDialog):
                     "--relaxation-spacing",self.relaxation_spacing.currentData(),
                     "--minutes",str(60*self.duration_hours.value()),
                     "--stop-file",str(self.stop_file)]
+            if self.focus.isChecked():
+                args.append("--focus-resonances")
+            if self.polarity.currentData() == -1:
+                args.append("--reversed-coil")
             if not self.simulated:
                 args.append("--hardware")
             if getattr(sys,"frozen",False):

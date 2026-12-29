@@ -1,0 +1,100 @@
+{
+  "model": "Dublety spinu 1 × 1 (E = 1.60 MHz, ¹⁴N)",
+  "parameters": {
+    "line_model": "doublet",
+    "center_mhz": 2870.542426905396,
+    "center_std_mhz": 0.02370063503258468,
+    "fwhm_mhz": 5.516384328238983,
+    "fwhm_std_mhz": 0.12135245791823412,
+    "height": 4.931213801831885,
+    "height_std": 0.07709692528074122,
+    "measured_max": 5.12128095332791,
+    "measured_min": -0.40383623926037043,
+    "lines": 2,
+    "doublets": 1,
+    "strain_mhz": 1.604093023194616,
+    "strain_std_mhz": null,
+    "strain_fitted": false,
+    "projections_mt": [
+      0.03847031514165613
+    ],
+    "lorentz_fwhm_mhz": 9.91205483435115,
+    "lorentz_lines": 1,
+    "bic_gain_doublet": 596.5871851962265
+  },
+  "r_squared": 0.9852952845663968,
+  "delta_bic": 2958.867947084551,
+  "field": {
+    "model": "spin1_doublets",
+    "lines": [
+      {
+        "frequency_mhz": 2868.609688994821,
+        "fwhm_mhz": 5.516384328238983,
+        "amplitude": 4.1030104711687,
+        "center_std_mhz": 0.055897618453274435,
+        "fwhm_std_mhz": 0.12135245791823412,
+        "amplitude_std": 0.06414840330068017
+      },
+      {
+        "frequency_mhz": 2872.475164815971,
+        "fwhm_mhz": 5.516384328238983,
+        "amplitude": 4.1030104711687,
+        "center_std_mhz": 0.055897618453274435,
+        "fwhm_std_mhz": 0.12135245791823412,
+        "amplitude_std": 0.06414840330068017
+      }
+    ],
+    "pairs": [
+      {
+        "low_mhz": 2868.609688994821,
+        "high_mhz": 2872.475164815971,
+        "low_std_mhz": 0.07159362608221582,
+        "high_std_mhz": 0.07159362608221582,
+        "axis": null,
+        "sign": null
+      }
+    ],
+    "strain_mhz": 1.604093023194616,
+    "strain_std_mhz": null,
+    "strain_fitted": false,
+    "hyperfine_14n": true,
+    "D_mhz": 2870.542426905396,
+    "D_std_mhz": 0.02370063503258468,
+    "doublets": [
+      {
+        "axial_mhz": 1.078128658329156,
+        "axial_std_mhz": 0.0907531558930916,
+        "projection_mt": 0.03847031514165613,
+        "projection_std_mt": 0.003238298583693873,
+        "amplitude": 4.1030104711687,
+        "amplitude_std": 0.06414840330068017,
+        "low_mhz": 2868.609688994821,
+        "high_mhz": 2872.475164815971
+      }
+    ],
+    "estimate": {
+      "projections_mt": [
+        0.03847031514166991
+      ],
+      "projection_std_mt": [
+        0.003238298583693074
+      ],
+      "magnitude_mt": null,
+      "magnitude_std_mt": null,
+      "vector_mt": null,
+      "vector_residual_mt": null
+    },
+    "resolution_scale_mt": 0.09841916449875884,
+    "comparison": {
+      "lorentz_bic": -4132.814088530446,
+      "doublet_bic": -4729.401273726672,
+      "lorentz_r_squared": 0.9655718375047135,
+      "doublet_r_squared": 0.9852952845663968,
+      "bic_gain_doublet": 596.5871851962265,
+      "doublet_error": null,
+      "requested": "auto",
+      "margin": 6.0
+    }
+  },
+  "identifiable": true
+}

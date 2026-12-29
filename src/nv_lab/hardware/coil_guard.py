@@ -8,7 +8,8 @@ import multiprocessing
 import signal
 import time
 
-from nv_lab.hardware.hmp4040 import MAX_COIL_CURRENT_A, MAX_COIL_SETPOINT_A, open_hmp
+from nv_lab.hardware.hmp4040 import (MAX_COIL_CURRENT_A, MAX_COIL_SETPOINT_A,
+                                     MAX_COIL_RESISTANCE_OHM, open_hmp, resistance_limit_reached)
 
 
 def _off(supply, channel):
@@ -72,10 +73,17 @@ class _CurrentWindow:
 
     def _check_current_limit(self, state):
         self._observe(state)
-        if abs(state.current_a) >= MAX_COIL_CURRENT_A or state.current_limit_a > min(self.limit, MAX_COIL_SETPOINT_A):
+        if abs(state.current_a) > MAX_COIL_CURRENT_A or state.current_limit_a > min(self.limit, MAX_COIL_SETPOINT_A):
             self.limit_fault = True
             self.fault = (f"HMP4040: przekroczony dopuszczalny prąd lub nastawa cewki "
                           f"(odczyt {state.current_a:.4f} A, nastawa {state.current_limit_a:.4f} A).")
+            raise RuntimeError(self.fault)
+
+    def _check_resistance(self, state):
+        if resistance_limit_reached(state):
+            self.limit_fault = True
+            self.fault = (f"Rezystancja obwodu cewki {abs(state.voltage_v/state.current_a):.4f} Ω "
+                          f"osiągnęła próg {MAX_COIL_RESISTANCE_OHM:.3f} Ω. Wyłączam cewkę.")
             raise RuntimeError(self.fault)
 
     def enable(self, current, seconds):
@@ -100,13 +108,11 @@ class _CurrentWindow:
                 time.sleep(.25)
                 state = self.supply.read_state(self.channel)
                 self._check_current_limit(state)
+                self._check_resistance(state)
                 consecutive = consecutive+1 if _within_current(state, current) else 0
                 if consecutive >= 2:
                     self.last = state
                     result = self._result(state)
-                    if result["resistance_ohm"] is not None and result["resistance_ohm"] > self.resistance*1.05:
-                        self.disable()
-                        return {**result, "warm": True}
                     return {**result, "warm": False}
             raise RuntimeError(f"HMP4040: nie ustalił się prąd {current:g} A.")
         except Exception:
@@ -122,13 +128,12 @@ class _CurrentWindow:
             self.last = self.supply.read_state(self.channel)
             try:
                 self._check_current_limit(self.last)
+                self._check_resistance(self.last)
             except RuntimeError:
                 pass
             else:
                 if not _within_current(self.last, self.target):
                     self.fault = "Prąd cewki zmienił się w czasie pomiaru."
-                elif self.last.current_a > .01 and self.last.voltage_v/self.last.current_a > self.resistance*1.08:
-                    self.fault = "Rezystancja cewki wzrosła o ponad 8%."
         if self.fault:
             self.disable()
 
@@ -232,8 +237,8 @@ class CoilGuard:
         if channel not in range(1, 5) or not math.isfinite(resistance_ohm) or resistance_ohm <= 0:
             raise ValueError("Niepoprawny kanał lub zmierzona rezystancja cewki.")
         if not math.isfinite(max_current_a) or not 0 < max_current_a <= MAX_COIL_CURRENT_A:
-            raise ValueError("Maksymalny prąd podłączonej cewki wynosi 3 A.")
-        max_current_a = min(max_current_a, MAX_COIL_SETPOINT_A)
+            raise ValueError("Maksymalny prąd podłączonej cewki wynosi 0,300 A.")
+        max_current_a = min(max_current_a, MAX_COIL_SETPOINT_A, settings.safe_current_limit_a)
         self.settings, self.backend, self.channel, self.simulated = settings, backend, channel, simulated
         self.resistance_ohm = resistance_ohm
         self.limit_fault = False

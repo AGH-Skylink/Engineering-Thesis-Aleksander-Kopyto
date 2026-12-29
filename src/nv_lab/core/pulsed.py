@@ -50,6 +50,7 @@ class PulsedConfig:
     scope_scale_v_div: float | None = None
     scope_offset_v: float = 0.0
     axis_spacing: str = "linear"
+    frequency_grid_hz: tuple[float, ...] | None = None
 
     def __post_init__(self):
         fixed_dark = self.mode in FIXED_DARK_MODES
@@ -104,6 +105,11 @@ class PulsedConfig:
             raise ValueError("Pozycja pionowa oscyloskopu musi być skończona.")
         if not self.start < self.stop or self.points < 2 or self.points > 1001:
             raise ValueError("Start musi być mniejszy od Stop; wymagane 2…1001 punktów.")
+        if self.frequency_grid_hz is not None:
+            from nv_lab.core.resonance_grid import validate_grid
+            if self.mode != "PULSED_ODMR":
+                raise ValueError("Siatka częstotliwości dotyczy tylko Pulsed ODMR.")
+            validate_grid(self.frequency_grid_hz, self.start, self.stop, self.points)
         if self.mode == "PULSED_ODMR" and not 2e9 <= self.start < self.stop <= 3e9:
             raise ValueError("Zakres Pulsed ODMR: 2000…3000 MHz.")
         if self.mode == "RABI" and not 3 <= self.start < self.stop <= 1_000_000:
@@ -165,6 +171,8 @@ class PulsedConfig:
                 raise ValueError("Za gęsta oś logarytmiczna dla rozdzielczości czasu.")
 
     def _axis_values(self):
+        if self.frequency_grid_hz is not None:
+            return list(self.frequency_grid_hz)
         if self.axis_spacing=="log":
             ratio=math.log(self.stop/self.start)
             values=[self.start*math.exp(ratio*i/(self.points-1)) for i in range(self.points)]

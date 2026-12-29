@@ -1,0 +1,28 @@
+{
+  "time": "2026-12-29T17:50:50.238333+01:00",
+  "identity": "HAMEG,HMP4040,015386823,HW50020001/SW2.21",
+  "before": {
+    "channel": 4,
+    "voltage_limit_v": 5.0,
+    "current_limit_a": 2.98,
+    "voltage_v": 0.0,
+    "current_a": 0.0,
+    "enabled": false
+  },
+  "set": {
+    "channel": 4,
+    "voltage_limit_v": 5.0,
+    "current_limit_a": 0.3,
+    "voltage_v": 0.0,
+    "current_a": 0.0,
+    "enabled": false
+  },
+  "verified": {
+    "channel": 4,
+    "voltage_limit_v": 5.0,
+    "current_limit_a": 0.3,
+    "voltage_v": 0.0,
+    "current_a": 0.0,
+    "enabled": false
+  }
+}

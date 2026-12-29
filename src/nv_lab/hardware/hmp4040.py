@@ -8,8 +8,15 @@ from dataclasses import dataclass
 import math
 
 
-MAX_COIL_CURRENT_A = 3.0
-MAX_COIL_SETPOINT_A = 2.98
+MAX_COIL_CURRENT_A = 0.300
+MAX_COIL_SETPOINT_A = MAX_COIL_CURRENT_A
+MAX_COIL_RESISTANCE_OHM = 0.900
+
+
+def resistance_limit_reached(state):
+    """Compare the live terminal voltage and current, including lead resistance."""
+    return (state.enabled and abs(state.current_a) > 0 and
+            abs(state.voltage_v) >= MAX_COIL_RESISTANCE_OHM * abs(state.current_a) - 1e-12)
 
 
 @dataclass(frozen=True)
@@ -35,6 +42,8 @@ class CoilSettings:
         if self.connected_channels is not None:
             object.__setattr__(self, "connected_channels", tuple(self.connected_channels))
         self.validate()
+        # Older station files allow up to 2.98 A. Never carry that into a new session.
+        object.__setattr__(self, "max_current_a", self.safe_current_limit_a)
 
     @property
     def active_channels(self):
@@ -155,6 +164,8 @@ class HMP4040Controller(HMP4040Monitor):
             return self.instrument.channel(channel).output_selected()
 
     def apply(self, channel, current_a, voltage_v):
+        if channel == 4 and current_a > MAX_COIL_SETPOINT_A:
+            raise ValueError("CH4: maksymalna nastawa cewki to 0,300 A.")
         if not math.isfinite(current_a) or not math.isfinite(voltage_v) or not 0 <= current_a <= 10 or not 0 <= voltage_v <= 32:
             raise ValueError("HMP4040: prąd 0–10 A, napięcie 0–32 V.")
         with self.selected_channel(channel):
@@ -170,6 +181,10 @@ class HMP4040Controller(HMP4040Monitor):
         with self.selected_channel(channel):
             output = self.instrument.channel(channel).output
             try:
+                if enabled and channel == 4:
+                    _, limit = self.instrument.channel(channel).read_setpoints()
+                    if not 0 <= limit <= MAX_COIL_SETPOINT_A:
+                        raise RuntimeError("CH4: przed włączeniem ustaw limit do 0,300 A.")
                 self._checked(output, enabled)
                 state = self._read_selected(channel)
                 if state.enabled != enabled:

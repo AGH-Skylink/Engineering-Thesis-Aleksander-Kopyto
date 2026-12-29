@@ -140,9 +140,10 @@ def run_cw(station: CWStation, config: CWConfig, stop: Event | None = None,
                 on_point(point)
         checkpoint()
         result.state = "COMPLETED"
-    except Cancelled:
+    except Cancelled as exc:
         result.state = "STOPPED"
-        status("Przerwano na żądanie. Zachowano ukończone punkty.")
+        result.error = str(exc) or None
+        status(result.error or "Przerwano na żądanie. Zachowano ukończone punkty.")
     except Exception as exc:
         result.state, result.error = "ERROR", f"{type(exc).__name__}: {exc}"
         logger.exception("%s | Błąd CW ODMR", label)

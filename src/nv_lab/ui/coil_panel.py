@@ -10,7 +10,8 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QFrame, QGridLayout, Q
                                QLabel, QMessageBox, QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
 from nv_lab.core.magnetics import coil_field_mt
-from nv_lab.hardware.hmp4040 import MAX_COIL_CURRENT_A, discover_hmp, open_hmp
+from nv_lab.hardware.hmp4040 import (MAX_COIL_CURRENT_A, MAX_COIL_RESISTANCE_OHM,
+                                    discover_hmp, open_hmp, resistance_limit_reached)
 from nv_lab.hardware.simulators import SimHMP4040
 
 
@@ -39,7 +40,7 @@ class SupplyWorker(QThread):
                 if setting.current_limit_a > self.settings.safe_current_limit_a or setting.voltage_limit_v > self.settings.max_voltage_v:
                     raise RuntimeError("HMP4040: nastawa przekracza limit cewki.")
                 state = supply.set_output(channel, True)
-                if abs(state.current_a) >= MAX_COIL_CURRENT_A or state.current_limit_a > self.settings.safe_current_limit_a or state.voltage_limit_v > self.settings.max_voltage_v:
+                if abs(state.current_a) > MAX_COIL_CURRENT_A or state.current_limit_a > self.settings.safe_current_limit_a or state.voltage_limit_v > self.settings.max_voltage_v:
                     supply.set_output(channel, False)
                     raise RuntimeError("HMP4040: przekroczono limit prądu. Cewka wyłączona.")
             elif self.action == "disable":
@@ -51,8 +52,12 @@ class SupplyWorker(QThread):
         try:
             states = [supply.read_state(channel) for channel in self.settings.channels]
             for index, state in enumerate(states):
-                if state.channel in self.settings.active_channels and state.enabled and (
-                        abs(state.current_a) >= MAX_COIL_CURRENT_A or state.current_limit_a > self.settings.safe_current_limit_a or state.voltage_limit_v > self.settings.max_voltage_v):
+                if not state.enabled or state.channel not in self.settings.active_channels:
+                    continue
+                if (state.channel == 4 or self.settings.resistance_ohm is not None) and resistance_limit_reached(state):
+                    states[index] = supply.set_output(state.channel, False)
+                    error = f"CH{state.channel}: osiągnięto próg {MAX_COIL_RESISTANCE_OHM:.3f} Ω. Cewka wyłączona."
+                elif (abs(state.current_a) > MAX_COIL_CURRENT_A or state.current_limit_a > self.settings.safe_current_limit_a or state.voltage_limit_v > self.settings.max_voltage_v):
                     states[index] = supply.set_output(state.channel, False)
                     error = f"CH{state.channel}: przekroczono limit prądu. Cewka wyłączona."
         except Exception as exc:
@@ -96,7 +101,7 @@ class CoilsPanel(QWidget):
     def __init__(self, station, settings, simulated, parent=None):
         super().__init__(parent)
         self.station, self.settings, self.simulated = station, settings, simulated
-        self.simulator = SimHMP4040()
+        self.simulator = SimHMP4040(settings.resistance_ohm or (.81 if 4 in settings.active_channels else 100.))
         self.worker = None
         self.connected = False
         self.readings = []
@@ -252,7 +257,7 @@ class CoilsPanel(QWidget):
         self.measurement_running = running
         if running:
             self.poll.stop()
-        elif self.connected and self.isVisible():
+        elif self.connected and (self.isVisible() or self._active_output()):
             self.poll.start()
         self._refresh_controls()
 
@@ -339,7 +344,7 @@ class CoilsPanel(QWidget):
             if not message and all(not state.enabled for state in self.readings if state.channel in self.settings.active_channels):
                 self._reset_display()
                 return
-        if self.isVisible():
+        if self.isVisible() or self._active_output():
             self.poll.start()
 
     def _failed(self, message):
@@ -359,8 +364,11 @@ class CoilsPanel(QWidget):
         if self.closing:
             QTimer.singleShot(0, self.window().close)
 
+    def _active_output(self):
+        return any(s.enabled and s.channel in self.settings.active_channels for s in self.readings)
+
     def _poll(self):
-        if self.connected and self.isVisible() and not self.measurement_running:
+        if self.connected and (self.isVisible() or self._active_output()) and not self.measurement_running:
             self._start("read")
 
     def _show_field(self):
@@ -370,7 +378,7 @@ class CoilsPanel(QWidget):
             factor = self.settings.geometry_factor_mt_per_a
             text = f"Model cewki CH{channel} · {factor:.4f} mT/A"
             if self.settings.resistance_ohm is not None:
-                text += f" · R ≈ {self.settings.resistance_ohm:.3f} Ω"
+                text += f" · R odn. {self.settings.resistance_ohm:.3f} Ω · odcięcie {MAX_COIL_RESISTANCE_OHM:.3f} Ω"
             reading = next((state for state in self.readings if state.channel == channel), None)
             if reading is not None:
                 text += f"\nPole w środku cewki ≈ {reading.current_a*factor:.4f} mT"
@@ -403,7 +411,8 @@ class CoilsPanel(QWidget):
             self.poll.start()
 
     def hideEvent(self, event):
-        self.poll.stop()
+        if not self._active_output():
+            self.poll.stop()
         super().hideEvent(event)
 
     def request_close(self):

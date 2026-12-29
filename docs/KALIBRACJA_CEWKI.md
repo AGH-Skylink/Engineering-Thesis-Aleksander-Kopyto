@@ -1,5 +1,11 @@
 # Cewka kwadratowa i kalibracja pola
 
+## Obowiązujące limity od 29.12.2026
+
+Na wyłączonym kanale CH4 ustawiono i sprawdzono **0,300 A**. NVLab ogranicza nastawy do tej wartości. Przy odczycie powyżej 0,300 A lub rezystancji U/I co najmniej **0,900 Ω** program wyłącza cewkę. Kontrola rezystancji wymaga odczytów programu i przepływu prądu. Przy 0 A nie ma pomiaru oporu. Dane i limity z grudniowych kampanii poniżej opisują historyczne warunki pomiarów.
+
+[Odczyt CH4](../dist/CH4_limit_0300A_20261229.json) · [Plan po zmianie limitów](SKAN_ODWROCONEJ_CEWKI.md)
+
 ## Stanowisko 21.12.2026
 
 Podłączono cewkę do **CH4 HMP4040** (HAMEG, numer 015386823, firmware SW2.21). Interfejs HO720 o numerze USB `014862160` odpowiada przez zainstalowany sterownik FTDI D2XX pod adresem `FTDI::014862160::INSTR`. Komunikacja SCPI działa przy 115200 baud, 8N1. `INST?` zwraca `OUTP4`, dlatego sterownik rozpoznaje zarówno `OUT4`, jak i `OUTP4`.

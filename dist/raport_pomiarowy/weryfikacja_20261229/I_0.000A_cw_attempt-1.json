@@ -1,0 +1,78 @@
+{
+  "model": "Dublet symetryczny (Δ = 1.60 MHz, ¹⁴N)",
+  "parameters": {
+    "line_model": "doublet",
+    "center_mhz": 2869.967728229169,
+    "center_std_mhz": 0.03819257442512884,
+    "fwhm_mhz": 7.530449959028231,
+    "fwhm_std_mhz": 0.1808223256707815,
+    "height": 5.918773882548437,
+    "height_std": 0.08476535061969506,
+    "measured_max": 6.522559553310395,
+    "measured_min": -0.5030748732829725,
+    "lines": 2,
+    "doublets": 1,
+    "strain_mhz": 1.604093023194616,
+    "strain_std_mhz": 0.0669929376094354,
+    "strain_fitted": true,
+    "projections_mt": [],
+    "lorentz_fwhm_mhz": 11.076867954732785,
+    "lorentz_lines": 1,
+    "bic_gain_doublet": 144.63791663288885
+  },
+  "r_squared": 0.9835479253159106,
+  "delta_bic": 1617.0589721965594,
+  "field": {
+    "model": "spin1_doublets",
+    "lines": [
+      {
+        "frequency_mhz": 2868.3636352059743,
+        "fwhm_mhz": 7.530449959028231,
+        "amplitude": 4.090137582676789,
+        "center_std_mhz": 0.03819257442512884,
+        "fwhm_std_mhz": 0.1808223256707815,
+        "amplitude_std": 0.058576650022168296
+      },
+      {
+        "frequency_mhz": 2871.571821252364,
+        "fwhm_mhz": 7.530449959028231,
+        "amplitude": 4.090137582676789,
+        "center_std_mhz": 0.03819257442512884,
+        "fwhm_std_mhz": 0.1808223256707815,
+        "amplitude_std": 0.058576650022168296
+      }
+    ],
+    "pairs": [],
+    "strain_mhz": 1.604093023194616,
+    "strain_std_mhz": 0.0669929376094354,
+    "strain_fitted": true,
+    "hyperfine_14n": true,
+    "D_mhz": 2869.967728229169,
+    "D_std_mhz": 0.03819257442512884,
+    "doublets": [
+      {
+        "axial_mhz": 0.0,
+        "axial_std_mhz": null,
+        "projection_mt": null,
+        "projection_std_mt": null,
+        "amplitude": 4.090137582676789,
+        "amplitude_std": 0.058576650022168296,
+        "low_mhz": 2868.3636352059743,
+        "high_mhz": 2871.571821252364
+      }
+    ],
+    "estimate": null,
+    "resolution_scale_mt": 0.1343526029311066,
+    "comparison": {
+      "lorentz_bic": -2527.456026175303,
+      "doublet_bic": -2672.093942808192,
+      "lorentz_r_squared": 0.9760470333769076,
+      "doublet_r_squared": 0.9835479253159106,
+      "bic_gain_doublet": 144.63791663288885,
+      "doublet_error": null,
+      "requested": "auto",
+      "margin": 6.0
+    }
+  },
+  "identifiable": true
+}

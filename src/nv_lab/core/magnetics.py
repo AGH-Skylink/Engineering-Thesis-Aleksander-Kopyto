@@ -152,7 +152,9 @@ def fit_spectrum(series: MeasurementSeries, max_lines=8):
     # their original neighborhoods while the global fit accounts for overlap.
     for count in range(1, min(len(ranked), (len(x)-3)//3) + 1):
         indices = np.sort(ranked[:count])
-        widths = peak_widths(smooth, indices, rel_height=.5)[0] * step / span
+        _, _, left, right = peak_widths(smooth, indices, rel_height=.5)
+        sample = np.arange(len(x))
+        widths = (np.interp(right, sample, x) - np.interp(left, sample, x)) / span
         initial = [float(np.percentile(signal, 20)), float(slope)]
         lower, upper = [-5., -10.], [5., 10.]
         middle = (z[indices[:-1]] + z[indices[1:]]) / 2
@@ -233,7 +235,8 @@ def _fit_doublets(series, count, strain_mhz, *, fit_strain, free_axial, hyperfin
     if positive.sum() <= 0:
         raise ValueError("W przebiegu nie wykryto wyraźnego maksimum rezonansowego.")
     # Low-field spectra are symmetric about D, so the centroid seeds the centre.
-    center = float(np.sum(x*positive)/np.sum(positive))
+    weights = positive * np.gradient(x)
+    center = float(np.sum(x*weights)/np.sum(weights))
     half_span = min(x[-1]-center, center-x[0])
     if half_span <= 2*step:
         raise ValueError("Zakres widma nie obejmuje rezonansu zeropolowego.")

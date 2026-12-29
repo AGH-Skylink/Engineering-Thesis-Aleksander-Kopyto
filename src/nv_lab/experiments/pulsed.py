@@ -112,7 +112,11 @@ def run_pulsed(station,config,stop=None,on_point=None,on_status=None,on_start=No
             status(f"{index+1}/{config.points}: x={x:g}, różnica={point.difference:.6g}")
             if on_point:on_point(point)
         check();result.state="COMPLETED"
-    except Cancelled:result.state="STOPPED"
+    except Cancelled as exc:
+        result.state = "STOPPED"
+        result.error = str(exc) or None
+        if result.error:
+            logger.warning("%s", result.error)
     except Exception as exc:
         result.state="ERROR";result.error=f"{type(exc).__name__}: {exc}"
         logger.exception("Błąd pomiaru impulsowego")

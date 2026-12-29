@@ -12,6 +12,65 @@ from nv_lab.experiments.cw_odmr import run_cw
 from nv_lab.experiments.pulsed import run_pulsed
 from nv_lab.hardware.simulators import SimStation
 from nv_lab.field_campaign import FieldAtPoints, doublet_model, point_budget
+from nv_lab.field_campaign import cw_configuration, pulse_configuration, main
+from nv_lab.core.resonance_grid import resonance_grid
+from nv_lab.experiments.cw_odmr import Cancelled
+
+
+class FocusedScanTests(unittest.TestCase):
+    profile = {"calibration": {"joint_spin1": {
+        "magnitude_mt_per_a": .553, "D_mhz": [2870.],
+        "projection_factors_mt_per_a": [.48,.02,.04,.42]}}}
+
+    def test_grid_is_four_times_denser_in_union_of_windows(self):
+        x = resonance_grid(self.profile, .696, .2)
+        self.assertEqual(set(b-a for a,b in zip(x,x[1:])), {50000,200000})
+        self.assertEqual(x[1]-x[0],200000)
+        for f in (2861e6,2870e6,2879e6):
+            i = min(range(len(x)), key=lambda j: abs(x[j]-f))
+            self.assertEqual(x[i+1]-x[i],50000)
+        self.assertLess(len(x),1001)
+        with self.assertRaises(ValueError):
+            resonance_grid({}, .5, .2)
+
+    def test_cw_and_pulsed_preserve_grid_in_json(self):
+        import json
+        from dataclasses import asdict, replace
+        cw = cw_configuration(.5, None, .2, 256, focus_profile=self.profile)
+        args = SimpleNamespace(pulse_averages=512)
+        pulse = pulse_configuration("PULSED_ODMR", 2870., 160, args, cw)
+        for cfg in (cw,pulse):
+            loaded = type(cfg)(**json.loads(json.dumps(asdict(cfg))))
+            self.assertEqual(cw.frequencies(), loaded.axis() if cfg is pulse else loaded.frequencies())
+            with self.assertRaises(ValueError):
+                replace(loaded, frequency_grid_hz=[loaded.frequency_grid_hz[0]]*loaded.points).validate()
+        with self.assertRaises(ValueError):
+            PulsedConfig(mode="T1",frequency_grid_hz=cw.frequency_grid_hz).validate()
+
+    def test_three_warm_probes_stop_and_disable_without_retry(self):
+        calls = []
+        def request(op, *args):
+            calls.append(op)
+            return {"enabled":False,"warm":True,"resistance_ohm":.87}
+        guard = SimpleNamespace(simulated=True, request=request)
+        stop = Event()
+        field = FieldAtPoints(guard,.5,stop,CWConfig(),StationConfig())
+        with self.assertRaisesRegex(Cancelled,"Trzy kontrole"):
+            field._ready(5.)
+        self.assertTrue(stop.is_set())
+        self.assertEqual(calls, ["status", "enable", "enable", "enable", "off"])
+
+    def test_resume_cannot_change_polarity(self):
+        import json, tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            p = Path(folder)
+            (p/"campaign.json").write_text(json.dumps({"coil_polarity":-1}))
+            (p/"profile.json").write_text(json.dumps({"max_current_a":2.98}))
+            with patch("nv_lab.field_campaign.CoilGuard") as guard, self.assertRaises(SystemExit):
+                main(["--resume","--output-dir",folder,"--coil-profile",str(p/"profile.json")])
+            guard.assert_not_called()
 
 
 class FieldPointTests(unittest.TestCase):

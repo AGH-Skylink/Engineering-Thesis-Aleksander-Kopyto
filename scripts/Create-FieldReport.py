@@ -24,7 +24,6 @@ from nv_lab.core.coil import SquareCoil
 from nv_lab.core.field_calibration import FieldSpectrum, fit_field_model, held_out_error, spin1_transitions
 from nv_lab.core.fitting import measurement_series
 from nv_lab.core.magnetics import GAMMA_MHZ_PER_MT, fit_spectrum, fit_zero_field_doublet
-from nv_lab.hardware.hmp4040 import MAX_COIL_CURRENT_A, MAX_COIL_SETPOINT_A
 from nv_lab.plot_style import BLACK, BLUE, MAGENTA, OLIVE, RED, apply_origin_style, symbol
 
 
@@ -50,6 +49,15 @@ def field_axis(axis, currents, field_factor, logarithmic=False):
     """Use the calibrated coil-induced field, including the zero-current reference."""
     axis.set_xlabel("Przyrost pola B (mT)")
     values=np.array(sorted({float(value)*field_factor for value in currents}))
+    if field_factor < 0 and logarithmic and len(values):
+        nonzero = abs(values[values < 0])
+        if len(nonzero):
+            axis.set_xscale("symlog",linthresh=min(nonzero)/2)
+            axis.set_xlim(min(values)*1.15,min(nonzero)*.3)
+            axis.xaxis.set_major_locator(FixedLocator(values))
+            axis.xaxis.set_major_formatter(FuncFormatter(lambda value,_:f"{value:.3g}"))
+            axis.xaxis.set_minor_formatter(NullFormatter())
+        return
     positive=values[values>0]
     if logarithmic and len(positive)>1:
         if values[0]==0:
@@ -116,6 +124,12 @@ def spectrum_options(entry, reference, field_factor):
 
 def load_runs(root, field_factor):
     manifest = json.loads((root/"campaign.json").read_text(encoding="utf-8-sig"))
+    # Historical measurements must be evaluated against the limits then in force.
+    profile = manifest["coil_profile"]
+    cap = profile["max_current_a"]
+    resistance_limit = profile.get("max_resistance_ohm")
+    def current_ok(value):
+        return value <= cap if resistance_limit is not None else value < profile.get("rated_max_current_a", 3.)
     runs = []
     fits = {}
     for entry in manifest["scans"]:
@@ -141,8 +155,10 @@ def load_runs(root, field_factor):
         audit["guardian_max_current_a"] = final.get("monitoring",{}).get("max_abs_current_a")
         audit["max_resistance_ohm"] = max((state["resistance_ohm"] for state in readings if state.get("resistance_ohm") is not None), default=None)
         audit["coil_limit_verified"] = bool(readings) and all(
-            abs(state["current_a"]) < MAX_COIL_CURRENT_A and state["current_limit_a"] <= MAX_COIL_SETPOINT_A
-            for state in readings) and (audit["guardian_max_current_a"] is None or audit["guardian_max_current_a"] < MAX_COIL_CURRENT_A)
+            current_ok(abs(state["current_a"])) and state["current_limit_a"] <= cap
+            for state in readings) and (audit["guardian_max_current_a"] is None or current_ok(audit["guardian_max_current_a"]))
+        if resistance_limit is not None and audit["max_resistance_ohm"] is not None:
+            audit["coil_limit_verified"] &= audit["max_resistance_ohm"] < resistance_limit
         audit["coil_current_verified"] = all(
             state["enabled"] == (target > 0) and abs(state["current_a"]-target) <= max(.003,target*.015)
             for state in readings)
@@ -410,7 +426,10 @@ def coil_pages(pdf, profile, probe, factor, field_factor):
     y=_paragraph(fig,.307,"Odczyty prądu wymagają ustalenia, co widać w pierwszej sekundzie. Do estymacji rezystancji użyto odczytów ustalonych. Nadzorca zasilacza weryfikuje wartość prądu przed odczytem ODMR oraz po nim.")
     y=_paragraph(fig,y,"Przy końcu sekwencji ARB firmware SW2.21 powrócił do prądu około 1 A mimo wcześniejszego ustawienia statycznego 0 V. Kontroler stosuje jawne OUTP 0 oraz odczyt stanu i prądu. Oba testy ARB zakończono potwierdzonym OFF.")
     guard_r=profile.get("guard_resistance_ohm",profile["resistance_ohm"])
-    _paragraph(fig,y,f"Granica prądu 3 A, nastawa do {limit:g} A. Przy 2,98 A specyfikowana dokładność nastawy HMP4040 daje ±8 mA, odczytu ±5 mA [S05, s. 9]. Wzrost oporu względem {guard_r:.4f} Ω pozwala monitorować nagrzewanie uzwojenia.",size=9.5)
+    limits = (f"Limit prądu {limit:g} A. Program wyłącza cewkę przy U/I ≥ {profile['max_resistance_ohm']:.3f} Ω."
+              if "max_resistance_ohm" in profile else
+              f"Granica prądu 3 A, nastawa do {limit:g} A. Przy 2,98 A specyfikowana dokładność nastawy HMP4040 daje ±8 mA, odczytu ±5 mA [S05, s. 9].")
+    _paragraph(fig,y,f"{limits} Opór odniesienia wynosi {guard_r:.4f} Ω. Wartość U/I obejmuje także styki i przewody.",size=9.5)
     pdf.savefig(fig);plt.close(fig)
 
 
@@ -459,9 +478,11 @@ def summary_page(pdf,manifest,runs,profile,field_factor,field_source,thermal_row
     if active:
         axis.scatter([e["current_a"]*field_factor for e,a in active],[a["max_measured_current_a"]*field_factor for e,a in active],marker="s",color=BLACK,s=16,label="Maks. pole z odczytu skanu")
     span=np.array([0.,profile["max_current_a"]])*field_factor;axis.plot(span,span,color=RED,ls="--",lw=1.2,label="B zm. = B zad.")
-    axis.axhline(MAX_COIL_CURRENT_A*field_factor,color=BLUE,ls=":",label=f"Granica {MAX_COIL_CURRENT_A*field_factor:.3f} mT (3 A)")
-    axis.set(xlabel="Pole zadane (mT)",ylabel="Pole z odczytu prądu (mT)",xlim=(-.02,3.05*field_factor),ylim=(-.02,3.15*field_factor));axis.legend(fontsize=8,loc="center left");_plot_style(axis)
-    y=_paragraph(fig,.298,f"B/I = {field_factor:.4f} mT/A ({field_source}). HMP4040 CH4, RF −10 dBm. Maksymalny zarejestrowany prąd {maximum:.4f} A, napięcie {max_voltage:.3f} V, rezystancja {format_value(max_r,4)} Ω. Nastawa do {profile['max_current_a']:g} A, granica 3 A.",size=9.6)
+    cap = profile["max_current_a"] if "max_resistance_ohm" in profile else profile.get("rated_max_current_a", 3.)
+    axis.axhline(cap*field_factor,color=BLUE,ls=":",label=f"Granica {cap*field_factor:.3f} mT ({cap:g} A)")
+    bounds = sorted((-.04*cap*field_factor, 1.08*cap*field_factor))
+    axis.set(xlabel="Pole zadane (mT)",ylabel="Pole z odczytu prądu (mT)",xlim=bounds,ylim=bounds);axis.legend(fontsize=8,loc="center left");_plot_style(axis)
+    y=_paragraph(fig,.298,f"B/I = {field_factor:.4f} mT/A ({field_source}). HMP4040 CH4, RF −10 dBm. Maksymalny zarejestrowany prąd {maximum:.4f} A, napięcie {max_voltage:.3f} V, rezystancja {format_value(max_r,4)} Ω. Nastawa do {profile['max_current_a']:g} A.",size=9.6)
     y=_paragraph(fig,y,f"Stan końcowy cewki: {'OFF, prąd '+format_value(final.get('current_a'),4)+' A' if final_off else 'pomiar w toku lub brak potwierdzenia OFF'}. Audyt ponownie oblicza sygnał z przebiegów, sprawdza metadane AVER/trigger, pliki CSV i odczyty cewki przed/po każdym punkcie.",size=9.6)
     if monitor["readbacks"]:
         y=_paragraph(fig,y,f"Nadzorca zarejestrował {monitor['readbacks']} odczytów, maksymalny odczyt {monitor['max_abs_current_a']:.4f} A, maksymalna aktywna nastawa {monitor['max_active_setpoint_a']:.4f} A.",size=9.6)
@@ -797,8 +818,12 @@ def coil_temperature_page(pdf,rows,profile,manifest,page):
     axis=fig.add_axes([.12,.48,.73,.34])
     plot=axis.scatter(hours,change,c=fields,cmap="viridis",marker="s",s=9,linewidths=0)
     fig.colorbar(plot,cax=fig.add_axes([.88,.48,.025,.34]),label="Pole (mT)")
-    axis.axhline(5,color=BLUE,ls="--",label="Przerwa chłodząca +5%")
-    axis.axhline(8,color=RED,ls=":",label="Przerwanie +8%")
+    threshold = profile.get("max_resistance_ohm")
+    if threshold is None:
+        axis.axhline(5,color=BLUE,ls="--",label="Przerwa chłodząca +5%")
+        axis.axhline(8,color=RED,ls=":",label="Przerwanie +8%")
+    else:
+        axis.axhline(100*(threshold/cold-1),color=RED,ls=":",label=f"Odcięcie {threshold:.3f} Ω")
     axis.set(xlabel="Czas od początku kampanii (h)",ylabel="Zmiana oporu (%)")
     axis.legend(fontsize=8,loc="best");_plot_style(axis)
     cooling=[row for row in rows if row["kind"]!="punkt"]
@@ -806,7 +831,7 @@ def coil_temperature_page(pdf,rows,profile,manifest,page):
     if cooling:
         times=[(datetime.fromisoformat(row["time_utc"])-origin).total_seconds()/3600 for row in cooling]
         ref.plot(times,[row["resistance_ohm"] for row in cooling],"s",color=BLACK,ms=3,mew=0)
-        ref.axhline(cold*1.05,color=BLUE,ls="--")
+        ref.axhline(threshold or cold*1.05,color=BLUE,ls="--")
         ref.set(xlabel="Czas od początku (h)",ylabel="R prób (Ω)",title="Próby gotowości po chłodzeniu")
         _plot_style(ref)
     else:
@@ -822,7 +847,7 @@ def write_campaign_index(out,manifest,result):
     final_text=f"OFF, prąd {final['current_a']:.4f} A" if final_off else "oczekuje na końcowe potwierdzenie OFF"
     lines=["# Kampania pomiarowa w funkcji pola magnetycznego", "",
            f"Stan kampanii **{result['state']}**. Ukończono {result['valid_combinations']}/{result['expected_combinations']} zaplanowanych kombinacji, {result['valid_scans']} poprawnych skanów (łącznie z powtórzeniami) i {result['valid_points']} punktów.","",
-           f"HMP4040 CH4, cewka 100 zwojów, RF −10 dBm. Maksymalna nastawa 2,98 A. Maksymalny zarejestrowany prąd {result['max_measured_current_a']:.4f} A, liczba odczytów nadzorcy {result['monitoring']['readbacks']}. Stan końcowy {final_text}.",""]
+           f"HMP4040 CH4, cewka 100 zwojów, RF −10 dBm. Maksymalna nastawa {manifest['coil_profile']['max_current_a']:g} A. Maksymalny zarejestrowany prąd {result['max_measured_current_a']:.4f} A, liczba odczytów nadzorcy {result['monitoring']['readbacks']}. Stan końcowy {final_text}.",""]
     zero=result.get("zero_field_doublet")
     if zero:
         lines.extend(["## Model linii ODMR", "",
@@ -860,7 +885,10 @@ def write_campaign_index(out,manifest,result):
         if factor:
             lines.append(f"- Oś pola wykorzystuje współczynnik kalibracji odniesienia {factor:.5f} mT/A.")
     if result.get("logarithmic_fields"):
-        lines.append("- Dodatnie wartości pola rozmieszczono logarytmicznie, a widmo przy 0 A stanowi odniesienie kalibracyjne.")
+        lines.append("- Moduły pól rozmieszczono logarytmicznie, a widmo przy 0 A stanowi odniesienie kalibracyjne.")
+    factor = result["field_axis_factor_mt_per_a"]
+    if manifest.get("coil_polarity", 1) == -1:
+        lines.append("- Ujemny znak przyrostu pola wynika z odwróconego podłączenia cewki względem kalibracji. Projekcje z widma podano jako moduły.")
     preferred={(row["mode"],row["current_target_a"]):row for row in result["parameters"] if row["preferred_for_summary"]}
     fields={row["current_a"]:row for row in result["rows"]}
     lines.extend(["", "## Wyniki według prądu", "",
@@ -1072,10 +1100,12 @@ def main(argv=None):
     parser.add_argument("--figures",type=Path,help="also save the plot of every report page as a separate PDF in this directory")
     args=parser.parse_args(argv)
     profile=json.loads(args.profile.read_text(encoding="utf-8-sig"));probe=json.loads(args.probe.read_text(encoding="utf-8-sig"))
+    if args.campaign:
+        profile=json.loads((args.campaign/"campaign.json").read_text(encoding="utf-8-sig"))["coil_profile"]
     coil=SquareCoil(**profile["geometry"]);factor=coil.field_factor_mt_per_a();out=args.output;out.mkdir(parents=True,exist_ok=True)
     reference_factor=(profile.get("calibration") or {}).get("joint_spin1",{}).get("magnitude_mt_per_a") or factor
-    limit=min(profile["max_current_a"],MAX_COIL_SETPOINT_A)
-    currents=[i for i in np.linspace(0,3,13) if i<limit]+[limit]
+    limit=profile["max_current_a"]
+    currents=np.linspace(0,limit,13)
     write_csv(out/"model_cewki.csv",[{"current_a":float(i),"field_geometry_mt":float(i*factor),"power_w":float(i*i*profile["resistance_ohm"]),"maximum_zeeman_split_mhz":float(2*GAMMA_MHZ_PER_MT*i*factor)} for i in currents])
     write_csv(out/"odczyty_cewki.csv",probe["records"])
     apply_origin_style(plt)
@@ -1097,6 +1127,9 @@ def main(argv=None):
                 field_source="model spinu 1 bieżącej kampanii (E, ¹⁴N)" if joint else "kalibracja odniesienia z profilu cewki"
                 logarithmic=logarithmic_fields(manifest["currents_a"])
                 coil_pages(pdf,profile,probe,factor,model_factor)
+                if manifest.get("coil_polarity", 1) == -1:
+                    model_factor = -model_factor
+                    field_source += ", odwrócone podłączenie CH4"
                 joint_summary=None
                 checks=pulsed_projection_check(runs,rows)
                 pulsed_model=pulsed_model_check(runs,joint)

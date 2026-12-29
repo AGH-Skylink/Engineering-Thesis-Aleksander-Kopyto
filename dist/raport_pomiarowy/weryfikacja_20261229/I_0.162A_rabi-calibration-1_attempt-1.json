@@ -1,0 +1,348 @@
+{
+  "model": "Jedna tłumiona oscylacja",
+  "parameters": {
+    "rabi_mhz": 1.5275574561776275,
+    "rabi_std_mhz": 0.03351753820321093,
+    "pi_half_period_ns": 327.31993024415505,
+    "pi_half_period_std_ns": 7.1820265890902615,
+    "first_max_ns": 201.31731981602155,
+    "first_max_contrast": 4.846064752151716,
+    "envelope_ns": 187.08093248867695,
+    "envelope_std_ns": 7.256584069029833,
+    "offset": 3.397974928065184,
+    "amplitude": 4.487242298753358,
+    "components": [
+      {
+        "frequency_mhz": 1.5275574561776275,
+        "frequency_std_mhz": 0.03351753820321093,
+        "amplitude": 4.487242298753358,
+        "amplitude_std": 0.19534287889054455,
+        "phase_deg": -131.57407022479003,
+        "decay_ns": 187.08093248867695,
+        "decay_std_ns": 7.256584069029833
+      }
+    ],
+    "measured_max": 5.155284241685783,
+    "comparison": {
+      "selected": "single",
+      "models": [
+        {
+          "kind": "single",
+          "model": "Jedna tłumiona oscylacja",
+          "parameter_count": 5,
+          "r_squared": 0.8282416450827604,
+          "rmse": 0.29925030874537023,
+          "bic": -1322.016236429724,
+          "delta_bic": 962.9761369048076,
+          "cv_rmse": 0.30978264955818063,
+          "components_resolved": true,
+          "parameters": {
+            "rabi_mhz": 1.5275574561776275,
+            "rabi_std_mhz": 0.03351753820321093,
+            "pi_half_period_ns": 327.31993024415505,
+            "pi_half_period_std_ns": 7.1820265890902615,
+            "first_max_ns": 201.31731981602155,
+            "first_max_contrast": 4.846064752151716,
+            "envelope_ns": 187.08093248867695,
+            "envelope_std_ns": 7.256584069029833,
+            "offset": 3.397974928065184,
+            "amplitude": 4.487242298753358,
+            "components": [
+              {
+                "frequency_mhz": 1.5275574561776275,
+                "frequency_std_mhz": 0.03351753820321093,
+                "amplitude": 4.487242298753358,
+                "amplitude_std": 0.19534287889054455,
+                "phase_deg": -131.57407022479003,
+                "decay_ns": 187.08093248867695,
+                "decay_std_ns": 7.256584069029833
+              }
+            ]
+          },
+          "origin_s": 1.5000000000000002e-08,
+          "span_s": 1.185e-06,
+          "coefficients": [
+            3.397974928065184,
+            -2.977678891531303,
+            3.3568991445454883
+          ],
+          "nonlinear": [
+            1.8101555855704887,
+            -1.8459567362858833
+          ]
+        },
+        {
+          "kind": "stretched",
+          "model": "Oscylacja z rozciągniętą obwiednią",
+          "parameter_count": 6,
+          "r_squared": 0.8334973391666074,
+          "rmse": 0.29463630562223003,
+          "bic": -1333.1208726624884,
+          "delta_bic": 974.0807731375721,
+          "cv_rmse": 0.368692905325129,
+          "components_resolved": true,
+          "parameters": {
+            "rabi_mhz": 1.6211124772930214,
+            "rabi_std_mhz": 0.03722743369135997,
+            "pi_half_period_ns": 308.43017187488056,
+            "pi_half_period_std_ns": 7.082829805282815,
+            "first_max_ns": 202.7212746242344,
+            "first_max_contrast": 4.941715463333205,
+            "envelope_ns": 235.6773630124012,
+            "envelope_std_ns": 11.700776702903257,
+            "offset": 3.395576413123465,
+            "amplitude": 3.645590110369369,
+            "components": [
+              {
+                "frequency_mhz": 1.6211124772930214,
+                "frequency_std_mhz": 0.03722743369135997,
+                "amplitude": 3.645590110369369,
+                "amplitude_std": 0.1887340638138802,
+                "phase_deg": -136.40985184987264,
+                "decay_ns": 235.6773630124012,
+                "decay_std_ns": 11.700776702903257
+              }
+            ],
+            "envelope_exponent": 1.3019757618744907,
+            "envelope_exponent_std": 0.09497262010678281
+          },
+          "origin_s": 1.5000000000000002e-08,
+          "span_s": 1.185e-06,
+          "coefficients": [
+            3.395576413123465,
+            -2.640466024608662,
+            2.5136162049346904
+          ],
+          "nonlinear": [
+            1.9210182855922304,
+            -1.615034289765092,
+            1.3019757618744907
+          ]
+        },
+        {
+          "kind": "drift",
+          "model": "Tłumiona oscylacja z trendem liniowym",
+          "parameter_count": 6,
+          "r_squared": 0.8744448478517937,
+          "rmse": 0.25585442976058215,
+          "bic": -1491.47219340867,
+          "delta_bic": 1132.4320938837536,
+          "cv_rmse": 0.38249704715808847,
+          "components_resolved": true,
+          "parameters": {
+            "rabi_mhz": 1.0521591214150616,
+            "rabi_std_mhz": 0.048935541960295016,
+            "pi_half_period_ns": 475.21329219438206,
+            "pi_half_period_std_ns": 22.101999143430348,
+            "first_max_ns": 198.48794080467655,
+            "first_max_contrast": 4.749128707961822,
+            "envelope_ns": 176.07688588928238,
+            "envelope_std_ns": 6.008187769758081,
+            "offset": 2.4358694125404097,
+            "amplitude": 7.531423514270021,
+            "components": [
+              {
+                "frequency_mhz": 1.0521591214150616,
+                "frequency_std_mhz": 0.048935541960295016,
+                "amplitude": 7.531423514270021,
+                "amplitude_std": 0.5917547676253844,
+                "phase_deg": -107.28271083316402,
+                "decay_ns": 176.07688588928238,
+                "decay_std_ns": 6.008187769758081
+              }
+            ],
+            "slope_per_us": 1.1647803409244657
+          },
+          "origin_s": 1.5000000000000002e-08,
+          "span_s": 1.185e-06,
+          "coefficients": [
+            2.4358694125404097,
+            -2.2374862003761513,
+            7.191383431192199,
+            1.3802647039954918
+          ],
+          "nonlinear": [
+            1.246808558876848,
+            -1.9065773022793289
+          ]
+        },
+        {
+          "kind": "two_shared",
+          "model": "Dwie oscylacje, wspólna obwiednia",
+          "parameter_count": 8,
+          "r_squared": 0.8293274892318255,
+          "rmse": 0.2983028893681645,
+          "bic": -1306.584934118925,
+          "delta_bic": 947.5448345940088,
+          "cv_rmse": 0.31116653031035796,
+          "components_resolved": false,
+          "parameters": {
+            "rabi_mhz": 1.5275860594413642,
+            "rabi_std_mhz": 0.03352493972199897,
+            "pi_half_period_ns": 327.3138013467138,
+            "pi_half_period_std_ns": 7.183343545528163,
+            "first_max_ns": 201.4565853891657,
+            "first_max_contrast": 4.890312602321881,
+            "envelope_ns": 186.93689094635292,
+            "envelope_std_ns": 7.263727906526656,
+            "offset": 3.3978956717416793,
+            "amplitude": 4.4929771052125504,
+            "components": [
+              {
+                "frequency_mhz": 1.5275860594413642,
+                "frequency_std_mhz": 0.03352493972199897,
+                "amplitude": 4.4929771052125504,
+                "amplitude_std": 0.19624904281684796,
+                "phase_deg": -131.5795814796076,
+                "decay_ns": 186.93689094635292,
+                "decay_std_ns": 7.263727906526656
+              },
+              {
+                "frequency_mhz": 80.51617403668284,
+                "frequency_std_mhz": 0.9298867311906149,
+                "amplitude": 0.11833412038946284,
+                "amplitude_std": 0.06320713267155634,
+                "phase_deg": -5.2786326152819,
+                "decay_ns": 186.93689094635292,
+                "decay_std_ns": 7.263727906526656
+              }
+            ]
+          },
+          "origin_s": 1.5000000000000002e-08,
+          "span_s": 1.185e-06,
+          "coefficients": [
+            3.3978956717416793,
+            -2.9818077361528856,
+            3.360902541369349,
+            0.11783227447504907,
+            0.010886649640021609
+          ],
+          "nonlinear": [
+            1.8101894804380165,
+            -1.846726975244671,
+            95.41166623346918
+          ]
+        },
+        {
+          "kind": "two_persistent",
+          "model": "Dwie oscylacje, jedna z rozpoznanym zanikiem",
+          "parameter_count": 8,
+          "r_squared": 0.8323843132723898,
+          "rmse": 0.29561944792095024,
+          "bic": -1316.7237741741862,
+          "delta_bic": 957.68367464927,
+          "cv_rmse": 0.32739655165767706,
+          "components_resolved": true,
+          "parameters": {
+            "rabi_mhz": 1.5244809091606242,
+            "rabi_std_mhz": 0.03595480084468784,
+            "pi_half_period_ns": 327.9804928979392,
+            "pi_half_period_std_ns": 7.735402412865156,
+            "first_max_ns": 208.64714567150534,
+            "first_max_contrast": 4.853164085263655,
+            "envelope_ns": 181.4755349761326,
+            "envelope_std_ns": 7.228571754493511,
+            "offset": 3.3946537100191887,
+            "amplitude": 4.659662897218016,
+            "components": [
+              {
+                "frequency_mhz": 1.5244809091606242,
+                "frequency_std_mhz": 0.03595480084468784,
+                "amplitude": 4.659662897218016,
+                "amplitude_std": 0.2137581304101558,
+                "phase_deg": -130.94015215936426,
+                "decay_ns": 181.4755349761326,
+                "decay_std_ns": 7.228571754493511
+              },
+              {
+                "frequency_mhz": 3.689566922227118,
+                "frequency_std_mhz": 0.1343770654326961,
+                "amplitude": 0.06989931140191875,
+                "amplitude_std": 0.01914831633288422,
+                "phase_deg": 14.230246961409419,
+                "decay_ns": null,
+                "decay_std_ns": null
+              }
+            ]
+          },
+          "origin_s": 1.5000000000000002e-08,
+          "span_s": 1.185e-06,
+          "coefficients": [
+            3.3946537100191887,
+            -3.053338916460689,
+            3.519883489113932,
+            0.06775450099711494,
+            -0.017182587962654504
+          ],
+          "nonlinear": [
+            1.8065098773553399,
+            -1.8763772024697196,
+            4.372136802839135
+          ]
+        },
+        {
+          "kind": "two_decays",
+          "model": "Dwie oscylacje, osobne obwiednie",
+          "parameter_count": 9,
+          "r_squared": 0.8323359212656282,
+          "rmse": 0.29566211870616727,
+          "bic": -1310.232111399345,
+          "delta_bic": 951.1920118744288,
+          "cv_rmse": null,
+          "components_resolved": false,
+          "parameters": {
+            "rabi_mhz": 1.5246542837846888,
+            "rabi_std_mhz": 0.0362587292828634,
+            "pi_half_period_ns": 327.94319690548934,
+            "pi_half_period_std_ns": 7.799016290588877,
+            "first_max_ns": 208.73593649441585,
+            "first_max_contrast": 4.853204508075644,
+            "envelope_ns": 181.3750293173771,
+            "envelope_std_ns": 8.27451736678028,
+            "offset": 3.3947004135154963,
+            "amplitude": 4.662908433977899,
+            "components": [
+              {
+                "frequency_mhz": 1.5246542837846888,
+                "frequency_std_mhz": 0.0362587292828634,
+                "amplitude": 4.662908433977899,
+                "amplitude_std": 0.24883598666015413,
+                "phase_deg": -130.9406275876192,
+                "decay_ns": 181.3750293173771,
+                "decay_std_ns": 8.27451736678028
+              },
+              {
+                "frequency_mhz": 3.6907904977438593,
+                "frequency_std_mhz": 0.1356769064213714,
+                "amplitude": 0.07139090066756243,
+                "amplitude_std": 0.04751633878701545,
+                "phase_deg": 13.887335324269717,
+                "decay_ns": 23699.998373594575,
+                "decay_std_ns": 526317.9962943974
+              }
+            ]
+          },
+          "origin_s": 1.5000000000000002e-08,
+          "span_s": 1.185e-06,
+          "coefficients": [
+            3.3947004135154963,
+            -3.0554948479411665,
+            3.5223097958395444,
+            0.06930411308198471,
+            -0.017134777735507405
+          ],
+          "nonlinear": [
+            1.8067153262848563,
+            -1.8769311807253222,
+            4.373586739826473,
+            2.995732204929287
+          ]
+        }
+      ]
+    }
+  },
+  "r_squared": 0.8282416450827604,
+  "delta_bic": 962.9761369048076,
+  "field": null,
+  "identifiable": true
+}

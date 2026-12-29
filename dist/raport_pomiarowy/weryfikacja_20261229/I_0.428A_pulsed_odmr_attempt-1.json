@@ -1,0 +1,137 @@
+{
+  "model": "Dublety spinu 1 × 2 (E = 1.60 MHz, ¹⁴N)",
+  "parameters": {
+    "line_model": "doublet",
+    "center_mhz": 2870.584863182956,
+    "center_std_mhz": 0.0352419135848309,
+    "fwhm_mhz": 5.0849733778627835,
+    "fwhm_std_mhz": 0.2320172987341544,
+    "height": 3.81370891852469,
+    "height_std": 0.49283694751671386,
+    "measured_max": 4.037547662019826,
+    "measured_min": -0.5842232116466367,
+    "lines": 4,
+    "doublets": 2,
+    "strain_mhz": 1.604093023194616,
+    "strain_std_mhz": null,
+    "strain_fitted": false,
+    "projections_mt": [
+      0.06838464700952764,
+      0.19463285568507396
+    ],
+    "lorentz_fwhm_mhz": 8.263875404494422,
+    "lorentz_lines": 2,
+    "bic_gain_doublet": 137.93285957665557
+  },
+  "r_squared": 0.9796914374017334,
+  "delta_bic": 2716.8223007238153,
+  "field": {
+    "model": "spin1_doublets",
+    "lines": [
+      {
+        "frequency_mhz": 2864.899310061171,
+        "fwhm_mhz": 5.0849733778627835,
+        "amplitude": 1.8932321649702997,
+        "center_std_mhz": 0.3307683518025199,
+        "fwhm_std_mhz": 0.2320172987341544,
+        "amplitude_std": 0.25207234522784044
+      },
+      {
+        "frequency_mhz": 2868.0856641340292,
+        "fwhm_mhz": 5.0849733778627835,
+        "amplitude": 2.602012855427585,
+        "center_std_mhz": 0.20241393096720636,
+        "fwhm_std_mhz": 0.2320172987341544,
+        "amplitude_std": 0.3362522154848293
+      },
+      {
+        "frequency_mhz": 2873.0840622318824,
+        "fwhm_mhz": 5.0849733778627835,
+        "amplitude": 2.602012855427585,
+        "center_std_mhz": 0.20241393096720636,
+        "fwhm_std_mhz": 0.2320172987341544,
+        "amplitude_std": 0.3362522154848293
+      },
+      {
+        "frequency_mhz": 2876.2704163047406,
+        "fwhm_mhz": 5.0849733778627835,
+        "amplitude": 1.8932321649702997,
+        "center_std_mhz": 0.3307683518025199,
+        "fwhm_std_mhz": 0.2320172987341544,
+        "amplitude_std": 0.25207234522784044
+      }
+    ],
+    "pairs": [
+      {
+        "low_mhz": 2868.0856641340292,
+        "high_mhz": 2873.0840622318824,
+        "low_std_mhz": 0.2818843982077628,
+        "high_std_mhz": 0.2818843982077628,
+        "axis": null,
+        "sign": null
+      },
+      {
+        "low_mhz": 2864.899310061171,
+        "high_mhz": 2876.2704163047406,
+        "low_std_mhz": 0.4651144162053782,
+        "high_std_mhz": 0.4651144162053782,
+        "axis": null,
+        "sign": null
+      }
+    ],
+    "strain_mhz": 1.604093023194616,
+    "strain_std_mhz": null,
+    "strain_fitted": false,
+    "hyperfine_14n": true,
+    "D_mhz": 2870.584863182956,
+    "D_std_mhz": 0.0352419135848309,
+    "doublets": [
+      {
+        "axial_mhz": 1.9164763132096616,
+        "axial_std_mhz": 0.2599282197275959,
+        "projection_mt": 0.06838464700952764,
+        "projection_std_mt": 0.009274886118533518,
+        "amplitude": 2.602012855427585,
+        "amplitude_std": 0.3362522154848293,
+        "low_mhz": 2868.0856641340292,
+        "high_mhz": 2873.0840622318824
+      },
+      {
+        "axial_mhz": 5.454576048931414,
+        "axial_std_mhz": 0.34281240057288753,
+        "projection_mt": 0.19463285568507396,
+        "projection_std_mt": 0.012232400078247687,
+        "amplitude": 1.8932321649702997,
+        "amplitude_std": 0.25207234522784044,
+        "low_mhz": 2864.899310061171,
+        "high_mhz": 2876.2704163047406
+      }
+    ],
+    "estimate": {
+      "projections_mt": [
+        0.06838464700952954,
+        0.1946328556850699
+      ],
+      "projection_std_mt": [
+        0.00927488611853341,
+        0.01223240007824771
+      ],
+      "magnitude_mt": null,
+      "magnitude_std_mt": null,
+      "vector_mt": null,
+      "vector_residual_mt": null
+    },
+    "resolution_scale_mt": 0.09072225602298636,
+    "comparison": {
+      "lorentz_bic": -4332.801428031704,
+      "doublet_bic": -4470.734287608359,
+      "lorentz_r_squared": 0.9753299923376259,
+      "doublet_r_squared": 0.9796914374017334,
+      "bic_gain_doublet": 137.93285957665557,
+      "doublet_error": null,
+      "requested": "auto",
+      "margin": 6.0
+    }
+  },
+  "identifiable": true
+}

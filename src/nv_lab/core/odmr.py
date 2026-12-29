@@ -22,6 +22,7 @@ class CWConfig:
     scope_scale_v_div: float | None = None
     scope_offset_v: float = 0.0
     scope_average_count: int = 1
+    frequency_grid_hz: tuple[float, ...] | None = None
 
     def validate(self):
         for name in ("start_hz", "stop_hz", "power_dbm", "settling_s", "scope_offset_v",
@@ -45,6 +46,9 @@ class CWConfig:
             value = getattr(self, name)
             if type(value) is not int or not low <= value <= high:
                 raise ValueError(f"{name}: wymagana liczba całkowita {low}…{high}.")
+        if self.frequency_grid_hz is not None:
+            from nv_lab.core.resonance_grid import validate_grid
+            validate_grid(self.frequency_grid_hz, self.start_hz, self.stop_hz, self.points)
         if not 0 <= self.settling_s <= 10:
             raise ValueError("Czas ustalania musi mieścić się w 0…10 s.")
         if self.points * self.averages * self.waveform_points * (2 if self.reference else 1) > 10_000_000:
@@ -52,6 +56,8 @@ class CWConfig:
 
     def frequencies(self):
         self.validate()
+        if self.frequency_grid_hz is not None:
+            return list(self.frequency_grid_hz)
         return [self.start_hz + i * (self.stop_hz - self.start_hz) / (self.points - 1)
                 for i in range(self.points)]
 

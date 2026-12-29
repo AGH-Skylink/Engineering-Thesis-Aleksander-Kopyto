@@ -2,7 +2,7 @@
 
 Uruchom **`dist/NVLab.exe`** dwuklikiem. Python nie musi być zainstalowany.
 Program startuje w trybie symulatora; sam nie łączy się z aparaturą.
-Wersja z 23.12.2026 udostępnia pięć trybów pomiarowych i cztery zakładki główne
+Wersja z 29.12.2026 udostępnia pięć trybów pomiarowych i cztery zakładki główne
 Pomiary, Magnetyka, Ustawienia oraz Interpretacja wyników. Odczytuje dane CSV/JSON,
 fit, reszty i model Zeemana, obsługuje AVER do 4096 oraz trzy cewki HMP4040.
 Domyślna moc RF wynosi −10 dBm. Lokalny `kalibracja_impulsowa.json` zawiera
@@ -103,14 +103,17 @@ sprawdza zapis plików i diagnostykę oscyloskopu z GUI w osobnym procesie oraz
 sterownik SG386 na localhost. Raport i SHA-256 trafiają do `build/exe-check-…`.
 Nie otwiera żadnej sesji z fizyczną aparaturą laboratoryjną.
 
-Wersja z 23.12.2026 po końcowym sprawdzeniu znajduje się w `dist/NVLab.exe`.
-Przeszło 140 testów źródeł. Test gotowego EXE obejmuje pięć trybów i cztery
-zakładki (`build/nvlab-dec23-cooling-smoke/report.json`). Kampania symulowana
-gotowego EXE wykonała widma CW przy ośmiu dodatnich polach logarytmicznych
-i 0 A, potwierdzając OFF oraz maksymalny odczyt 2,98 A w modelu zasilacza.
-Manifest znajduje się w `build/nvlab-dec23-cooling-sim/campaign.json`.
+Wersja z 29.12.2026 po sprawdzeniu znajduje się w `dist/NVLab.exe`.
+Przeszły 172 testy źródeł. Test gotowego EXE obejmuje pięć trybów i cztery
+zakładki (`build/limit0300-smoke/report.json`). Limit prądu wynosi 0,300 A,
+a próg wyłączenia na podstawie U/I wynosi 0,900 Ω. W symulacji CW przy
+0 i 0,300 A potwierdzono wyłączenie po zakończeniu kampanii.
+Przed zmianą limitów w symulacji z Pythona wykonano 31 skanów i 9721 punktów. Oś CW i Pulsed ODMR miała
+krok 50 kHz w oknach rezonansu i 200 kHz w tle.
+[Opis i ograniczenia skanu](SKAN_ODWROCONEJ_CEWKI.md) wyjaśniają,
+jak opisać rzeczywiste podłączenie cewki i porównać obie polaryzacje.
 SHA-256 pliku EXE to
-`128323FED28A2D479E53209B880D02008234C595DD52595D6E08FEE062C12B48`.
+`49FCBB62DB9CA7404D25D627ED48FFAE93116BA74E39B9DB858375F6B538F101`.
 
 Raport bezsprzętowy z usuniętym Pythonem z PATH jest w
 `build/exe-check-dec20-uncertainty/report.json`. Dodatkowy rzeczywisty test

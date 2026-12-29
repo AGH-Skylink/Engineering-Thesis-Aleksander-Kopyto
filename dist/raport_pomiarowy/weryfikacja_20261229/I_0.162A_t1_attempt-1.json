@@ -1,0 +1,15 @@
+{
+  "model": "Zanik wykładniczy + offset",
+  "parameters": {
+    "decay_s": 0.005730797766620816,
+    "decay_std_s": 0.00023236786663694483,
+    "offset": 0.00141389132845781,
+    "amplitude": 0.05519288144266057,
+    "range_in_tau": 4.362394385230826,
+    "first_in_tau": 0.0034899155081846607
+  },
+  "r_squared": 0.970444678708619,
+  "delta_bic": 837.7098513187075,
+  "field": null,
+  "identifiable": true
+}

@@ -1,0 +1,61 @@
+{
+  "time": "2026-12-29T17:43:51.970722+01:00",
+  "target_a": 0.5,
+  "threshold_ohm": 0.8492801439712059,
+  "samples": [
+    {
+      "channel": 4,
+      "voltage_limit_v": 0.656,
+      "current_limit_a": 0.5,
+      "voltage_v": 0.435,
+      "current_a": 0.4995,
+      "enabled": true,
+      "read_at_utc": "2026-12-29T16:43:53.841933+00:00",
+      "monitoring": {
+        "readbacks": 6,
+        "max_abs_current_a": 0.4995,
+        "max_voltage_v": 0.435,
+        "max_active_setpoint_a": 0.5
+      },
+      "resistance_ohm": 0.8708708708708709,
+      "power_w": 0.2172825,
+      "remaining_s": 2.094000000040978,
+      "warm": true
+    }
+  ],
+  "identity": "HAMEG,HMP4040,015386823,HW50020001/SW2.21",
+  "initial": {
+    "channel": 4,
+    "voltage_limit_v": 5.0,
+    "current_limit_a": 2.98,
+    "voltage_v": 0.0,
+    "current_a": 0.0,
+    "enabled": false
+  },
+  "final": {
+    "channel": 4,
+    "voltage_limit_v": 5.0,
+    "current_limit_a": 2.98,
+    "voltage_v": 0.0,
+    "current_a": 0.0,
+    "enabled": false,
+    "read_at_utc": "2026-12-29T16:43:54.057261+00:00",
+    "monitoring": {
+      "readbacks": 9,
+      "max_abs_current_a": 0.4995,
+      "max_voltage_v": 0.435,
+      "max_active_setpoint_a": 0.5
+    }
+  },
+  "limit_fault": false,
+  "off_check": {
+    "channel": 4,
+    "voltage_limit_v": 5.0,
+    "current_limit_a": 2.98,
+    "voltage_v": 0.0,
+    "current_a": 0.0,
+    "enabled": false
+  },
+  "resistance_ohm": 0.8708708708708709,
+  "time_end": "2026-12-29T17:43:54.833205+01:00"
+}
