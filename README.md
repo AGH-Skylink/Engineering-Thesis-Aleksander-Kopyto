@@ -2,6 +2,7 @@
 
 **Aktualny stan 20.12.2026.** Pięć trybów pomiarowych CW ODMR, Pulsed ODMR, Rabi, T1 i T2 echo przeszło kampanie sprzętowe na DSO-X3034A. Program udostępnia także obliczanie pola z widma, obsługę trzech cewek HMP4040 i zakładkę Interpretacja wyników. Zakończono 31 skanów sprzętowych (2981 punktów i 6014 surowych przebiegów), w tym kontrole poza rezonansem, zależność Rabiego od mocy, pomiar z GUI z AVER 4096 i sprzętowy test zainstalowanego EXE przez CLI. Wszystkie skany przeszły audyt akwizycji. Zbiorczy [raport pomiarowy](dist/raport_pomiarowy/README.md) zawiera fity, tabele, rysunki, porównanie literatury oraz końcowy odczyt aparatury.
 
+- [Wersja 1.1](docs/WERSJA_1.1.md) — zmiany od wersji 1.0 (23–29.12.2026) i lista rzeczy do zrobienia.
 - [NVLab.exe](dist/NVLab.exe) — aktualna wersja, domyślnie −10 dBm.
 - [Schemat pracy inżynierskiej PDF](docs/SCHEMAT_PRACY_INZYNIERSKIEJ.pdf) i [wersja edytowalna](docs/SCHEMAT_PRACY_INZYNIERSKIEJ.md).
 - [Biblioteka materiałów](literatura/README.md) — 19 pobranych artykułów i cztery instrukcje aparatury.
