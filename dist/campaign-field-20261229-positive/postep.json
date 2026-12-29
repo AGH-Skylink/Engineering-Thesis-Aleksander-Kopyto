@@ -1,0 +1,10 @@
+{
+  "local_time": "2026-12-29T18:49:26.673903+01:00",
+  "state": "RUNNING",
+  "planned_points": 14497,
+  "completed_scans": 0,
+  "accepted_points": 0,
+  "last_scan": "I_0.000A/cw/attempt-1",
+  "last_log": "2026-12-29 18:49:19,952 | INFO | HW | 164/487 2866.062612 MHz: ON=0.0262602 V OFF=0.0275062 V",
+  "free_gb": 9.04
+}
